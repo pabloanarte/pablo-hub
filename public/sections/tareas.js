@@ -68,7 +68,7 @@
       (es.map(e => `<div class="r" data-k="ev" data-t="${e.tipo}" data-id="${e.id}"><i class="dot" style="background:${e.c}"></i><div class="g"><b>${E(e.t)}</b></div></div>`).join("") || `<p class="em">Res aquest dia.</p>`) +
       `<div class="bar"><input id="tdia" placeholder="Nova tasca aquest dia… (Retorn)" data-d="${s}" style="margin:0"></div>`, pintar);
   }
-  async function nueva(titulo, f) { await H.put({ id: H.uid("tarea"), titulo, fecha: f || "", hecha: false, proyecto: "" }, 1) }
+  async function nueva(titulo, f, proj) { await H.put({ id: H.uid("tarea"), titulo, fecha: f || "", hecha: false, proyecto: proj || "" }, 1) }
 
   el.addEventListener("click", e => {
     const b = e.target.closest("[data-k]"); if (!b) return; const k = b.dataset.k;

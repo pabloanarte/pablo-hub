@@ -3,6 +3,7 @@
 // Dades: p.cal [{id, tipus, titol, data, fi, hora, horafi, lloc, notes}]. Hi surten també, sense duplicar-les, les reunions,
 // tasques, jornades del pla de rodatge, feines i festivals d'aquest projecte. «Reunió» nova = una reunió de veritat (Gent → Reunions).
 // Les dates de p.cal van al calendari d'Avui, a l'iCal, a Google Calendar (uid «<projecte>-c-<id>») i al resum diari.
+// Arrossegar (moure dates i seleccionar dies) i el full de data nova/editar són els de calendari.js (AG.fitxa, AG.mou).
 // Migració única (p.calMig): les tasques dels antics cronogrames (docs pre:/post: del projecte) passen a p.cal.
 window.CALP = (() => {
   const E = H.E, TIPUS = AG.TIPUS, colT = AG.colT;
@@ -14,25 +15,27 @@ window.CALP = (() => {
   // totes les dates del projecte entre de i a: {d0, d1, h, hf, t, k, col, tot, lloc, o:[tipus, id], c (si és de p.cal)}
   async function fonts(de, a) {
     if (!P) return [];
-    const [p, t, r, pdr, fe, cv] = await Promise.all([doc(), ...["tarea", "reunion", "pdr", "feina", "convocatoria"].map(x => H.col(x).catch(() => []))]);
+    const [p, t, r, pdr, fe, cv, ev] = await Promise.all([doc(), ...["tarea", "reunion", "pdr", "feina", "convocatoria", "event"].map(x => H.col(x).catch(() => []))]);
     if (!p) return [];
     const pid = p.id, dins = d => d && d >= de && d <= a, out = [], u = (d, o) => out.push({ d0: d, d1: d, ...o });
     (p.cal || []).forEach(c => { if (!c || !c.data) return; const f = c.fi && c.fi > c.data ? c.fi : c.data; if (f < de || c.data > a) return;
-      out.push({ d0: c.data, d1: f, h: f > c.data ? "" : c.hora, hf: c.horafi, t: c.titol || c.tipus || "Data", tl: c.titol ? `${c.tipus}: ${c.titol}` : c.tipus || "Data", k: "c", col: colT(c.tipus), tot: f > c.data || !c.hora ? 1 : 0, lloc: c.lloc, c }) });
-    r.filter(x => x.proyecto === pid && dins(x.fecha)).forEach(x => u(x.fecha, { h: x.hora, t: x.titulo || "Reunió", tl: "Reunió: " + (x.titulo || ""), k: "reunio", col: colT("Reunió"), lloc: x.lugar, o: ["reunion", x.id] }));
-    pdr.filter(x => x.proyecto === pid).forEach(x => (x.dias || []).forEach((d, i) => dins(d.fecha) && u(d.fecha, { h: ((String(d.calls || "").match(/\b\d{1,2}:\d{2}\b/) || [""])[0]).padStart(5, "0").replace(/^0+$/, ""), t: `Rodatge J${i + 1}`, k: "rodatge", col: colT("Rodatge"), o: ["pdr", x.id] })));
-    t.filter(x => x.proyecto === pid && !x.hecha && dins(x.fecha)).forEach(x => u(x.fecha, { t: x.titulo || "Tasca", k: "tasca", o: ["tarea", x.id] }));
-    fe.filter(x => x.proyecto === pid && x.ini).forEach(x => { const f = x.fin && x.fin >= x.ini ? x.fin : x.ini; if (f < de || x.ini > a) return; out.push({ d0: x.ini, d1: f, t: `${x.rol || "Feina"}: ${x.titulo || ""}`, k: "feina", tot: 1, o: ["feina", x.id] }) });
+      out.push({ d0: c.data, d1: f, h: f > c.data ? "" : c.hora, hf: c.horafi, t: c.titol || c.tipus || "Data", tl: c.titol ? `${c.tipus}: ${c.titol}` : c.tipus || "Data", k: "c", col: colT(c.tipus), tot: f > c.data || !c.hora ? 1 : 0, lloc: c.lloc, c, o: ["pcal", pid, c.id], mv: { t: "pcal", id: pid, cid: c.id } }) });
+    r.filter(x => x.proyecto === pid && dins(x.fecha)).forEach(x => u(x.fecha, { h: x.hora, t: x.titulo || "Reunió", tl: "Reunió: " + (x.titulo || ""), k: "reunio", col: colT("Reunió"), lloc: x.lugar, o: ["reunion", x.id], mv: { t: "reunion", id: x.id } }));
+    pdr.filter(x => x.proyecto === pid).forEach(x => (x.dias || []).forEach((d, i) => dins(d.fecha) && u(d.fecha, { h: ((String(d.calls || "").match(/\b\d{1,2}:\d{2}\b/) || [""])[0]).padStart(5, "0").replace(/^0+$/, ""), t: `Rodatge J${i + 1}`, k: "rodatge", col: colT("Rodatge"), o: ["pdr", x.id], mv: { t: "pdr", id: x.id, i } })));
+    t.filter(x => x.proyecto === pid && !x.hecha && dins(x.fecha)).forEach(x => u(x.fecha, { t: x.titulo || "Tasca", k: "tasca", o: ["tarea", x.id], mv: { t: "tarea", id: x.id } }));
+    fe.filter(x => x.proyecto === pid && x.ini).forEach(x => { const f = x.fin && x.fin >= x.ini ? x.fin : x.ini; if (f < de || x.ini > a) return; out.push({ d0: x.ini, d1: f, t: `${x.rol || "Feina"}: ${x.titulo || ""}`, k: "feina", tot: 1, o: ["feina", x.id], mv: { t: "feina", id: x.id } }) });
     cv.filter(x => x.proyecto === pid).forEach(x => {
       if ((!x.estado || x.estado === "Per presentar") && dins(x.limite)) u(x.limite, { t: "Límit: " + (x.titulo || ""), k: "limit", tot: 1, o: ["convocatoria", x.id] });
       if (["Seleccionat", "Premiat", "Presentat"].includes(x.estado) && dins(x.evento)) u(x.evento, { t: "Festival: " + (x.titulo || ""), k: "limit", tot: 1, o: ["convocatoria", x.id] });
     });
+    // els dies Personal també es veuen aquí (per planificar al voltant), però no surten a «Properes dates»
+    ev.filter(x => x.personal && x.data).forEach(x => { const f = x.fi && x.fi > x.data ? x.fi : x.data; if (f < de || x.data > a) return; out.push({ d0: x.data, d1: f, t: x.titulo || "Personal", k: "pers", pers: true, col: AG.PERS, tot: 1, o: ["event", x.id], mv: { t: "event", id: x.id } }) });
     return out;
   }
 
   // sota el mes: les properes dates (o les darreres si ja no n'hi ha cap)
   async function peu() {
-    const avui = H.today(), l = (await fonts(avui, suma(avui, 400))).filter(x => x.d1 >= avui).sort((x, y) => x.d0.localeCompare(y.d0) || (x.h || "").localeCompare(y.h || "")).slice(0, 6);
+    const avui = H.today(), l = (await fonts(avui, suma(avui, 400))).filter(x => x.d1 >= avui && !x.pers).sort((x, y) => x.d0.localeCompare(y.d0) || (x.h || "").localeCompare(y.h || "")).slice(0, 6);
     const btn = `<button class="b2 cpnou2" data-ag="nova" style="margin-top:10px">+ Afegir una data</button>`;
     if (!l.length) return `<div class="cpbuit">Encara no hi ha cap data. Afegeix-hi reunions, recces, càsting, rodatge, muntatge, entrega… o toca un dia.</div>${btn}`;
     return `<div class="cpll">${l.map(fila).join("")}</div>${btn}`;
@@ -44,6 +47,8 @@ window.CALP = (() => {
     clau: "cp-vista", google: false, min: 1, fonts, peu,
     cap: `<button class="b2 cpnou" data-ag="nova" title="Afegir una data">+ Data</button>`,
     dia: d => dia(d),
+    nou: (d0, d1) => edita(null, d0, null, d1),
+    obre: ev => { if (ev.c) { edita(ev.c.id); return true } if (ev.pers) { AG.fitxa({ eid: ev.o[1] }, repinta); return true } if (ev.o) { obre(ev.o[0], ev.o[1]); return true } return false },
     clic: (k, b) => {
       if (k === "nova") { edita(null, H.today()); return true }
       if (k === "cal") { edita(b.dataset.id); return true }
@@ -51,55 +56,24 @@ window.CALP = (() => {
       return false;
     }
   });
-  const obre = (t, id) => { H.cerrar(); if (t === "tarea") return H.abrirTarea(id); if (t === "pdr") { window.HUB && HUB.obreProjecte(P.id, "guio"); hubShow("planes", { dins: true }); return window.P && window.P.abrir && window.P.abrir(id) } return H.abrir(t, id) };
+  const obre = (t, id) => { H.cerrar(); if (t === "event") return AG.fitxa({ eid: id }, repinta); if (t === "tarea") return H.abrirTarea(id); if (t === "pdr") { window.HUB && HUB.obreProjecte(P.id, "guio"); hubShow("planes", { dins: true }); return window.P && window.P.abrir && window.P.abrir(id) } return H.abrir(t, id) };
 
-  // un dia: el que hi ha i afegir-hi una data
+  // un dia: el que hi ha i afegir-hi una data (igual que el d'Avui: el títol obre el full «Nou» amb aquest projecte)
   async function dia(d) {
     const l = (await fonts(d, d)).filter(x => x.d0 <= d && x.d1 >= d).sort((x, y) => (x.h || "").localeCompare(y.h || ""));
     H.sheet(`<h2 class="cph">${E(H.fecha(d, 1))}</h2>
       ${l.length ? l.map(fila).join("") : `<p class="em">Res aquest dia.</p>`}
-      <label>Afegir</label><div class="seg cpts">${TIPUS.map(([t, c]) => `<button class="t" data-cpt="${E(t)}"><i class="dot" style="background:${c}"></i>${E(t)}</button>`).join("")}</div>`, () => { const b = document.getElementById("hshc"); b.onclick = null });
-    document.getElementById("hshc").onclick = e => {
+      <label>Afegir a aquest dia</label><div class="row"><input id="cpnt" placeholder="Què hi ha? (reunió, recce, rodatge…)"><button class="b" data-cpk="nou">Afegir</button></div>`, () => { const b = document.getElementById("hshc"); b.onclick = b.onkeydown = null });
+    const box = document.getElementById("hshc");
+    box.onclick = e => {
       const r = e.target.closest("[data-ag]"); if (r) { if (r.dataset.ag === "cal") return edita(r.dataset.id); if (r.dataset.ag === "obre") return obre(r.dataset.t, r.dataset.id) }
-      const t = e.target.closest("[data-cpt]"); if (t) edita(null, d, t.dataset.cpt);
+      if (e.target.closest('[data-cpk="nou"]')) { const t = document.getElementById("cpnt").value.trim(), tp = AG.TIPUS.find(([x]) => t.toLowerCase().startsWith(x.toLowerCase())); H.cerrar(); AG.fitxa({ d0: d, titol: t, tipus: tp ? tp[0] : "Reunió", pid: P.id }, repinta) }
     };
+    box.onkeydown = e => { if (e.target.id === "cpnt" && e.key === "Enter") box.querySelector('[data-cpk="nou"]').click() };
   }
 
-  // editar o crear una data
-  async function edita(id, d, tipus) {
-    const p = await doc(); if (!p) return;
-    const ve = id && (p.cal || []).find(x => x.id === id), c = ve ? { ...ve } : { tipus: tipus || "Reunió", data: d || H.today() };
-    const pinta = () => {
-      const reu = !ve && c.tipus === "Reunió";
-      H.sheet(`<h2 class="cph">${ve ? "Data" : "Data nova"}</h2>
-        <div class="seg cpts">${TIPUS.map(([t, col]) => `<button class="t ${c.tipus === t ? "on" : ""}" data-cpt="${E(t)}"><i class="dot" style="background:${col}"></i>${E(t)}</button>`).join("")}</div>
-        <label>${c.tipus === "Altres" ? "Què és" : "Detall (opcional)"}</label><input id="cpti" value="${E(c.titol || "")}" placeholder="${E({ Reunió: "p. ex. amb l'artista", Recce: "p. ex. terrat", Rodatge: "p. ex. jornada 1", Entrega: "p. ex. màster final", Muntatge: "p. ex. primer muntatge" }[c.tipus] || "")}">
-        <div class="cpfl"><div><label>Data</label><input type="date" id="cpd" value="${E(c.data || "")}"></div>${reu ? "" : `<div><label>Fins a (si dura més d'un dia)</label><input type="date" id="cpf" value="${E(c.fi || "")}"></div>`}</div>
-        <div class="cpfl"><div><label>Hora${c.fi > c.data ? " (només el primer dia)" : ""}</label><input type="time" id="cph" value="${E(c.hora || "")}"></div><div><label>Fins a les</label><input type="time" id="cphf" value="${E(c.horafi || "")}"></div></div>
-        <label>Lloc</label><input id="cpl" value="${E(c.lloc || "")}">
-        <label>Notes</label><textarea id="cpn" rows="3">${E(c.notes || "")}</textarea>
-        ${reu ? `<p class="em" style="margin:8px 0 0">Es desarà com a reunió (Gent → Reunions), vinculada a aquest projecte.</p>` : ""}
-        <div class="sfoot">${ve ? `<button class="del" data-cpk="del">Eliminar</button>` : `<span></span>`}<button class="b" data-cpk="desa">${ve ? "Fet" : "Afegir"}</button></div>`, () => { const b = document.getElementById("hshc"); b.onclick = null });
-      const box = document.getElementById("hshc");
-      box.onclick = async e => {
-        const t = e.target.closest("[data-cpt]"); if (t) { llegeix(); c.tipus = t.dataset.cpt; return pinta() }
-        const b = e.target.closest("[data-cpk]"); if (!b) return;
-        const q = await doc(); if (!q) return;
-        if (b.dataset.cpk === "del") { if (!await H.confirma("Eliminar aquesta data?")) return; q.cal = (q.cal || []).filter(x => x.id !== id); await H.put(q, 1); H.cerrar(); return repinta() }
-        llegeix(); if (!/^\d{4}-\d{2}-\d{2}$/.test(c.data || "")) return H.toast("Falta la data");
-        if (!(c.fi > c.data)) delete c.fi; if (!(c.horafi > c.hora)) delete c.horafi;
-        ["titol", "hora", "lloc", "notes"].forEach(k => { if (!c[k]) delete c[k] });
-        if (reu) { const r = { id: H.uid("reunion"), titulo: c.titol || q.titulo || "Reunió", fecha: c.data, hora: c.hora || "", ...(c.hora && c.horafi > c.hora ? { durada: (+c.horafi.slice(0, 2) * 60 + +c.horafi.slice(3)) - (+c.hora.slice(0, 2) * 60 + +c.hora.slice(3)) } : {}), ...(c.lloc ? { lugar: c.lloc } : {}), ...(c.notes ? { apuntes: c.notes } : {}), proyecto: q.id }; await H.put(r, 1); H.cerrar(); H.toast("Reunió afegida"); return repinta() }
-        q.cal = q.cal || []; const i = q.cal.findIndex(x => x.id === id);
-        if (i >= 0) q.cal[i] = { ...c, id }; else q.cal.push({ ...c, id: uid() });
-        q.cal.sort((x, y) => (x.data || "").localeCompare(y.data || "") || (x.hora || "").localeCompare(y.hora || ""));
-        await H.put(q, 1); H.cerrar(); H.toast(ve ? "Desat" : "Afegit"); repinta();
-      };
-      box.onkeydown = e => { if (e.key === "Enter" && e.target.tagName === "INPUT") box.querySelector('[data-cpk="desa"]').click() };
-    };
-    const llegeix = () => { const v = k => (document.getElementById(k) || {}).value || ""; Object.assign(c, { titol: v("cpti").trim(), data: v("cpd"), fi: document.getElementById("cpf") ? v("cpf") : "", hora: v("cph"), horafi: v("cphf"), lloc: v("cpl").trim(), notes: v("cpn") }) };
-    pinta();
-  }
+  // editar o crear una data: el mateix full que el calendari d'Avui (AG.fitxa), amb aquest projecte triat
+  const edita = (id, d, tipus, d1) => AG.fitxa(id ? { pid: P.id, cid: id } : { d0: d || H.today(), d1, tipus: tipus || (d1 > d ? "Altres" : "Reunió"), pid: P.id }, repinta);
 
   // migració única dels antics cronogrames de preproducció i postproducció d'aquest projecte
   const GUESS = [[/rodatge|rodaje|shoot/i, "Rodatge"], [/muntatge|montaje|edici/i, "Muntatge"], [/etalonatge|color/i, "Color"], [/\bso\b|mescla|sonido|sound/i, "So"], [/vfx|efectes/i, "VFX"], [/c[aà]sting/i, "Càsting"], [/assaig|assajos|ensayo/i, "Assaig"], [/scouting|localitz|recce/i, "Recce"], [/prova|prueba/i, "Proves"], [/lliurament|entrega|deadline|export/i, "Entrega"], [/estrena/i, "Estrena"], [/reuni/i, "Reunió"]];

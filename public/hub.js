@@ -144,11 +144,19 @@ document.body.addEventListener("click", e => { if (document.body.classList.conta
  const fab = document.createElement("button"); fab.className = "fab"; fab.title = "Apuntar ràpid"; fab.textContent = "+"; document.body.appendChild(fab);
  const OPS = [["tasca", "Tasca"], ["reunio", "Reunió"], ["contacte", "Contacte"], ["idea", "Idea"], ["feina", "Feina"], ["visionat", "Visionat"]];
  fab.onclick = () => H.sheet(`<h3 style="font-size:22px;margin:4px 0 14px">Apuntar ràpid</h3><div class="qadd">${OPS.map(([k, l]) => `<button class="b2" data-qa="${k}">${l}</button>`).join("")}</div>
-  <div id="qaf" hidden style="margin-top:16px"><label>Tasca</label><input id="qat" placeholder="Què has de fer?"><label>Data (opcional)</label><input id="qad" type="date"><button class="b" data-qa="desa" style="margin-top:12px;width:100%">Afegir la tasca</button></div>`);
+  <div id="qaf" hidden style="margin-top:16px"><label>Tasca</label><input id="qat" placeholder="Què has de fer?"><label>Data (opcional)</label><input id="qad" type="date"><label>Projecte</label><select id="qap"><option value="">Sense projecte</option></select><small id="qah" class="fxav"></small><button class="b" data-qa="desa" style="margin-top:12px;width:100%">Afegir la tasca</button></div>`);
  document.getElementById("hsh").addEventListener("click", async e => {
   const b = e.target.closest("[data-qa]"); if (!b) return; const k = b.dataset.qa;
-  if (k === "tasca") { document.getElementById("qaf").hidden = false; return document.getElementById("qat").focus() }
-  if (k === "desa") { const t = document.getElementById("qat").value.trim(); if (!t) return document.getElementById("qat").focus(); await H.nuevaTarea(t, document.getElementById("qad").value); H.cerrar(); return H.toast("Tasca afegida") }
+  if (k === "tasca") {
+   document.getElementById("qaf").hidden = false; document.getElementById("qat").focus();
+   // projecte: es pot triar i es detecta sol pel text (H.projecteDe)
+   const ps = (await H.col("proyecto")).filter(H.meu).sort((a, b) => (a.titulo || "").localeCompare(b.titulo || "")), sel = document.getElementById("qap"); let tocat = false;
+   sel.innerHTML = `<option value="">Sense projecte</option>` + ps.map(p => `<option value="${H.E(p.id)}">${H.E(p.titulo || "Sense títol")}</option>`).join("");
+   sel.onchange = () => { tocat = true; document.getElementById("qah").textContent = "" };
+   document.getElementById("qat").oninput = e => { if (tocat) return; const p = H.projecteDe(ps, e.target.value); sel.value = p ? p.id : ""; document.getElementById("qah").textContent = p ? `S'afegirà a ${p.titulo}` : "" };
+   return;
+  }
+  if (k === "desa") { const t = document.getElementById("qat").value.trim(); if (!t) return document.getElementById("qat").focus(); await H.nuevaTarea(t, document.getElementById("qad").value, document.getElementById("qap").value); H.cerrar(); return H.toast("Tasca afegida") }
   H.cerrar(); P = "";
   if (k === "reunio") { show("reuniones"); return H.nou && H.nou("reunion") }
   if (k === "idea") { show("brainstorm"); return H.nou && H.nou("idea") }

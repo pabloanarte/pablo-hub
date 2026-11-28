@@ -342,13 +342,14 @@ async function pontCal(request, db, j) {
       else if ((m = u.match(/^(pdr:[\w-]+)-(\d+)$/))) { const o = await get(m[1]); if (!o || !Array.isArray(o.dias) || !o.dias[+m[2]]) continue; o.dias[+m[2]].fecha = d; await put(m[1], o) }
       else if ((m = u.match(/^(curs:[\w-]+)-([\w-]+)$/))) { const o = await get(m[1]); const x = o && Array.isArray(o.setmanes) && o.setmanes.find((y, i) => y && (y.id || String(i)) === m[2]); if (!x) continue; x.data = d; x.hora = hm(c.hora); x.horafi = suma(c.hora, c.durada); if (c.desc !== undefined) x.notes = String(c.desc).slice(0, 5000); await put(m[1], o) }
       else if ((m = u.match(/^(proyecto:[\w-]+)-c-([\w-]+)$/))) { const o = await get(m[1]); const x = o && Array.isArray(o.cal) && o.cal.find(y => y && y.id === m[2]); if (!x) continue; x.data = d; x.fi = !hm(c.hora) && iso(c.fi) > d ? iso(c.fi) : ""; if (hm(c.hora) || !x.fi) { x.hora = hm(c.hora); x.horafi = suma(c.hora, c.durada) } if (c.lloc !== undefined) x.lloc = String(c.lloc || "").slice(0, 300); if (c.desc !== undefined) x.notes = String(c.desc).slice(0, 5000); await put(m[1], o) }
+      else if ((m = u.match(/^(event:[\w-]+)$/))) { const o = await get(m[1]); if (!o) continue; o.data = d; o.fi = !hm(c.hora) && iso(c.fi) > d ? iso(c.fi) : ""; if (hm(c.hora) || !o.fi) { o.hora = hm(c.hora); o.horafi = suma(c.hora, c.durada) } if (c.titol) o.titulo = String(c.titol).replace(new RegExp("^" + String(o.tipus || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ":\\s*"), "").trim().slice(0, 300); if (c.lloc !== undefined) o.lloc = String(c.lloc || "").slice(0, 300); if (c.desc !== undefined) o.notes = String(c.desc).slice(0, 5000); await put(m[1], o) }
       else if ((m = u.match(/^(feina:[\w-]+)$/))) { const o = await get(m[1]); if (!o) continue; o.ini = d; o.fin = iso(c.fi) || ""; await put(m[1], o) }
       else continue;
       fets.push(u);
     } catch (e) { }
   }
   if (Array.isArray(b.esborrats)) for (const u of b.esborrats.slice(0, 100)) {
-    if (/^reunion:[\w-]+$/.test(u)) await db.prepare("DELETE FROM docs WHERE id=?1").bind(u).run();
+    if (/^(reunion|event):[\w-]+$/.test(u)) await db.prepare("DELETE FROM docs WHERE id=?1").bind(u).run();
     else if (/^tarea:[\w-]+$/.test(u)) { const o = await get(u); if (o) { o.hecha = true; await put(u, o) } }
   }
   // esdeveniments creats directament al calendari de Google: amb hora → reunió; de dia sencer → tasca
@@ -364,7 +365,7 @@ async function pontCal(request, db, j) {
   }
   if (Array.isArray(b.vistos)) { st.vistos = b.vistos.filter(x => typeof x === "string" && x.length < 200).slice(0, 3000); st.ultima = Date.now(); await put("ajust:gcal", st) }
   const avui = new Date(), lim = (n) => new Date(avui.getTime() + n * 864e5).toISOString().slice(0, 10).replace(/-/g, "");
-  const ev = (await esdeveniments(db)).filter(e => (/^\d{4}-\d{2}-\d{2}$/.test(e.fi || "") && e.fi.replace(/-/g, "") > e.d ? e.fi.replace(/-/g, "") : e.d) >= lim(-62) && e.d <= lim(1827)).map(e => ({ ...e, esb: /^(tarea|reunion):/.test(e.uid) }));
+  const ev = (await esdeveniments(db)).filter(e => (/^\d{4}-\d{2}-\d{2}$/.test(e.fi || "") && e.fi.replace(/-/g, "") > e.d ? e.fi.replace(/-/g, "") : e.d) >= lim(-62) && e.d <= lim(1827)).map(e => ({ ...e, esb: /^(tarea|reunion|event):/.test(e.uid) }));
   return j({ ev, vistos: st.vistos || [], fets, creats });
 }
 // Drecera de l'iPhone: des d'un perfil d'Instagram, Compartir → «Contactat al hub». Enllaç secret a secret:drecera.
@@ -464,7 +465,7 @@ async function pontDiari(request, db, j) {
   if (!await clauPont(request, db)) return j({ error: "no" }, 403);
   const b = await request.json().catch(() => ({})) || {};
   const avui = diaMadrid(), base = new URL(request.url).origin;
-  const { results } = await db.prepare("SELECT id,data FROM docs WHERE id LIKE 'tarea:%' OR id LIKE 'reunion:%' OR id LIKE 'curs:%' OR id LIKE 'pdr:%' OR id LIKE 'feina:%' OR id LIKE 'convocatoria:%' OR id LIKE 'proyecto:%' OR id LIKE 'visionat:%' OR id = 'ajust:vigila' OR id = 'ajust:objectius' OR id = 'fin:subs' OR substr(id,1,2)='c_'").all();
+  const { results } = await db.prepare("SELECT id,data FROM docs WHERE id LIKE 'tarea:%' OR id LIKE 'reunion:%' OR id LIKE 'curs:%' OR id LIKE 'pdr:%' OR id LIKE 'feina:%' OR id LIKE 'convocatoria:%' OR id LIKE 'proyecto:%' OR id LIKE 'visionat:%' OR id LIKE 'event:%' OR id = 'ajust:vigila' OR id = 'ajust:objectius' OR id = 'fin:subs' OR substr(id,1,2)='c_'").all();
   const D = {}; for (const r of results) { try { const o = JSON.parse(r.data); o.id = r.id; const t = r.id.startsWith("c_") ? "c" : r.id.split(":")[0]; (D[t] = D[t] || []).push(o) } catch (e) { } }
   const L = t => D[t] || [], esc = s => String(s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const pn = id => (L("proyecto").find(x => x.id === id) || {}).titulo || "";
@@ -483,6 +484,7 @@ async function pontDiari(request, db, j) {
   L("feina").filter(x => x.ini === avui && x.estado !== "Pressupostat").forEach(x => ag.push(["", `<b>Comença la feina: ${esc(x.titulo)}</b>${x.productora ? " · " + esc(x.productora) : ""}`]));
   L("convocatoria").filter(x => x.evento === avui && ["Seleccionat", "Premiat", "Presentat"].includes(x.estado)).forEach(x => ag.push(["", `<b>Festival: ${esc(x.titulo)}</b>${x.proyecto ? " · " + esc(pn(x.proyecto)) : ""}`]));
   L("proyecto").forEach(p => (Array.isArray(p.cal) ? p.cal : []).forEach(c => { if (c && c.data && (c.data === avui || (c.fi && c.data < avui && c.fi >= avui))) ag.push([c.hora || "", `<b>${esc(c.tipus || "Data")}: ${esc(p.titulo || "")}</b>${c.titol ? " · " + esc(c.titol) : ""}${c.horafi ? ` · fins a les ${esc(c.horafi)}` : ""}${c.lloc ? " · " + esc(c.lloc) : ""}`]) }));
+  L("event").forEach(x => { if (x.data && (x.data === avui || (x.fi && x.data < avui && x.fi >= avui))) ag.push([x.fi > x.data ? "" : x.hora || "", `<b>${esc(x.titulo || x.tipus || "Esdeveniment")}</b>${x.personal ? " · Personal" : ""}${x.horafi && !(x.fi > x.data) ? ` · fins a les ${esc(x.horafi)}` : ""}${x.lloc ? " · " + esc(x.lloc) : ""}`]) });
   sec("Agenda", ag.sort((a, b) => (a[0] || "99").localeCompare(b[0] || "99")).map(x => (x[0] ? `<span style="display:inline-block;min-width:52px;color:#666">${esc(x[0])}</span>` : "") + x[1]));
   sec("Tasques per avui", L("tarea").filter(x => !x.hecha && x.fecha === avui).map(x => esc(x.titulo) + (x.proyecto ? ` <span style="color:#666">· ${esc(pn(x.proyecto))}</span>` : "")));
   // terminis: avui, i avisos a 2 i 7 dies
@@ -517,6 +519,7 @@ async function pontDiari(request, db, j) {
     L("convocatoria").filter(x => ["Seleccionat", "Premiat", "Presentat"].includes(x.estado) && dins(x.evento)).forEach(x => st.push([x.evento, `${dia(x.evento)} · Festival: <b>${esc(x.titulo)}</b>${x.proyecto ? " · " + esc(pn(x.proyecto)) : ""}`]));
     L("tarea").filter(x => !x.hecha && dins(x.fecha)).forEach(x => st.push([x.fecha, `${dia(x.fecha)} · ${esc(x.titulo)}${x.proyecto ? ` <span style="color:#666">· ${esc(pn(x.proyecto))}</span>` : ""}`]));
     L("proyecto").forEach(p => (Array.isArray(p.cal) ? p.cal : []).forEach(c => { if (c && dins(c.data)) st.push([c.data + (c.hora || ""), `${dia(c.data)}${c.hora ? " " + esc(c.hora) : ""} · ${esc(c.tipus || "Data")}: <b>${esc(p.titulo || "")}</b>${c.titol ? " · " + esc(c.titol) : ""}`]) }));
+    L("event").forEach(x => { if (x && dins(x.data)) st.push([x.data + (x.hora || ""), `${dia(x.data)}${x.hora && !(x.fi > x.data) ? " " + esc(x.hora) : ""} · <b>${esc(x.titulo || x.tipus || "Esdeveniment")}</b>${x.personal ? " · Personal" : ""}`]) });
     sec("Aquesta setmana", st.sort((a, b) => a[0].localeCompare(b[0])).map(x => x[1]));
     const pend = L("c").filter(c => c.estado === "Contactat" && Array.isArray(c.msgs) && c.msgs.length > 0 && c.msgs.length < 3 && c.msgs[c.msgs.length - 1].d <= sumaDies(avui, -7)).length;
     const ret = L("tarea").filter(x => !x.hecha && x.fecha && x.fecha < avui).length;
@@ -563,7 +566,7 @@ async function calCfg(m, request, db, j) {
 }
 // Esdeveniments del hub per al calendari (iCal i Google Calendar). esb = es pot esborrar des de Google.
 async function esdeveniments(db) {
-  const { results } = await db.prepare("SELECT id,data FROM docs WHERE id LIKE 'tarea:%' OR id LIKE 'reunion:%' OR id LIKE 'convocatoria:%' OR id LIKE 'pdr:%' OR id LIKE 'feina:%' OR id LIKE 'proyecto:%' OR id LIKE 'curs:%'").all();
+  const { results } = await db.prepare("SELECT id,data FROM docs WHERE id LIKE 'tarea:%' OR id LIKE 'reunion:%' OR id LIKE 'convocatoria:%' OR id LIKE 'pdr:%' OR id LIKE 'feina:%' OR id LIKE 'proyecto:%' OR id LIKE 'curs:%' OR id LIKE 'event:%'").all();
   const D = results.map(x => ({ ...JSON.parse(x.data), id: x.id })), T = k => D.filter(x => x.id.startsWith(k + ":"));
   const proj = Object.fromEntries(T("proyecto").map(p => [p.id, p.titulo || ""]));
   const ev = [], dia = s => /^\d{4}-\d{2}-\d{2}$/.test(s || "") ? s.replace(/-/g, "") : null;
@@ -576,6 +579,8 @@ async function esdeveniments(db) {
   T("feina").forEach(x => { add(x.id, x.ini, `${x.rol || "Feina"}: ${x.titulo || ""}`, { fi: x.fin, lloc: x.productora }) });
   // calendari del Resum de cada projecte: p.cal [{id, tipus, titol, data, fi, hora, horafi, lloc, notes}]
   T("proyecto").forEach(p => (Array.isArray(p.cal) ? p.cal : []).forEach(c => c && c.id && add(p.id + "-c-" + c.id, c.data, `${c.tipus || "Data"}: ${p.titulo || ""}${c.titol ? " · " + c.titol : ""}`, { hora: c.fi > c.data ? "" : c.hora, durada: /^\d\d:\d\d$/.test(c.hora || "") && /^\d\d:\d\d$/.test(c.horafi || "") && c.horafi > c.hora ? (+c.horafi.slice(0, 2) * 60 + +c.horafi.slice(3)) - (+c.hora.slice(0, 2) * 60 + +c.hora.slice(3)) : 60, fi: c.fi, lloc: c.lloc, desc: c.notes })));
+  // esdeveniments propis del calendari d'Avui (sense projecte o Personal): event: {titulo, tipus, data, fi, hora, horafi, lloc, notes, personal}
+  T("event").forEach(x => add(x.id, x.data, x.personal || !x.tipus || x.tipus === "Altres" ? (x.titulo || "Esdeveniment") : `${x.tipus}: ${x.titulo || ""}`, { hora: x.fi > x.data ? "" : x.hora, durada: /^\d\d:\d\d$/.test(x.hora || "") && /^\d\d:\d\d$/.test(x.horafi || "") && x.horafi > x.hora ? (+x.horafi.slice(0, 2) * 60 + +x.horafi.slice(3)) - (+x.hora.slice(0, 2) * 60 + +x.hora.slice(3)) : 60, fi: x.fi, lloc: x.lloc, desc: x.notes }));
   return ev;
 }
 async function ical(t, db) {
