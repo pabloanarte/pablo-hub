@@ -10,6 +10,10 @@ window.CAN = (() => {
   // la cançó, si encara hi és (si era un arxiu del projecte i s'ha esborrat des d'Arxius, ja no)
   const cc = p => p && p.canco && !(p.canco.deArxius && !(p.archivos || []).some(a => a.id === p.canco.id)) ? p.canco : null;
   const mm = s => { s = Math.max(0, Math.floor(+s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") };
+  // forma d'ona per pintar: 72 barres (el màxim de cada tram), suavitzades, amb un mínim perquè no quedin buits
+  const barres = ones => { const o = ones && ones.length ? ones : Array(N).fill(30), M = 72, r = []; for (let i = 0; i < M; i++) { const a = Math.floor(i * o.length / M), b = Math.max(a + 1, Math.floor((i + 1) * o.length / M)); r.push(Math.max(...o.slice(a, b))) } return r.map((v, i) => Math.round(14 + .86 * (r[i - 1] ?? v) * .25 + .86 * v * .5 + .86 * (r[i + 1] ?? v) * .25)) };
+  // nom de la cançó sense extensió ni guions baixos
+  const net = n => String(n || "Cançó").replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
   const mida = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1).replace(".", ",") + " MB";
   const ICP = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>`, ICS = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>`;
 
@@ -31,18 +35,21 @@ window.CAN = (() => {
       <p class="em" style="margin:0 0 12px">Puja la cançó del videoclip per escoltar-la des d'aquí (MP3, WAV, M4A… fins a 25 MB).</p>
       <div class="ls" style="align-items:center"><label class="b" style="cursor:pointer">Pujar la cançó<input type="file" accept="audio/*,.mp3,.wav,.m4a,.aif,.aiff,.flac" data-cnc="puja" hidden></label>
       ${auds.map(a => `<button class="b2" data-cnc="usa" data-id="${E(a.id)}">Fer servir «${E(a.nombre)}»</button>`).join("")}</div></div>`;
-    const o = (c.ones && c.ones.length ? c.ones : Array(N).fill(30));
+    const o = barres(c.ones), bs = o.map(v => `<i style="height:${v}%"></i>`).join("");
     return `<div class="card cnc" style="grid-column:1/-1" data-pid="${E(p.id)}">
-      <div class="cncr">
-        <button class="cncp" data-cnc="play" aria-label="Reproduir">${ICP}</button>
-        <div class="cncm">
-          <div class="cnct"><b title="${E(c.nom)}">${E((c.nom || "Cançó").replace(/\.[a-z0-9]{2,4}$/i, ""))}</b><span class="cncd"><span data-cnc="t">0:00</span> / <span data-cnc="dur">${mm(c.dur)}</span></span></div>
-          <div class="cncw" data-cnc="ona" role="slider" tabindex="0" aria-label="Posició de la cançó" aria-valuemin="0" aria-valuemax="${Math.round(c.dur || 0)}" aria-valuenow="0">${o.map(v => `<i style="height:${v}%"></i>`).join("")}</div>
-        </div>
+      <div class="cnch">
+        <div class="cnct"><small>Cançó</small><b title="${E(c.nom)}">${E(net(c.nom))}</b></div>
+        <span class="cncd"><span data-cnc="t">0:00</span><i>/</i><span data-cnc="dur">${mm(c.dur)}</span></span>
         <details class="cncmes"><summary aria-label="Més opcions">···</summary><div>
           <label class="t" style="cursor:pointer">Canviar la cançó<input type="file" accept="audio/*,.mp3,.wav,.m4a,.aif,.aiff,.flac" data-cnc="puja" hidden></label>
           <a class="t" href="/api/archivo/${E(c.id)}" download="${E(c.nom || "canco")}">Descarregar${c.size ? " · " + mida(c.size) : ""}</a>
           <button class="t" data-cnc="treu" style="color:#ff3b30">Treure</button></div></details>
+      </div>
+      <div class="cncr">
+        <button class="cncp" data-cnc="play" aria-label="Reproduir">${ICP}</button>
+        <div class="cncw" data-cnc="ona" style="--p:0;--h:0" role="slider" tabindex="0" aria-label="Posició de la cançó" aria-valuemin="0" aria-valuemax="${Math.round(c.dur || 0)}" aria-valuenow="0">
+          <div class="cncb">${bs}</div><div class="cncb cncg" aria-hidden="true">${bs}</div><div class="cncb cncf" aria-hidden="true">${bs}</div><span class="cncph"></span>
+        </div>
       </div></div>`;
   }
 
@@ -51,14 +58,14 @@ window.CAN = (() => {
   function pintaEstat() {
     const b = box(); if (!b) return;
     const d = au.duration && isFinite(au.duration) ? au.duration : 0, f = d ? au.currentTime / d : 0;
-    const bars = b.querySelectorAll(".cncw i"), n = Math.round(f * bars.length);
-    bars.forEach((x, i) => x.classList.toggle("on", i < n));
+    b.querySelector(".cncw").style.setProperty("--p", f.toFixed(4));
     b.querySelector('[data-cnc="t"]').textContent = mm(au.currentTime);
     if (d) b.querySelector('[data-cnc="dur"]').textContent = mm(d);
     const w = b.querySelector(".cncw"); w.setAttribute("aria-valuenow", Math.round(au.currentTime)); w.setAttribute("aria-valuetext", mm(au.currentTime));
     const pl = b.querySelector(".cncp"), son = !au.paused; pl.innerHTML = son ? ICS : ICP; pl.setAttribute("aria-label", son ? "Pausa" : "Reproduir"); b.classList.toggle("sona", son);
   }
   const bucle = () => { pintaEstat(); if (!au.paused) raf = requestAnimationFrame(bucle) };
+  au.addEventListener("ended", () => { au.currentTime = 0 }); // en acabar, torna al principi
   ["play", "pause", "ended", "loadedmetadata", "seeked"].forEach(t => au.addEventListener(t, () => { cancelAnimationFrame(raf); bucle() }));
   au.addEventListener("error", () => { if (au.src && pid) H.toast("No s'ha pogut carregar la cançó") });
   function carrega(p) { const src = "/api/archivo/" + p.canco.id; if (pid !== p.id || !au.src.endsWith(src)) { au.pause(); pid = p.id; au.src = src } }
@@ -108,7 +115,7 @@ window.CAN = (() => {
       const p = await doc(); if (!p || !p.canco) return; carrega(p);
       const fes = () => salta(b, e.clientX); if (au.readyState >= 1) fes(); else au.addEventListener("loadedmetadata", fes, { once: true });
     });
-    el.addEventListener("pointermove", e => { if (arr && e.buttons) salta(arr, e.clientX) });
+    el.addEventListener("pointermove", e => { if (arr && e.buttons) salta(arr, e.clientX); const w = e.target.closest && e.target.closest(".cncw"); if (w) { const r = w.getBoundingClientRect(); w.style.setProperty("--h", Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)).toFixed(4)) } });
     el.addEventListener("pointerup", () => { arr = null });
     el.addEventListener("keydown", async e => {
       const w = e.target.closest && e.target.closest(".cncw"); if (!w || ![" ", "Enter", "ArrowRight", "ArrowLeft", "Home"].includes(e.key)) return; e.preventDefault();

@@ -41,11 +41,12 @@ window.BRIEF = (() => {
     return `<div class="card" id="brief" style="grid-column:1/-1">
       <div class="ls" style="justify-content:space-between;align-items:baseline;margin:0"><h3 style="margin:0">Briefing amb l'artista</h3><span class="em">${n} de ${pr.length}</span></div>
       <div class="bfq">${pr.map(q => `<div><label for="bf-${E(q.id)}">${E(q.t)}</label><textarea id="bf-${E(q.id)}" data-bf="${E(q.id)}" rows="1">${E(r[q.id] || "")}</textarea></div>`).join("")}</div>
+      <div class="bfn"><label for="bf-notes">Notes</label><textarea id="bf-notes" data-bfn="1" rows="3" placeholder="Idees, impressions, coses a tenir en compte… Només per a tu: no surten a la pàgina de l'artista ni en copiar.">${E(p.briefNotes || "")}</textarea></div>
       <div class="ls" style="margin-top:14px"><button class="b2" data-bfk="copia">Copiar</button><button class="b2" data-bfk="edita">Editar les preguntes</button><button class="b2" data-bfk="pres">Al pressupost</button></div>
     </div>`;
   }
   const creix = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px" };
-  function ajusta(arrel) { (arrel || document).querySelectorAll("textarea[data-bf]").forEach(creix) }
+  function ajusta(arrel) { (arrel || document).querySelectorAll("textarea[data-bf],textarea[data-bfn]").forEach(creix) }
 
   // Text per copiar (WhatsApp, correu, notes): pregunta i resposta; sense respostes, només les preguntes
   function text(p, pr) { const r = p.brief || {}; return (p.titulo ? p.titulo + "\n\n" : "") + pr.map(q => q.t + ((r[q.id] || "").trim() ? "\n" + r[q.id].trim() : "")).join("\n\n") }
@@ -98,7 +99,8 @@ window.BRIEF = (() => {
   // Ho fa servir projecte.js: desa en escriure, copia i edita
   function connecta(el, doc, pintar) {
     el.addEventListener("input", async e => {
-      const t = e.target; if (!t.dataset || !t.dataset.bf) return; creix(t);
+      const t = e.target; if (t.dataset && t.dataset.bfn) { creix(t); const p = await doc(); if (!p) return; p.briefNotes = t.value; return H.put(p) } // notes del briefing (privades)
+      if (!t.dataset || !t.dataset.bf) return; creix(t);
       const p = await doc(); if (!p) return;
       p.brief = Object.assign({}, p.brief, { [t.dataset.bf]: t.value });
       H.put(p);
