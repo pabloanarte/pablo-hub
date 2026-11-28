@@ -44,6 +44,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
     if (p === "arxius-publics" && m === "POST") { const b = await request.json().catch(() => ({})), o = {}, base = new URL(request.url).origin; for (const id of (b.ids || []).slice(0, 100)) if (/^[a-z0-9]{6,40}$/.test(id)) o[id] = base + "/api/public/arxiu/" + id + "/" + await signa(db, id); return j(o) }
     if (p === "pont/diari" && m === "POST") return pontDiari(request, db, j);
     if (p === "pont/vigila") return pontVigila(m, request, db, j);
+    if (p.startsWith("public/art/")) return artista(p, m, request, env, db, j);
     if (p.startsWith("public/")) return publica(p, request, env, db, j);
     if (p === "copia") return copia(m, request, db, j);
     if (p === "pont/copia" && m === "POST") return pontCopia(request, db, j);
@@ -188,6 +189,58 @@ async function publica(p, request, env, db, j) {
     return new Response(r.body, { status: r.status, headers: h });
   }
   return j({ error: "no" }, 404);
+}
+
+// ---------- Pàgina per a l'artista d'un videoclip (/a/<token>) ----------
+// p.art = {atok, actiu, pw, inc:{dates, refs, dossier, canco, brief}, deck (id del dossier), vist}. Només surt el que està marcat:
+// dates clau (reunions, assajos, proves, rodatge, entrega, estrena), referències (sense notes), el dossier (enllaç /d/ del dossier),
+// la cançó i el briefing (sense el pressupost). Mai: pressupost, fee, valoració, passos, notes ni l'equip.
+// Missatges de l'artista: doc artmsg:<id projecte> {l:[{id, d, nom, text, ok}]} (només els escriu aquesta API; el hub marca vistos a p.art.vist).
+const ART_DATES = ["Reunió", "Assaig", "Proves", "Rodatge", "Entrega", "Estrena"];
+async function artista(p, m, request, env, db, j) {
+  const [, , token, acc, fid] = p.split("/"), q = new URL(request.url).searchParams, pw = q.get("pw") || "";
+  if (!/^[a-z0-9]{12,32}$/.test(token || "")) return j({ error: "no" }, 404);
+  const r = await db.prepare("SELECT id,data FROM docs WHERE id LIKE 'proyecto:%' AND data LIKE ?1").bind('%"atok":"' + token + '"%').first();
+  const pr = r && JSON.parse(r.data), a = pr && pr.art;
+  if (!a || !a.actiu || a.atok !== token || pr.categoria !== "Videoclip") return j({ error: "no" }, 404);
+  if (a.pw && a.pw !== pw) { if (pw) await new Promise(r => setTimeout(r, 1200)); return j({ error: "pw" }, 401) } // frena els intents (la primera visita, sense contrasenya, va directa)
+  const inc = a.inc || {}, pid = r.id, docs = async t => (await db.prepare("SELECT id,data FROM docs WHERE id LIKE ?1").bind(t + ":%").all()).results.map(x => ({ ...JSON.parse(x.data), id: x.id }));
+  const refs = async () => inc.refs ? (await docs("ref")).filter(x => (x.proyectos || []).includes(pid)).sort((x, y) => (x.data || "").localeCompare(y.data || "")).map(x => ({ titulo: x.titulo || "", img: x.img || "", url: x.url || "", plat: x.plat || "", tipus: x.tipus || "" })) : [];
+  if (acc === "arxiu" && m === "GET") { // només la cançó i les imatges de les referències compartides
+    const pos = Array.isArray(pr.poster) && pr.poster[0] && pr.poster[0].id;
+    const ok = (inc.canco && pr.canco && pr.canco.id === fid) || (pos && pos === fid) || (await refs()).some(x => x.img === fid);
+    if (!fid || !ok) return j({ error: "no" }, 404);
+    const rr = await archivo("archivo/" + fid, "GET", request, env, j), h = new Headers(rr.headers); h.set("cache-control", "private, max-age=600");
+    return new Response(rr.body, { status: rr.status, headers: h });
+  }
+  if (acc === "msg" && m === "POST") {
+    const b = await request.json().catch(() => ({})), text = String(b.text || "").trim().slice(0, 3000), nom = String(b.nom || "").trim().slice(0, 80);
+    if (!text && !b.ok) return j({ error: "buit" }, 400);
+    const id = "artmsg:" + pid.slice(9), o = await db.prepare("SELECT data FROM docs WHERE id=?1").bind(id).first(), d = o ? JSON.parse(o.data) : { l: [] };
+    const l = Array.isArray(d.l) ? d.l : []; if (l.filter(x => Date.now() - Date.parse(x.d) < 3600e3).length >= 30) return j({ error: "massa" }, 429);
+    l.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: new Date().toISOString(), nom, text, ok: b.ok ? 1 : 0 }); d.l = l.slice(-300); d.proyecto = pid;
+    await db.prepare("INSERT INTO docs(id,data,updated) VALUES(?1,?2,?3) ON CONFLICT(id) DO UPDATE SET data=?2,updated=?3").bind(id, JSON.stringify(d), Date.now()).run();
+    return j({ ok: 1 });
+  }
+  if (acc || m !== "GET") return j({ error: "no" }, 404);
+  const avui = new Date(Date.now() + 36e5).toISOString().slice(0, 10), out = { titol: pr.titulo || "", any: pr.anio || "" };
+  if (Array.isArray(pr.poster) && pr.poster[0] && pr.poster[0].id) out.poster = pr.poster[0].id; // cartell del projecte
+  if (inc.dates) {
+    const l = (Array.isArray(pr.cal) ? pr.cal : []).filter(c => c && c.data && ART_DATES.includes(c.tipus)).map(c => ({ tipus: c.tipus, titol: c.titol || "", data: c.data, fi: c.fi || "", hora: c.fi > c.data ? "" : c.hora || "", lloc: c.lloc || "" }));
+    if (inc.reunions !== 0) (await docs("reunion")).filter(x => x.proyecto === pid && x.fecha).forEach(x => l.push({ tipus: "Reunió", titol: "", data: x.fecha, hora: x.hora || "", lloc: x.lugar || "" }));
+    (await docs("pdr")).filter(x => x.proyecto === pid).forEach(x => (x.dias || []).forEach((d, i) => d.fecha && l.push({ tipus: "Rodatge", titol: "", jor: i + 1, data: d.fecha, hora: "", lloc: d.lugar || "" })));
+    const vist = new Set(); out.dates = l.filter(x => (x.fi || x.data) >= avui).sort((x, y) => x.data.localeCompare(y.data) || (x.hora || "").localeCompare(y.hora || "")).filter(x => { const k = x.tipus + x.data + x.hora; if (vist.has(k)) return false; vist.add(k); return true });
+  }
+  if (inc.refs) out.refs = await refs();
+  if (inc.canco && pr.canco && pr.canco.id) out.canco = { id: pr.canco.id, nom: pr.canco.nom || "", dur: pr.canco.dur || 0, ones: pr.canco.ones || [] };
+  if (inc.brief && pr.brief) {
+    const aj = await db.prepare("SELECT data FROM docs WHERE id='ajust:brief'").first(), preg = aj && Array.isArray(JSON.parse(aj.data).preg) ? JSON.parse(aj.data).preg : Array.isArray(a.preg) ? a.preg : null; // a.preg: còpia de les preguntes que desa el hub
+    const t = Object.fromEntries((preg || []).map(x => [x.id, x.t]));
+    out.brief = Object.entries(pr.brief).filter(([k, v]) => k !== "presu" && String(v || "").trim() && (!preg || t[k]) && !/pressupost|presupuesto|budget|\bfee\b|cach[eé]|diners|dinero/i.test(t[k] || "")).map(([k, v]) => ({ id: k, t: t[k] || "", r: String(v) }));
+    if (preg) out.brief.sort((x, y) => preg.findIndex(z => z.id === x.id) - preg.findIndex(z => z.id === y.id));
+  }
+  if (inc.dossier && a.deck) { const d = await db.prepare("SELECT data FROM docs WHERE id=?1").bind(a.deck).first(), c = d && JSON.parse(d.data).compartir; if (c && c.actiu && c.token) out.dossier = { token: c.token, titol: JSON.parse(d.data).titulo || "Dossier", pw: c.pw === a.pw ? 1 : 0 } }
+  return j(out);
 }
 
 // ---------- Correu (Gmail, a través del pont d'Apps Script de pablo.anarte.film@gmail.com) ----------

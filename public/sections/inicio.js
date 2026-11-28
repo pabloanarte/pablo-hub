@@ -32,12 +32,12 @@
       card("Contactes", "contactos", setmana(c) +
         (seg.length ? `<h2>Toca fer seguiment</h2>` + seg.slice(0, 5).map(x => `<div class="r"><i class="dot" style="background:#0a84ff"></i><div class="g" data-ct="${x.id}"><b>${E(x.nombre)}</b><small>Últim missatge fa ${dias(M(x).at(-1).d)} dies per ${E(M(x).at(-1).v || "missatge")}</small></div><button class="b2" data-seg="${x.id}">${x.email ? "Escriure" : "Copiar el missatge"}</button></div>`).join("") + mes(seg.length - 5, "contactos") : "")) +
       (() => { const av = lim.map(x => [x, Math.round((new Date(x.limite) - new Date(hoy)) / 864e5)]).filter(([, n]) => n === 0 || n === 2 || n === 7); return av.length ? card("Recordatoris de terminis", "", av.map(([x, n]) => `<div class="r" data-k="convocatoria" data-id="${x.id}"><i class="dot" style="background:${n <= 2 ? "#ff3b30" : "#ff9f0a"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E([x.tipo, pn(x.proyecto), x.estado].filter(Boolean).join(" · "))}</small></div><small style="white-space:nowrap;color:${n <= 2 ? "#ff3b30" : "#ff9f0a"}">${n === 0 ? "acaba avui" : "queden " + n + " dies"}</small></div>`).join("")) : "" })() +
-      `<div id="ifest" hidden></div><div id="iclas" hidden></div><div id="iesc" hidden></div><div id="icob" hidden></div><div id="iren" hidden></div><div id="ivig" hidden></div><div id="icop" hidden></div><div id="icor" hidden></div>` +
+      `<div id="ifest" hidden></div><div id="iart" hidden></div><div id="iclas" hidden></div><div id="iesc" hidden></div><div id="icob" hidden></div><div id="iren" hidden></div><div id="ivig" hidden></div><div id="icop" hidden></div><div id="icor" hidden></div>` +
       card("Projectes en marxa", "proyectos", vivos.length ? vivos.slice(0, 5).map(x => `<div class="r" data-pj="${x.id}"><i class="dot" style="background:${PE[x.estado] || "#c7c7cc"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E([x.categoria, PXC ? PAS.faseActual(x, PXC) : x.estado].filter(Boolean).join(" · "))}</small>${PXC ? (pr => pr.tot ? `<span class="pbar" style="display:block;max-width:260px;margin-top:6px"><i style="width:${Math.round(pr.f * 100)}%;background:${H.progCol(pr.f)}"></i></span>` : "")(PAS.progres(x, PXC)) : ""}</div><small>${(n => n ? n + (n > 1 ? " tasques" : " tasca") : "")(pend.filter(y => y.proyecto === x.id).length)}</small></div>`).join("") + mes(vivos.length - 5, "proyectos") : vacio("Afegeix els teus projectes a la secció Projectes.")) +
       card("Últimes idees", "brainstorm", i.length ? i.slice().sort((a, b) => (b.fecha || "").localeCompare(a.fecha || "")).slice(0, 5).map(x => `<div class="r" data-k="idea" data-id="${x.id}"><i class="dot" style="background:#ffcc00"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E((x.texto || "").split("\n")[0].slice(0, 90))}</small></div></div>`).join("") : vacio("Apunta aquí qualsevol idea solta.")) +
       `</div>`;
     if (window.AG) AG.pinta(document.getElementById("agbox"));
-    mur(); correu(c); copiaAvis(); festivals(); classes(); escriptura(); cobrar(); renovacions(); vigila();
+    mur(); correu(c); copiaAvis(); festivals(); classes(); escriptura(); cobrar(); renovacions(); vigila(); artistes();
   }
   const aj = async id => (await H.col("ajust")).find(x => x.id === id);
   if (window.AG) AG.connecta(el, () => AG.pinta(document.getElementById("agbox")));
@@ -49,7 +49,7 @@
     return `<div style="margin:-2px 0 12px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b>${n} de ${obj} contactes nous aquesta setmana</b><span class="em" style="white-space:nowrap;margin:0">${n >= obj ? "Fet ✓" : `en falten ${obj - n}`}</span></div><div class="pbar"><i style="width:${pc}%"></i></div></div>`;
   }
   // Avui en columnes que s'omplen soles (sense forats) i ordenat per urgència
-  const ORDRE = ["Per avui", "Reunions", "Classes", "Recordatoris de terminis", "Dates límit", "Novetats de festivals", "Contactes", "Per reclamar", "Renovacions", "Correu", "Convocatòries amb novetats", "Escriptura", "Projectes en marxa", "Últimes idees", "Còpia de seguretat"];
+  const ORDRE = ["Per avui", "Reunions", "Classes", "Recordatoris de terminis", "Dates límit", "Novetats de festivals", "Missatges d'artistes", "Contactes", "Per reclamar", "Renovacions", "Correu", "Convocatòries amb novetats", "Escriptura", "Projectes en marxa", "Últimes idees", "Còpia de seguretat"];
   const lloc = c => { const t = (c.querySelector("h3") || {}).textContent || ""; const i = ORDRE.findIndex(o => t.startsWith(o)); return i < 0 ? 50 : i };
   let ro = null, mo = null, ocupat = false;
   function mur() {
@@ -103,6 +103,11 @@
     posa("iesc", card("Escriptura · " + E(p.titulo || ""), "", `<div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b>${fet} de ${obj} pàgines aquesta setmana</b><span class="em" style="white-space:nowrap;margin:0">Total: ${ara} pàg.</span></div><div class="pbar"><i style="width:${Math.min(100, Math.round(fet / obj * 100))}%"></i></div>
       <div class="sbars">${setm.map((n, i) => `<div title="${n} pàgines"><i style="height:${Math.round(n / mx * 100)}%;${n >= obj ? "background:#30b27a" : ""}"></i><small>${i === 5 ? "Ara" : "−" + (5 - i)}</small></div>`).join("")}</div>
       <div class="ls" style="margin-top:10px"><input id="iescp" type="number" min="0" placeholder="Pàgines totals que portes" style="flex:1;min-width:140px"><button class="b2" data-esc="${p.id}">Apuntar</button></div>`));
+  }
+  // Missatges nous dels artistes des de la seva pàgina (artista.js); clic → el projecte (s'hi llegeixen a «Enllaç i què veu»)
+  async function artistes() {
+    const l = window.ART ? await ART.pendents().catch(() => []) : []; if (!l.length) return posa("iart");
+    posa("iart", card("Missatges d'artistes", "", l.map(([p, ms]) => `<div class="r" data-pj="${p.id}"><i class="dot" style="background:${ms.some(m => m.ok) ? "#30b27a" : "#0a84ff"}"></i><div class="g"><b>${E(p.titulo || "")}</b><small>${E((ms.length === 1 ? "1 missatge" : ms.length + " missatges") + " · " + [...new Set(ms.map(m => m.nom).filter(Boolean))].join(", "))}${ms.some(m => m.ok) ? " · Tot bé ✓" : ""}</small>${ms.at(-1).text ? `<p class="artm">${E(ms.at(-1).text.slice(0, 160))}</p>` : ""}</div></div>`).join("")));
   }
   // Factures que fa 30 dies o més que esperen cobrament
   async function cobrar() {

@@ -8,7 +8,7 @@ button{font:inherit;font-size:14px;border:1px solid #d1d1d6;background:#fff;colo
 #pres{position:fixed;inset:0;background:#000;display:none;align-items:center;justify-content:center;z-index:10}#pres.on{display:flex}#pres small{position:fixed;bottom:16px;left:0;right:0;text-align:center;color:#888}
 @media print{.bar,#pres{display:none!important}html,body{background:none}#b{padding:0;gap:0;max-width:none}#b>div{break-after:page}}</style></head>
 <body><div id="b">Carregant…</div><div id="pres"></div><script src="/deck.js"></script><script>
-const T="${t}";let pw="",D=null,i=0;
+const T="${t}";let pw=decodeURIComponent((location.hash.match(/pw=([^&]*)/)||[])[1]||""),D=null,i=0;if(pw)history.replaceState(null,"",location.pathname);
 let nreq=0;async function carrega(){const q=++nreq;const r=await fetch("/api/public/deck/"+T+"?pw="+encodeURIComponent(pw));if(q!==nreq)return;if(r.status===401){document.getElementById("b").innerHTML='<form onsubmit="pw=this.p.value;carrega();return false"><small>pablo anarte</small><b>Aquest dossier té contrasenya</b><input name="p" type="password" autofocus>'+(pw?'<p>Contrasenya incorrecta</p>':'')+'<button>Veure</button></form>';return}if(!r.ok){document.getElementById("b").textContent="Aquest enllaç no existeix o ja no està actiu.";return}D=await r.json();document.title=D.titulo||"Dossier";
 const ims=D.slides.flatMap(s=>[s.img,...(s.imgs||[]),...(s.items||[]).map(x=>x.img)]).filter(Boolean);D._imgs=ims;if(D.slides.some(s=>s.tipus==="paleta"&&s.auto))D._pal=await DK.paleta(ims.map(img));pinta()}
 const img=id=>"/api/public/arxiu/"+T+"/"+id+"?pw="+encodeURIComponent(pw);

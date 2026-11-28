@@ -39,6 +39,7 @@
       <div class="dash" style="margin-top:20px">
         ${window.CAN && CAN.es(p) ? CAN.card(p) : ""}
         <div id="pcal" style="grid-column:1/-1"></div>
+        ${vc && window.ART ? ART.card(p) : ""}
         ${PAS.cardValora(p, feines)}
         ${(() => { const gs = (dev.versions || []).map((x, i) => [x, i]).filter(([x]) => (x.tipus || "Guió") === "Guió" && x.arxiu).sort((a, b) => (b[0].data || "").localeCompare(a[0].data || "") || b[1] - a[1]).map(x => x[0]), u = gs[0], dg = p.desg && ds.find(x => x.id === p.desg);
           return `<div class="card" style="grid-column:1/-1"><h3>Guió</h3>${u ? `<div class="r" style="padding:4px 0"><i class="dot" style="background:#000"></i><a class="g" href="/api/archivo/${E(u.arxiu.id)}" target="_blank" style="color:inherit;text-decoration:none"><b>Guió ${E(u.versio || "")}</b><small>${E([u.data && H.fecha(u.data), u.pag && u.pag + " pàg.", u.arxiu.nombre].filter(Boolean).join(" · "))}</small></a></div>` : `<p class="em" style="margin-top:0">Puja-hi el guió i en sortiran el desglossament, el guió tècnic, el storyboard i el pla.</p>`}
@@ -53,6 +54,7 @@
       ${p.notas ? `<div class="card" style="margin-top:16px"><h3>Notes</h3><div style="white-space:pre-wrap;line-height:1.5">${E(p.notas)}</div></div>` : ""}`;
     if (window.CAN) CAN.ajusta(el, p);
     if (window.CALP) CALP.pinta(el, p);
+    if (vc && window.ART) ART.ajusta(el, p);
   }
 
   // ---------- Passos (pestanya pròpia; abans eren al Resum) ----------
@@ -273,6 +275,7 @@
   if (window.BRIEF) BRIEF.connecta(el, doc, () => pintar());
   PAS.connecta(el, doc, () => pintar());
   if (window.CALP) CALP.connecta(el);
+  if (window.ART) ART.connecta(el);
   if (window.CAN) CAN.connecta(el, doc, () => pintar());
   window.addEventListener("hub-sec", e => { if (e.detail === "projecte") pintar() });
   pintar();
