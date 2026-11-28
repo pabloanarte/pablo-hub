@@ -10,8 +10,8 @@ window.CAN = (() => {
   // la cançó, si encara hi és (si era un arxiu del projecte i s'ha esborrat des d'Arxius, ja no)
   const cc = p => p && p.canco && !(p.canco.deArxius && !(p.archivos || []).some(a => a.id === p.canco.id)) ? p.canco : null;
   const mm = s => { s = Math.max(0, Math.floor(+s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") };
-  // forma d'ona per pintar: 72 barres (el màxim de cada tram), suavitzades, amb un mínim perquè no quedin buits
-  const barres = ones => { const o = ones && ones.length ? ones : Array(N).fill(30), M = 72, r = []; for (let i = 0; i < M; i++) { const a = Math.floor(i * o.length / M), b = Math.max(a + 1, Math.floor((i + 1) * o.length / M)); r.push(Math.max(...o.slice(a, b))) } return r.map((v, i) => Math.round(14 + .86 * (r[i - 1] ?? v) * .25 + .86 * v * .5 + .86 * (r[i + 1] ?? v) * .25)) };
+  // forma d'ona per pintar
+  const barres = ones => { const o = ones && ones.length ? ones : Array(N).fill(30), M = 180, r = []; for (let i = 0; i < M; i++) { const x = i * (o.length - 1) / (M - 1), a = Math.floor(x), f = x - a; r.push(o[a] * (1 - f) + (o[a + 1] ?? o[a]) * f) } return r.map((v, i) => Math.round(16 + .84 * ((r[i - 1] ?? v) * .25 + v * .5 + (r[i + 1] ?? v) * .25))) }; // 180 barres fines (interpolades i suavitzades)
   // nom de la cançó sense extensió ni guions baixos
   const net = n => String(n || "Cançó").replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
   const mida = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1).replace(".", ",") + " MB";
