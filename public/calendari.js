@@ -41,7 +41,7 @@ window.AG = (() => {
     cu.forEach(x => (x.setmanes || []).forEach(s => s && dins(s.data) && u(s.data, { h: s.hora, t: `Classe: ${x.titulo || ""}`, k: "classe", lloc: x.centre, o: ["curs", x.id] })));
     cv.filter(x => (!x.estado || x.estado === "Per presentar") && dins(x.limite)).forEach(x => u(x.limite, { t: "Límit: " + (x.titulo || ""), k: "limit", tot: 1, o: ["convocatoria", x.id] }));
     // dates del calendari del Resum de cada projecte (p.cal)
-    ps.forEach(p => (p.cal || []).forEach(c => { if (!c || !c.data) return; const f = c.fi && c.fi > c.data ? c.fi : c.data; if (f < de || c.data > a) return; out.push({ d0: c.data, d1: f, h: f > c.data ? "" : c.hora, hf: c.horafi, t: `${c.tipus || "Data"}: ${p.titulo || ""}${c.titol ? " · " + c.titol : ""}`, k: "proj", col: colT(c.tipus), tot: f > c.data || !c.hora ? 1 : 0, lloc: c.lloc, o: ["projcal", p.id] }) }));
+    ps.forEach(p => (p.cal || []).forEach(c => { if (!c || !c.data) return; const f = c.fi && c.fi > c.data ? c.fi : c.data; if (f < de || c.data > a) return; out.push({ d0: c.data, d1: f, h: f > c.data ? "" : c.hora, hf: c.horafi, t: `${c.titol || c.tipus || "Data"} · ${p.titulo || ""}`, k: "proj", col: colT(c.tipus), tot: f > c.data || !c.hora ? 1 : 0, lloc: c.lloc, o: ["projcal", p.id] }) }));
     return out;
   }
   const ck = (de, a) => "ag2:" + de + ":" + a;
