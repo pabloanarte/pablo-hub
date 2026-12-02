@@ -18,12 +18,13 @@
       { f: "estado", l: "Estat", tipo: "pills", op: EST, col: CE },
       { f: "anio", l: "Any", tipo: "number" },
       { f: "logline", l: "Logline", tipo: "textarea", rows: 2 },
-      { f: "notas", l: "Notes", tipo: "textarea", rows: 8 },
       { f: "archivos", l: "Arxius (cançó, referències, guió, fotos…)", tipo: "archivos" },
       { f: "enlaces", l: "Enllaços (guió, carpeta, Vimeo…)", tipo: "links" }
     ],
     orden: (a, b) => EST.indexOf(a.estado) - EST.indexOf(b.estado) || (a.titulo || "").localeCompare(b.titulo || ""),
     cartell: 1,
+    // els acabats, a part i a sota
+    grupos: vis => [["", vis.filter(d => d.estado !== "Acabat")], ["Acabats", vis.filter(d => d.estado === "Acabat")]],
     obre: d => window.HUB ? HUB.obreProjecte(d.id) : H.abrir("proyecto", d.id),
     fila: d => { const pr = CX ? PAS.progres(d, CX) : null, fee = PAS.feeTxt(d), nt = PAS.valorat(d) ? PAS.fmtNota(PAS.nota(d)) : "";
       return { img: d.poster && d.poster[0] ? "/api/archivo/" + d.poster[0].id : "", t: d.titulo, s: [d.categoria, H.rols(d).join(", "), d.estado, d.anio].filter(Boolean).join(" · "), c: CE[d.estado],

@@ -1,4 +1,4 @@
-// Pàgina d'un projecte (Projectes → pòster): pestanyes Resum (amb el calendari, calproj.js), Briefing, Passos, Equip i Arxius.
+// Pàgina d'un projecte (Projectes → pòster): pestanyes Resum (amb el calendari, calproj.js), Notes, Presskit, Web, Passos, Equip i Arxius.
 // La resta de pestanyes són les seccions de sempre (Desenvolupament, Dossiers, Recce…) filtrades pel projecte obert (H.pj()).
 (() => {
   const el = document.getElementById("s-projecte"), E = H.E;
@@ -13,13 +13,38 @@
     if (!p) { el.innerHTML = `<p class="em">Aquest projecte ja no existeix.</p>`; return }
     if (mode === "equip") return equip(p, v);
     if (mode === "arxius") return arxius(p, v);
-    if (mode === "briefing" && window.BRIEF && BRIEF.es(p)) return briefing(p, v);
+    if (window.NOTES && !p.notesMig) { await NOTES.migra(p); if (v !== ver) return } // el briefing i les notes de la fitxa passen a Notes
+    if (mode === "notes" && window.NOTES) return NOTES.pinta(el, p, v, () => v === ver);
+    if (mode === "presskit" && window.PK) return PK.pinta(el, p, v, () => v === ver);
+    if (mode === "fweb" && window.FWEB) return FWEB.pinta(el, p, v, () => v === ver);
     if (mode === "passos") return passos(p, v);
     return resum(p, v);
   }
 
+  // ---------- Resum d'un projecte acabat o en distribució: només el teaser i els stills ----------
+  // (el calendari i la resta es poden tornar a veure amb «Calendari i la resta»; es recorda mentre dura la sessió)
+  const acabat = p => ["Distribució", "Acabat"].includes(p.estado);
+  const veuTot = id => { try { return sessionStorage.getItem("pr-tot:" + id) === "1" } catch (e) { return false } };
+  function resumAcabat(p) {
+    const img = p.poster && p.poster[0] ? `/api/archivo/${p.poster[0].id}` : "", u = (p.pk || {}).trailer || (p.web || {}).video || "", vd = H.video(u), st = p.stills || [];
+    el.innerHTML = `<div class="prcap">
+        <div class="prpos" data-k="edita" title="Editar la fitxa">${img ? `<img src="${img}" alt="">` : `<span>${E(p.titulo || "Sense títol")}</span>`}</div>
+        <div style="min-width:0;flex:1">
+          ${p.logline ? `<p class="prlog">${E(p.logline)}</p>` : ""}
+          <div class="ls" style="margin:10px 0 0">${[p.categoria, ...H.rols(p), p.estado, p.anio].filter(Boolean).map(x => `<span class="chip">${E(x)}</span>`).join("")}</div>
+          <div class="ls" style="margin-top:14px"><button class="b" data-k="edita">Editar la fitxa</button><button class="b2" data-k="veutot">Calendari i la resta</button></div>
+        </div></div>
+      <div class="pkd prfi">
+        <div class="card"><h3>${BRIEF.es(p) ? "Videoclip" : "Tràiler"}</h3>${vd ? `<div class="prvid"><iframe src="${E(vd.embed.replace("autoplay=1", "autoplay=0"))}" allow="fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : u ? `<a class="ln" href="${E(u)}" target="_blank" rel="noopener">Obrir el vídeo ↗</a>` : `<p class="em" style="margin:0">Posa l'enllaç ${["Llarg", "Curt"].includes(p.categoria) ? "del tràiler a Presskit" : "del vídeo a la pestanya Web"} i sortirà aquí.</p>`}</div>
+        <div class="card"><h3>Stills <span class="em" style="font-weight:400">${st.length || ""}</span></h3>
+          <div class="pkst">${st.map(a => `<div class="pksi"><a href="/api/archivo/${E(a.id)}" target="_blank"><img src="/api/archivo/${E(a.id)}" alt="" loading="lazy"></a><button class="x" data-pkst="${E(a.id)}" title="Treure">×</button></div>`).join("")}
+            <label class="pksa">+ Afegir stills<input type="file" accept="image/*" multiple data-pkup="1" hidden></label></div></div>
+      </div>`;
+  }
+
   // ---------- Resum ----------
   async function resum(p, v) {
+    if (acabat(p) && !veuTot(p.id)) return resumAcabat(p);
     const [fs, pdr, dks, devs, gts, ds, pers, feines] = await Promise.all(["convocatoria", "pdr", "deck", "dev", "gt", "desg", "persona", "feina"].map(t => H.col(t)));
     if (v !== ver) return;
     const de = l => l.filter(x => x.proyecto === p.id), vc = !!(window.BRIEF && BRIEF.es(p));
@@ -34,7 +59,7 @@
         <div style="min-width:0;flex:1">
           ${p.logline ? `<p class="prlog">${E(p.logline)}</p>` : `<p class="em">Encara no té logline.</p>`}
           <div class="ls" style="margin:10px 0 0">${[p.categoria, ...H.rols(p), p.estado, p.anio].filter(Boolean).map(x => `<span class="chip">${E(x)}</span>`).join("")}</div>
-          <div class="ls" style="margin-top:14px"><button class="b" data-k="edita">Editar la fitxa</button>${(p.altres || "").trim() ? `<span class="em">També: ${E(p.altres)}</span>` : ""}</div>
+          <div class="ls" style="margin-top:14px"><button class="b" data-k="edita">Editar la fitxa</button>${acabat(p) ? `<button class="b2" data-k="veupoc">Només teaser i stills</button>` : ""}${(p.altres || "").trim() ? `<span class="em">També: ${E(p.altres)}</span>` : ""}</div>
         </div></div>
       <div class="dash" style="margin-top:20px">
         ${window.CAN && CAN.es(p) ? CAN.card(p) : ""}
@@ -44,14 +69,14 @@
         ${(() => { const gs = (dev.versions || []).map((x, i) => [x, i]).filter(([x]) => (x.tipus || "Guió") === "Guió" && x.arxiu).sort((a, b) => (b[0].data || "").localeCompare(a[0].data || "") || b[1] - a[1]).map(x => x[0]), u = gs[0], dg = p.desg && ds.find(x => x.id === p.desg);
           return `<div class="card" style="grid-column:1/-1"><h3>Guió</h3>${u ? `<div class="r" style="padding:4px 0"><i class="dot" style="background:#000"></i><a class="g" href="/api/archivo/${E(u.arxiu.id)}" target="_blank" style="color:inherit;text-decoration:none"><b>Guió ${E(u.versio || "")}</b><small>${E([u.data && H.fecha(u.data), u.pag && u.pag + " pàg.", u.arxiu.nombre].filter(Boolean).join(" · "))}</small></a></div>` : `<p class="em" style="margin-top:0">Puja-hi el guió i en sortiran el desglossament, el guió tècnic, el storyboard i el pla.</p>`}
             ${dg ? `<p class="em" style="margin:6px 0 0">Desglossat: ${dg.escenes.length} escenes · <a href="#" data-pt="guio" style="color:#000">Obrir</a></p>` : ""}
-            <div class="ls" style="margin-top:10px;align-items:center"><label class="b" style="cursor:pointer;color:#fff">${u ? "Pujar una versió nova (PDF)" : "Pujar el guió (PDF)"}<input type="file" accept=".pdf,application/pdf" id="prguio" hidden></label>${gs.length > 1 && !vc ? `<button class="b2" data-pt="desenvolupament">Totes les versions (${gs.length})</button>` : ""}</div></div>` })()}
+            <div class="ls" style="margin-top:10px;align-items:center"><label class="b" style="cursor:pointer;color:#fff">${u ? "Pujar una versió nova (PDF o Final Draft)" : "Pujar el guió (PDF o Final Draft)"}<input type="file" accept=".pdf,application/pdf,.fdx" id="prguio" hidden></label>${gs.length > 1 && !vc ? `<button class="b2" data-pt="desenvolupament">Totes les versions (${gs.length})</button>` : ""}</div></div>` })()}
         ${vc ? "" : targ("festivales", "Festivals", fp.length, fp.length ? `${sel.length} ${sel.length === 1 ? "selecció" : "seleccions"}${prem.length ? ` · ${prem.length} ${prem.length === 1 ? "premi" : "premis"}` : ""}${pend.length ? ` · ${pend.length} sense decidir` : ""}` : "Encara cap inscripció")}
         ${["Llarg", "Curt"].includes(p.categoria) ? targ("desenvolupament", "Desenvolupament", vers.length, vers[0] ? `última: ${[vers[0].tipus, vers[0].versio].filter(Boolean).join(" ")}${vers[0].data ? " · " + H.fecha(vers[0].data) : ""}` : "Cap versió apuntada") : ""}
         ${targ("decks", vc ? "Dossier" : "Dossiers", de(dks).length, de(dks).map(x => x.titulo).filter(Boolean).slice(0, 2).join(", ") || "Cap dossier encara")}
         ${targ("guio", "Guió i pla", gt.length + plans.length, [de(ds).length && de(ds).length + (de(ds).length === 1 ? " desglossament" : " desglossaments"), gt.length && gt.length + (gt.length === 1 ? " guió tècnic" : " guions tècnics"), jorn && jorn + (jorn === 1 ? " jornada" : " jornades")].filter(Boolean).join(" · ") || "Res encara")}
         ${targ("equip", "Equip", eq.length, eq.slice(0, 3).map(x => (pers.find(y => y.id === x.id) || {}).titulo).filter(Boolean).join(", ") || "Ningú encara")}
       </div>
-      ${p.notas ? `<div class="card" style="margin-top:16px"><h3>Notes</h3><div style="white-space:pre-wrap;line-height:1.5">${E(p.notas)}</div></div>` : ""}`;
+`;
     if (window.CAN) CAN.ajusta(el, p);
     if (window.CALP) CALP.pinta(el, p);
     if (vc && window.ART) ART.ajusta(el, p);
@@ -63,12 +88,6 @@
     el.innerHTML = `<div class="dash">${PAS.cardPassos(p, cx)}</div>`;
   }
 
-  // ---------- Briefing (pestanya pròpia, només videoclips; brief.js) ----------
-  async function briefing(p, v) {
-    const pr = await BRIEF.preguntes(); if (v !== ver) return;
-    el.innerHTML = `<div class="dash">${BRIEF.card(p, pr)}</div>`;
-    BRIEF.ajusta(el);
-  }
 
   // ---------- Equip ----------
   // @ d'Instagram net a partir del que escriguin («@nom», «nom», «instagram.com/nom/?igsh=…»)
@@ -191,14 +210,15 @@
     if (f.size > 25 * 1024 * 1024) return H.toast("Passa de 25 MB");
     const id = "dev:" + pid.split(":")[1], dv = (await H.col("dev")).find(x => x.id === id) || { id, versions: [], lectures: [], convs: [] };
     const gs = (dv.versions || []).filter(x => (x.tipus || "Guió") === "Guió"), ant = gs.map(x => parseInt(String(x.versio || "").replace(/\D/g, "")) || 0);
-    const num = (f.name.replace(/\.pdf$/i, "").match(/(?:^|[^a-z0-9])v\.?\s?(\d{1,3})(?![0-9])/i) || [])[1];
+    const fdx = /\.fdx$/i.test(f.name), num = (f.name.replace(/\.(pdf|fdx)$/i, "").match(/(?:^|[^a-z0-9])v\.?\s?(\d{1,3})(?![0-9])/i) || [])[1];
     const versio = "v" + (num || (ant.length ? Math.max(...ant) + 1 : 1)), ja = gs.find(x => x.versio === versio);
     if (ja && !await H.confirma(`Ja hi ha una ${versio} del guió. Vols substituir-la per aquest arxiu?`)) return;
     H.toast("Pujant el guió…");
     let a; try { a = await H.api("POST", "archivo?nombre=" + encodeURIComponent(f.name), f) } catch (er) { return H.toast("No s'ha pogut pujar") }
     const v = ja || { tipus: "Guió", versio, canvis: "" }; if (ja && ja.arxiu) H.api("DELETE", "archivo/" + ja.arxiu.id).catch(() => { });
     Object.assign(v, { data: avui(), arxiu: a });
-    try { const pdfjs = await import("/vendor/pdf.min.mjs"); pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdf.worker.min.mjs"; v.pag = (await pdfjs.getDocument({ data: await f.arrayBuffer() }).promise).numPages } catch (er) { }
+    if (!fdx) try { const pdfjs = await import("/vendor/pdf.min.mjs"); pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdf.worker.min.mjs"; v.pag = (await pdfjs.getDocument({ data: await f.arrayBuffer() }).promise).numPages } catch (er) { }
+    else try { v.pag = (await DESG.desdePDF(f, pid, (p.titulo || "Guió") + " " + v.versio)).pagines } catch (er) { } // Final Draft: pàgines aproximades
     if (!ja) dv.versions = (dv.versions || []).concat(v);
     await H.put(dv, 1);
     if (v.pag) { const es = (await H.col("ajust")).find(x => x.id === "ajust:escriptura") || { id: "ajust:escriptura", log: [] }; es.log = (es.log || []).filter(x => !(x.proj === pid && x.d === v.data)).concat({ proj: pid, d: v.data, p: v.pag, versio: v.versio }); H.put(es, 1) }
@@ -241,6 +261,7 @@
     if (b.dataset.pt) return vaA(b.dataset.pt);
     const k = b.dataset.k, p = await doc(); if (!p) return;
     if (k === "edita") return H.abrir("proyecto", p.id);
+    if (k === "veutot" || k === "veupoc") { try { sessionStorage.setItem("pr-tot:" + p.id, k === "veutot" ? "1" : "0") } catch (er) { } return pintar() }
     if (k === "pers") return H.abrir("persona", b.dataset.id);
     if (k === "afeq") { const s = document.getElementById("peq"); if (!s.value) return s.focus(); p.equip = (p.equip || []).concat({ id: s.value, rol: document.getElementById("peqr").value.trim() }); await H.put(p, 1); return pintar() }
     if (k === "eqllegeix") { let u = document.getElementById("eqf").value.trim(); if (!u) return document.getElementById("eqf").focus(); if (!/^https?:\/\//.test(u)) u = "https://" + u; b.disabled = true; b.textContent = "Llegint…"; await llegeixFormulari(p, u); b.disabled = false; b.textContent = "Tornar a llegir"; return }
@@ -272,7 +293,9 @@
     if (t.id === "prln") { p.enlaces = t.value; await H.put(p, 1); pintar() }
   });
   H.onChange(() => { if (!el.hidden && !el.contains(document.activeElement)) pintar() });
-  if (window.BRIEF) BRIEF.connecta(el, doc, () => pintar());
+  if (window.NOTES) NOTES.connecta(el, () => H.pj(), () => pintar());
+  if (window.PK) PK.connecta(el, () => H.pj(), () => pintar());
+  if (window.FWEB) FWEB.connecta(el, () => H.pj(), () => pintar());
   PAS.connecta(el, doc, () => pintar());
   if (window.CALP) CALP.connecta(el);
   if (window.ART) ART.connecta(el);

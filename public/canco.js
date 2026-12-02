@@ -31,7 +31,7 @@ window.CAN = (() => {
 
   function card(p) {
     const c = cc(p), auds = (p.archivos || []).filter(a => /^audio\//.test(a.tipo || ""));
-    if (!c) return `<div class="card cnc cncb" style="grid-column:1/-1"><h3>Cançó</h3>
+    if (!c) return `<div class="card cnc cncbuit" style="grid-column:1/-1"><h3>Cançó</h3>
       <p class="em" style="margin:0 0 12px">Puja la cançó del videoclip per escoltar-la des d'aquí (MP3, WAV, M4A… fins a 25 MB).</p>
       <div class="ls" style="align-items:center"><label class="b" style="cursor:pointer">Pujar la cançó<input type="file" accept="audio/*,.mp3,.wav,.m4a,.aif,.aiff,.flac" data-cnc="puja" hidden></label>
       ${auds.map(a => `<button class="b2" data-cnc="usa" data-id="${E(a.id)}">Fer servir «${E(a.nombre)}»</button>`).join("")}</div></div>`;

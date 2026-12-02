@@ -500,7 +500,7 @@ body.agdrg,body.agdrg *{cursor:grabbing!important}
 @media(max-width:1000px){.dkap{grid-template-columns:minmax(0,1fr)}.dkfm .dkcat{padding:12px 14px}}
 @media(pointer:coarse){.pst .x{opacity:.6}.pall input{width:22px;height:22px}.pst input{width:22px;height:22px}.agh .agn{width:44px;min-height:40px}.mdlh .x{width:40px;height:40px}}
 .pall input{width:18px;height:18px;accent-color:var(--ink)}
-.pcar{display:flex;flex-direction:column}.pcar .g{flex:1;display:flex;flex-direction:column}.pcar .g b{overflow:hidden}.pcar .g b span,.pcar .g b{text-overflow:ellipsis}.pcar .pbar{margin-top:auto;flex:none}.pbar{background:var(--trk)}.pcar .pcmeta{margin-bottom:7px}
+.pcar{display:flex;flex-direction:column}.pcar .g{flex:1;display:flex;flex-direction:column}.pcar .g b{overflow:hidden}.pcar .g b span,.pcar .g b{text-overflow:ellipsis}.pcar .pcbt{margin-top:auto;padding-top:7px;flex:none}.pcar .pcbt .pbar{margin-top:0}.pcar .pcfase{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.35em}.hl.hlc{align-items:stretch}.hl.hlc h2{margin-top:26px;padding-top:18px;border-top:1px solid var(--bd)}.pbar{background:var(--trk)}.pcar .pcmeta{margin-bottom:7px}
 #s-projecte .dash{grid-auto-flow:row dense}.card h3 .pnota{font-size:16px}
 
 .mdth .mdgt2{position:absolute;left:6px;bottom:6px;font-style:normal;font-size:10px;font-weight:700;background:var(--ink);color:var(--onT);border-radius:4px;padding:2px 5px}
@@ -561,6 +561,56 @@ body:has(.hdlg) .fab,body.menu .fab{display:none}
 .cfgq::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}.cfgq:focus{outline:1px solid var(--ink2)}
 .pvq{flex:1;min-width:0}.pvq button{flex:1 1 0;min-width:0;max-width:40px}
 @media(max-width:760px){.cfgback{min-height:44px;align-items:center}#s-ajustos{padding-bottom:90px}body:has(#s-ajustos:not([hidden]) .cfgw.det) .head{display:none}.cncmes summary{min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center}.cncmes>div .t{min-height:44px;display:flex;align-items:center}}
+/* Setmana per hores (calendari.js, 2 des. 2026) */
+.agc.vh{--agg:50px}.agc.vh .agdh{margin-left:var(--agg)}
+.aghtop{position:relative;padding-left:var(--agg);border-bottom:1px solid var(--bd)}.aghtop .agw{min-height:0!important;border-bottom:0;padding-bottom:6px}
+.aghtd{position:absolute;left:0;bottom:8px;width:calc(var(--agg) - 6px);text-align:right;font-size:10.5px;color:var(--mut);line-height:1.1;white-space:nowrap}
+.aghs{max-height:min(640px,66vh);overflow-y:auto;overscroll-behavior:contain;position:relative;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.aghg{position:relative;display:flex}
+.aghl{position:relative;flex:none;width:var(--agg)}.aghl span{position:absolute;right:8px;transform:translateY(-50%);font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.aghl .agarah{color:#ff3b30;font-weight:700;background:var(--card);padding:0 2px;z-index:2}
+.aghcs{position:relative;flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:repeating-linear-gradient(to bottom,var(--bd) 0 1px,transparent 1px 48px)}
+.aghc{position:relative;border-left:1px solid var(--bd);cursor:default}.aghc.avui{background:color-mix(in srgb,#ff3b30 3%,transparent)}
+.agev{position:absolute;z-index:1;border:0;margin:0;padding:3px 6px 2px 8px;border-radius:6px;font:inherit;text-align:left;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;gap:1px;background:linear-gradient(color-mix(in srgb,var(--c) 20%,transparent),color-mix(in srgb,var(--c) 20%,transparent)),var(--card);color:color-mix(in srgb,var(--c) 55%,var(--ink));box-shadow:inset 3px 0 0 var(--c)}
+.agev span{font-size:12px;font-weight:600;line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.agev small{font-size:11px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agev.curt{flex-direction:row;align-items:center;gap:6px;padding-top:0;padding-bottom:0}.agev.curt span{-webkit-line-clamp:1;flex:1;min-width:0}.agev.curt small{flex:none}
+.agev.tsk{flex-direction:row;align-items:center;gap:6px;background:linear-gradient(var(--soft),var(--soft)),var(--card);color:var(--ink2);box-shadow:none}.agev.tsk span{-webkit-line-clamp:1;flex:1}
+.agev:hover{filter:brightness(.97)}html[data-tema="fosc"] .agev:hover{filter:brightness(1.15)}
+.agev.agori{opacity:.3}.agev.agmvg{z-index:5;box-shadow:inset 3px 0 0 var(--c),0 8px 22px rgba(0,0,0,.2);pointer-events:none}
+.agrs{position:absolute;left:0;right:0;bottom:0;height:7px;cursor:ns-resize}
+.agsl{position:absolute;left:1px;right:2px;z-index:4;border-radius:6px;background:color-mix(in srgb,#0a84ff 22%,var(--card));box-shadow:inset 3px 0 0 #0a84ff;font-size:11.5px;font-weight:600;color:#0a6ad8;padding:3px 7px;pointer-events:none;font-variant-numeric:tabular-nums}
+.agara{position:absolute;z-index:3;height:2px;margin-top:-1px;background:#ff3b30;left:calc(var(--x) * 100% / 7);width:calc(100% / 7);pointer-events:none}.agara::before{content:"";position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:#ff3b30}
+@media(max-width:700px){.agc.vh{--agg:36px}.aghtd{font-size:0}.aghtd::after{content:"dia";font-size:9px}.aghl span{font-size:9.5px;right:4px}.agev{padding:2px 3px 2px 5px}.agev span{font-size:10.5px}.agev small{display:none}.aghtd{font-size:9px}}
+/* Full «Nou»: tot el dia, comença i acaba amb hores fàcils */
+.fxq{margin-top:14px;border-radius:12px;background:var(--soft);padding:2px 12px}
+.fxr{display:flex;align-items:center;gap:8px;min-height:46px;border-bottom:1px solid var(--bd);margin:0!important;font-size:15px;color:var(--ink)!important;font-weight:500;text-transform:none!important;letter-spacing:0!important}.fxr:last-child{border-bottom:0}.fxr>span{flex:1}
+.fxr input[type=date]{width:auto;flex:none;background:var(--card);border:0;padding:6px 10px;border-radius:8px}
+.fxhh{width:76px!important;flex:none;text-align:center;background:var(--card)!important;border:0!important;padding:6px 8px!important;border-radius:8px;font-variant-numeric:tabular-nums;cursor:pointer}.fxhh:focus{outline:2px solid var(--ink);outline-offset:0}
+.fxtot{cursor:pointer}.fxtot input{position:absolute;opacity:0;pointer-events:none}.fxsw{width:44px;height:26px;border-radius:13px;background:var(--trk);position:relative;transition:background .2s;flex:none}.fxsw::after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}.fxtot input:checked+.fxsw{background:#34c759}.fxtot input:checked+.fxsw::after{transform:translateX(18px)}.fxtot input:focus-visible+.fxsw{outline:2px solid #0a84ff;outline-offset:2px}
+.fxhl{position:fixed;z-index:10001;width:96px;max-height:232px;overflow-y:auto;background:var(--card);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18),0 0 0 1px var(--bd);padding:4px}
+.fxhl button{display:block;width:100%;border:0;background:none;font:inherit;font-size:14px;padding:6px 10px;border-radius:6px;cursor:pointer;color:var(--ink);text-align:center;font-variant-numeric:tabular-nums}.fxhl button:hover{background:var(--hov)}.fxhl button.on{background:var(--on);color:var(--onT)}
+.fxr.obj{background:var(--soft);border-radius:10px;padding:0 12px;border-bottom:0;margin-bottom:8px!important}
+/* Notes del projecte (notes.js) */
+.nts .nt{margin-bottom:14px}.nth{display:flex;align-items:center;gap:10px}.ntt{font-size:18px!important;font-weight:700;border:0!important;background:none!important;padding:4px 0!important;flex:1;min-width:0}.ntt:focus{outline:0}
+.ntm{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 4px}.ntm input{width:auto;flex:1;min-width:150px}.ntm input[type=date]{flex:none}
+.nt textarea{margin-top:8px;line-height:1.55;resize:vertical}.ntp{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}.ntart{margin:0!important}
+/* Presskit, stills i resum dels acabats (presskit.js, projecte.js) */
+.pkd{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px}.pkd>.ls{grid-column:1/-1}.pkd>.pkfull{grid-column:1/-1}
+.pkst{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:8px}.pksi{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--soft)}.pksi img{width:100%;height:100%;object-fit:cover;display:block}.pksi .x{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.55);color:#fff;border-radius:50%;width:24px;height:24px;opacity:0;transition:opacity .15s}.pksi:hover .x{opacity:1}
+.pksa{aspect-ratio:16/9;border:1.5px dashed var(--trk);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--mut);font-size:13px;font-weight:600;margin:0!important;text-transform:none!important;letter-spacing:0!important}.pksa:hover{background:var(--hov)}
+.prfi{margin-top:20px}.prvid{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#000}.prvid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+@media(pointer:coarse){.pksi .x{opacity:.85}}
+/* El meu perfil (sections/perfil.js) */
+.pfd{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}.pfcap{display:flex;gap:14px;align-items:center;margin-bottom:6px}.pfcap img,.pfcap>span{width:64px;height:64px;border-radius:50%;object-fit:cover;flex:none;background:var(--soft);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--mut)}
+.pfarx{display:flex;align-items:center;gap:10px}
+/* Web del projecte (fweb.js) */
+.fwpos{aspect-ratio:2/3;max-width:220px;border-radius:10px;overflow:hidden;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:13px;text-align:center;padding:0}.fwpos img{width:100%;height:100%;object-fit:cover}
+.ntp .del{margin:0}
+.hmenu{position:fixed;z-index:10002;min-width:180px;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:5px;box-shadow:0 12px 32px rgba(0,0,0,.18),0 0 0 1px var(--bd)}
+.hmenu button{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;font-size:14px;color:var(--ink);padding:7px 12px;border-radius:6px;cursor:pointer}.hmenu button:hover,.hmenu button:focus-visible{background:var(--on);color:var(--onT);outline:0}.hmenu button.perill{color:#ff3b30}.hmenu button.perill:hover{background:#ff3b30;color:#fff}.hmenu hr{border:0;border-top:1px solid var(--bd);margin:4px 6px}
+.sbl .x,.r>.x[data-k=lesb]{opacity:.35}.sbl:hover .x,.r:hover>.x[data-k=lesb]{opacity:1}
+@media(min-width:701px){.ptabs{column-gap:18px}}
 </style><script>try{var t=localStorage.getItem("hub-tema-ma");if(t==="fosc"||(t!=="clar"&&matchMedia("(prefers-color-scheme: dark)").matches)){document.documentElement.dataset.tema="fosc";document.querySelector('meta[name="theme-color"]').content="#111110"}}catch(e){}</script></head><body>
 <div class="app">
 <header class="hdr"><span class="logo" data-go="inicio">PABLO</span><span id="hdate"></span><span class="sp"></span><button class="offl" id="offl" hidden></button><input class="q" id="gq" placeholder="Cerca a tot arreu… (Retorn)"><button class="lluna" id="lluna" title="Sala de muntatge (mode fosc)" aria-label="Mode fosc"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button><button class="mb" id="mb">Menú</button></header>
@@ -581,6 +631,10 @@ body:has(.hdlg) .fab,body.menu .fab{display:none}
 <script src="importar.js"></script>
 <script src="deck.js"></script><script src="lliure.js"></script><script src="citacio.js"></script><script src="vcard.js"></script><script src="festimport.js"></script>
 <script src="brief.js"></script>
+<script src="notes.js"></script>
+<script src="perfil.js"></script>
+<script src="presskit.js"></script>
+<script src="fweb.js"></script>
 <script src="passos.js"></script>
 <script src="canco.js"></script>
 <script src="media.js"></script>

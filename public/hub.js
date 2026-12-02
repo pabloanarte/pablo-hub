@@ -19,6 +19,7 @@ const I = {
  docencia: "M2 8l10-4 10 4-10 4z M6 10v5c0 1.5 3 3 6 3s6-1.5 6-3v-5 M22 8v6",
  feines: "M3 8h18v12H3z M8 8V5h8v3 M3 13h18",
  ajustos: "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M4.9 4.9l2.1 2.1 M17 17l2.1 2.1 M4.9 19.1L7 17 M17 7l2.1-2.1",
+ perfil: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M6.5 18c1.2-2 3.2-3 5.5-3s4.3 1 5.5 3",
  web: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3c3.5 3.5 3.5 14.5 0 18 M12 3c-3.5 3.5-3.5 14.5 0 18"
 };
 // Seccions internes (cada una pinta la seva <section>). El menú no les mostra totes: les agrupa a GRUPS.
@@ -47,6 +48,7 @@ const SECTIONS = [
  {id:"comptes",label:"Diners",desc:"Despeses, ingressos, despeses fixes i límits",src:"sections/comptes.js"},
  {id:"pressupost",label:"Pressupost",desc:"Partides, despesa real i finançament del projecte",src:"sections/pressupost.js"},
  {id:"brainstorm",label:"Idees",desc:"Idees soltes",src:"sections/brainstorm.js"},
+ {id:"perfil",label:"El meu perfil",desc:"Dades, xarxes, biofilmografia i CV",src:"sections/perfil.js"},
  {id:"web",label:"pabloanarte.com",desc:"La meva web",src:"sections/web.js"},
  {id:"ajustos",label:"Configuració",desc:"Connexions, avisos, factures, iPhone i còpies",src:"sections/ajustos.js"}
 ];
@@ -59,16 +61,18 @@ const GRUPS = [
  {id:"docencia",label:"Docència",ic:"docencia",tabs:[["docencia","Docència"]]},
  {id:"diners",label:"Diners",ic:"feines",tabs:[["feines","Feines i factures"],["comptes","Comptes personals"]]},
  {sep:1},
+ {id:"perfil",label:"El meu perfil",ic:"perfil",tabs:[["perfil","El meu perfil"]]},
  {id:"web",label:"pabloanarte.com",ic:"web",tabs:[["web","pabloanarte.com"]]},
  {id:"ajustos",label:"Configuració",ic:"ajustos",tabs:[["ajustos","Configuració"]]}
 ];
 // Dins d'un projecte: pestanyes amb només el que és d'aquell projecte
 // (Preproducció i Postproducció ja no hi són: les dates van al calendari del Resum; els passos tenen pestanya pròpia)
-const PTABS = [["resum","Resum"],["briefing","Briefing"],["passos","Passos"],["desenvolupament","Desenvolupament"],["referencies","Referències"],["decks","Dossiers"],["recce","Recce"],["guio","Guió i pla"],["pressupost","Pressupost"],["festivales","Festivals"],["equip","Equip"],["arxius","Arxius"]];
-// pestanyes que es veuen al projecte p (P = "-" és «Sense projecte»). Videoclips: Briefing, sense Desenvolupament ni Festivals, i «Dossier»
-const ptabsDe = (p, P) => { const vc = !!(window.BRIEF && BRIEF.es(p));
- return PTABS.filter(t => t[0] !== "briefing" || vc).filter(t => !vc || !["desenvolupament", "festivales"].includes(t[0]))
-  .filter(t => P !== "-" || !["resum", "passos", "equip", "arxius", "desenvolupament", "pressupost", "recce", "referencies"].includes(t[0]))
+const PTABS = [["resum","Resum"],["notes","Notes"],["passos","Passos"],["desenvolupament","Desenvolupament"],["referencies","Referències"],["decks","Dossiers"],["recce","Recce"],["guio","Guió i pla"],["pressupost","Pressupost"],["festivales","Festivals"],["equip","Equip"],["presskit","Presskit"],["fweb","Web"],["arxius","Arxius"]];
+// pestanyes que es veuen al projecte p (P = "-" és «Sense projecte»). Videoclips: sense Desenvolupament ni Festivals, i «Dossier».
+// Llargs i curts: Presskit. Tots: Web (fitxa per a pabloanarte.com) i Notes (des del 2 des. 2026, en lloc del Briefing).
+const ptabsDe = (p, P) => { const vc = !!(window.BRIEF && BRIEF.es(p)), fic = !!p && ["Llarg", "Curt"].includes(p.categoria);
+ return PTABS.filter(t => !vc || !["desenvolupament", "festivales"].includes(t[0])).filter(t => t[0] !== "presskit" || fic)
+  .filter(t => P !== "-" || !["resum", "notes", "passos", "equip", "arxius", "desenvolupament", "pressupost", "recce", "referencies", "presskit", "fweb"].includes(t[0]))
   .map(t => vc && t[0] === "decks" ? ["decks", "Dossier"] : t) };
 const GUIO = [["desglossament","Desglossament"],["guiones","Guió tècnic"],["storyboard","Storyboard"],["planes","Pla de rodatge"]];
 const nav = document.getElementById("hubnav"), wrap = document.querySelector(".w"), sub = document.getElementById("subnav");
@@ -119,7 +123,7 @@ function show(id, o) {
  window.dispatchEvent(new CustomEvent("hub-sec", { detail: id }));
 }
 // obrir un projecte (des del seu pòster) i canviar de pestanya
-const SEC_PT = { resum: "projecte", briefing: "projecte", passos: "projecte", equip: "projecte", arxius: "projecte", guio: "desglossament" };
+const SEC_PT = { resum: "projecte", notes: "projecte", presskit: "projecte", fweb: "projecte", passos: "projecte", equip: "projecte", arxius: "projecte", guio: "desglossament" };
 function obreProjecte(id, pt) { P = id; PT = pt || "resum"; show(SEC_PT[PT] || PT, { proj: id, dins: true }) }
 window.HUB = { obreProjecte, mode: () => PT, show };
 window.hubShow = (id, o) => show(id, o || {});

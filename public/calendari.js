@@ -32,7 +32,14 @@ window.AG = (() => {
  const NOMK = { tasca: "Tasca", reunio: "Reunió", rodatge: "Rodatge", feina: "Feina", classe: "Classe", limit: "Festival", proj: "Projecte", ev: "Esdeveniment", pers: "Personal" };
  const MESOS = ["Gener", "Febrer", "Març", "Abril", "Maig", "Juny", "Juliol", "Agost", "Setembre", "Octubre", "Novembre", "Desembre"];
  const uidc = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
- const min = h => +h.slice(0, 2) * 60 + +h.slice(3, 5);
+ const min = h => { const m = /^(\d{1,2}):(\d{2})/.exec(h || ""); return m ? +m[1] * 60 + +m[2] : 0 };
+ const esH = h => /^\d{1,2}:\d{2}$/.test(h || "");
+ const hm = m => { m = Math.max(0, Math.min(24 * 60 - 1, Math.round(m))); return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0") };
+ const HPX = 48; // alçada d'una hora a la vista de setmana
+ // hora escrita a mà: «17», «1730», «17.30», «9:05», «5pm» → «17:00», «17:30»…
+ const llegeixH = t => { t = String(t || "").trim().toLowerCase(); if (!t) return ""; const pm = /p/.test(t), am = /a/.test(t); const d = t.replace(/[^\d:.,h ]/g, "").replace(/[.,h ]/g, ":"); let h, m;
+  if (d.includes(":")) { [h, m] = d.split(":"); m = (m || "0").padStart(2, "0").slice(0, 2) } else if (d.length <= 2) { h = d; m = "0" } else { h = d.slice(0, d.length - 2); m = d.slice(-2) }
+  h = +h; m = +m; if (isNaN(h) || isNaN(m)) return null; if (pm && h < 12) h += 12; if (am && h === 12) h = 0; if (h > 23 || m > 59) return null; return hm(h * 60 + m) };
 
  // ---------- moure (arrossegar) ----------
  let ultim = null; // {mv, n, rep} per desfer amb ⌘Z
@@ -40,6 +47,7 @@ window.AG = (() => {
   if (!mv || !n) return false;
   const sd = s => s ? suma(s, n) : s, tip = mv.t === "pcal" ? "proyecto" : mv.t;
   const d = (await H.col(tip)).find(x => x.id === mv.id); if (!d) return false;
+  const antic = foto(d, mv);
   if (mv.t === "tarea" || mv.t === "reunion") d.fecha = sd(d.fecha);
   else if (mv.t === "feina") { d.ini = sd(d.ini); if (d.fin) d.fin = sd(d.fin) }
   else if (mv.t === "pdr") { const x = (d.dias || [])[mv.i]; if (!x) return false; x.fecha = sd(x.fecha) }
@@ -48,15 +56,40 @@ window.AG = (() => {
   else if (mv.t === "event") { d.data = sd(d.data); if (d.fi) d.fi = sd(d.fi) }
   else return false;
   await H.put(d, 1);
-  ultim = { mv, n, rep };
+  ultim = { mv, antic, rep, t: Date.now() };
+  return true;
+ }
+ // ⌘Z: només es tornen les dates i hores del que s'ha mogut (la resta del document es queda com estigui)
+ const CAMPS = ["fecha", "data", "fi", "hora", "horafi", "durada", "ini", "fin"];
+ const peca = (d, mv) => mv.t === "pdr" ? (d.dias || [])[mv.i] : mv.t === "curs" ? (d.setmanes || []).find((y, i) => y && String(y.id || i) === String(mv.sid)) : mv.t === "pcal" ? (d.cal || []).find(y => y && y.id === mv.cid) : d;
+ const foto = (d, mv) => { const x = peca(d, mv) || {}; return Object.fromEntries(CAMPS.map(k => [k, x[k]])) };
+ // moure a un dia i una hora (vista de setmana): d = dia nou, h = hora d'inici, hf = hora de final
+ async function mouT(mv, d, h, hf, rep) {
+  if (!mv) return false;
+  const tip = mv.t === "pcal" ? "proyecto" : mv.t, doc = (await H.col(tip)).find(x => x.id === mv.id); if (!doc) return false;
+  const antic = foto(doc, mv), dur = h && hf ? min(hf) - min(h) : 0;
+  const posa = (x, kd) => { const n = dies(x[kd], d); x[kd] = d; if (x.fi) x.fi = suma(x.fi, n); x.hora = h; if (hf) x.horafi = hf };
+  if (mv.t === "tarea") { doc.fecha = d; doc.hora = h }
+  else if (mv.t === "reunion") { doc.fecha = d; doc.hora = h; if (dur > 0) doc.durada = dur }
+  else if (mv.t === "pdr") { const x = (doc.dias || [])[mv.i]; if (!x) return false; x.fecha = d } // l'hora de citació no es canvia des d'aquí
+  else if (mv.t === "curs") { const x = (doc.setmanes || []).find((y, i) => y && String(y.id || i) === String(mv.sid)); if (!x) return false; x.data = d; x.hora = h; if (hf) x.horafi = hf }
+  else if (mv.t === "pcal") { const x = (doc.cal || []).find(y => y && y.id === mv.cid); if (!x) return false; posa(x, "data"); doc.cal.sort((a, b) => (a.data || "").localeCompare(b.data || "") || (a.hora || "").localeCompare(b.hora || "")) }
+  else if (mv.t === "event") posa(doc, "data");
+  else return false;
+  await H.put(doc, 1);
+  ultim = { mv, antic, rep, t: Date.now() };
   return true;
  }
  document.addEventListener("keydown", async e => {
   if (!ultim || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.key.toLowerCase() !== "z") return;
+  if (Date.now() - ultim.t > 120e3) { ultim = null; return } // només just després de moure'l
   if (e.target.closest("input,textarea,[contenteditable]") || !document.getElementById("hsh").hidden) return;
   if (![...document.querySelectorAll(".agcal")].some(x => x.offsetParent)) return; // només si hi ha un calendari a la vista
   e.preventDefault(); const u = ultim; ultim = null;
-  if (await mou(u.mv, -u.n)) { ultim = null; u.rep && u.rep(); H.toast("Desfet") }
+  const tip = u.mv.t === "pcal" ? "proyecto" : u.mv.t, d = (await H.col(tip)).find(x => x.id === u.mv.id), x = d && peca(d, u.mv); if (!x) return;
+  CAMPS.forEach(k => { if (u.antic[k] === undefined) delete x[k]; else x[k] = u.antic[k] });
+  if (u.mv.t === "pcal") d.cal.sort((a, b) => (a.data || "").localeCompare(b.data || "") || (a.hora || "").localeCompare(b.hora || ""));
+  await H.put(d, 1); u.rep && u.rep(); H.toast("Desfet");
  });
 
  // ---------- obrir un esdeveniment ----------
@@ -76,10 +109,16 @@ window.AG = (() => {
  async function fitxa(src = {}, fet) {
   const ps = (await H.col("proyecto")).filter(p => H.meu(p) || p.id === src.pid).sort((a, b) => (a.titulo || "").localeCompare(b.titulo || ""));
   let ve = null, c;
+  // hora per defecte d'un de nou: la propera hora en punt (com l'Apple)
+  const propera = () => { const a = new Date(); return hm(Math.min(23 * 60, (a.getHours() + 1) * 60)) };
   if (src.cid) { const p = ps.find(x => x.id === src.pid); ve = p && (p.cal || []).find(x => x.id === src.cid); if (!ve) return H.toast("No l'he trobat"); c = { ...ve, dest: src.pid } }
   else if (src.eid) { ve = (await H.col("event")).find(x => x.id === src.eid); if (!ve) return H.toast("No l'he trobat"); c = { titol: ve.titulo || "", tipus: ve.personal || !TIPUS.some(x => x[0] === ve.tipus) ? "Altres" : ve.tipus, data: ve.data, fi: ve.fi, hora: ve.hora, horafi: ve.horafi, lloc: ve.lloc, notes: ve.notes, dest: ve.personal ? "pers" : "" } }
-  else c = { titol: src.titol || "", tipus: src.tipus || (src.d1 > src.d0 ? "Altres" : src.pid ? "Reunió" : "Tasca"), data: src.d0 || H.today(), fi: src.d1 > src.d0 ? src.d1 : "", dest: src.pid || "" };
+  else { c = { titol: src.titol || "", tipus: src.tipus || (src.h ? (src.pid ? "Reunió" : "Altres") : src.d1 > src.d0 ? "Altres" : src.pid ? "Reunió" : "Tasca"), data: src.d0 || H.today(), fi: src.d1 > src.d0 ? src.d1 : "", dest: src.pid || "" };
+   if (src.h) { c.hora = src.h; c.horafi = src.hf && src.hf > src.h ? src.hf : hm(min(src.h) + 60) } }
   const nou = !ve, d0 = c.dest;
+  // «Tot el dia»: sense hora. Un de nou des d'una franja horària ja porta l'hora; des del mes o el +, segons el tipus
+  c.tot = ve ? !c.hora : !src.h && (c.tipus === "Tasca" || !!c.fi);
+  if (nou && !c.tot && !c.hora) { c.hora = c.data === H.today() ? propera() : "10:00"; c.horafi = hm(min(c.hora) + 60) } // com l'Apple: ja surt amb una hora
   let tocat = !nou || !!src.pid, auto = null, tipTocat = !nou;
   // el tipus s'endevina per la primera paraula del títol («Recce terrat» → Recce), mentre no se'n triï un a mà
   const endevina = inp => { if (tipTocat || c.dest === "pers") return; const tp = ops().find(([x]) => new RegExp("^" + x + "(\\s|$)", "i").test(inp.value.trim())); if (!tp || tp[0] === c.tipus) return; llegeix(); c.tipus = tp[0]; const pos = inp.selectionStart; pinta(); const i = document.getElementById("fxt"); if (i) { i.focus(); i.setSelectionRange(pos, pos) } }; // auto = projecte detectat pel títol
@@ -93,15 +132,24 @@ window.AG = (() => {
     <label>Calendari</label><select id="fxp"><option value="">Sense projecte</option><option value="pers" ${pers ? "selected" : ""}>Personal</option><optgroup label="Projectes">${ps.map(p => `<option value="${E(p.id)}" ${c.dest === p.id ? "selected" : ""}>${E(p.titulo || "Sense títol")}</option>`).join("")}</optgroup></select>
     <small id="fxav" class="fxav">${auto && c.dest === auto.id ? `S'afegirà a ${E(auto.titulo)}` : ""}</small>
     ${pers ? "" : `<label>Tipus</label><div class="seg cpts">${ops().map(([t, col]) => `<button class="t ${c.tipus === t ? "on" : ""}" data-fxt="${E(t)}"><i class="dot" style="background:${col}"></i>${E(t)}</button>`).join("")}</div>`}
-    <div class="${tsk ? "" : "cpfl"}"><div><label>${tsk ? "Data" : "Comença"}</label><input type="date" id="fxd" value="${E(c.data || "")}"></div>${tsk ? "" : `<div><label>Acaba (si dura més d'un dia)</label><input type="date" id="fxf" value="${E(c.fi || "")}"></div>`}</div>
-    ${tsk ? "" : `<div class="cpfl"><div><label>Hora${c.fi > c.data ? " (només el primer dia)" : ""}</label><input type="time" id="fxh1" value="${E(c.hora || "")}"></div><div><label>Fins a les</label><input type="time" id="fxh2" value="${E(c.horafi || "")}"></div></div>
-    <label>Lloc</label><input id="fxl" value="${E(c.lloc || "")}">`}
+    <div class="fxq">
+     <label class="fxr fxtot"><span>Tot el dia</span><input type="checkbox" id="fxtot" ${c.tot ? "checked" : ""}><i class="fxsw"></i></label>
+     <div class="fxr"><span>${tsk ? "Data" : "Comença"}</span><input type="date" id="fxd" value="${E(c.data || "")}"><input class="fxhh" id="fxh1" value="${E(c.hora || "")}" inputmode="numeric" autocomplete="off" placeholder="hh:mm" ${c.tot ? "hidden" : ""}></div>
+     ${tsk ? "" : `<div class="fxr"><span>Acaba</span><input type="date" id="fxf" value="${E(c.fi || c.data || "")}"><input class="fxhh" id="fxh2" value="${E(c.horafi || "")}" inputmode="numeric" autocomplete="off" placeholder="hh:mm" ${c.tot ? "hidden" : ""}></div>`}
+    </div>
+    ${tsk ? "" : `<label>Lloc</label><input id="fxl" value="${E(c.lloc || "")}">`}
     <label>Notes</label><textarea id="fxn" rows="3">${E(c.notes || "")}</textarea>
     <p class="em" id="fxnota" style="margin:8px 0 0"></p>
-    <div class="sfoot">${ve ? `<button class="del" data-fxk="del">Eliminar</button>` : `<span></span>`}<button class="b" data-fxk="desa">${ve ? "Fet" : "Afegir"}</button></div>`, () => { const b = document.getElementById("hshc"); b.onclick = b.oninput = b.onchange = b.onkeydown = null });
+    <div class="sfoot">${ve ? `<button class="del" data-fxk="del">Eliminar</button>` : `<span></span>`}<button class="b" data-fxk="desa">${ve ? "Fet" : "Afegir"}</button></div>`, () => { const b = document.getElementById("hshc"); b.onclick = b.oninput = b.onchange = b.onkeydown = null; tancaH() });
    const box = document.getElementById("hshc");
    box.oninput = e => { if (e.target.id === "fxt") { c.titol = e.target.value; detecta(e.target.value); endevina(e.target) } };
-   box.onchange = e => { if (e.target.id === "fxp") { if (e.target.value === c.dest) return; tocat = true; llegeix(); c.dest = e.target.value; pinta() } else if (e.target.id === "fxd" || e.target.id === "fxf") { llegeix(); pinta() } };
+   box.onchange = e => {
+    const id = e.target.id;
+    if (id === "fxp") { if (e.target.value === c.dest) return; tocat = true; llegeix(); c.dest = e.target.value; return pinta() }
+    if (id === "fxtot") { llegeix(); c.tot = e.target.checked; if (!c.tot && !c.hora) { c.hora = c.data === H.today() ? propera() : "10:00"; c.horafi = hm(min(c.hora) + 60) } return pinta() }
+    if (id === "fxd") { const ant = c.data, fi = c.fi || ant; llegeix(); if (/^\d{4}-\d{2}-\d{2}$/.test(ant || "") && c.data) { const f = suma(fi, dies(ant, c.data)); c.fi = f > c.data ? f : "" } return pinta() } // l'acabament es mou amb l'inici
+    if (id === "fxf") { llegeix(); if (c.fi && c.fi < c.data) c.fi = ""; return pinta() }
+   };
    box.onclick = async e => {
     const t = e.target.closest("[data-fxt]"); if (t) { llegeix(); c.tipus = t.dataset.fxt; tipTocat = true; return pinta() }
     const b = e.target.closest("[data-fxk]"); if (!b) return;
@@ -109,24 +157,34 @@ window.AG = (() => {
     llegeix(); if (!/^\d{4}-\d{2}-\d{2}$/.test(c.data || "")) return H.toast("Falta la data");
     await desa(); H.cerrar(); fet && fet();
    };
-   box.onkeydown = e => { if (e.key === "Enter" && e.target.tagName === "INPUT") box.querySelector('[data-fxk="desa"]').click() };
+   box.onkeydown = e => { if (e.key === "Enter" && e.target.tagName === "INPUT" && !e.target.classList.contains("fxhh")) box.querySelector('[data-fxk="desa"]').click() };
+   // hores: es poden escriure («17», «1730») o triar de la llista (cada 15 minuts). Canviar l'inici mou el final (mateixa durada)
+   box.querySelectorAll(".fxhh").forEach(inp => rellotge(inp, v => {
+    if (inp.id === "fxh1") { const dur = c.hora && c.horafi && !(c.fi > c.data) ? min(c.horafi) - min(c.hora) : 60; c.hora = v; if (!(c.fi > c.data)) c.horafi = hm(min(v) + (dur > 0 ? dur : 60)); const f = document.getElementById("fxh2"); if (f) f.value = c.horafi }
+    else { c.horafi = v; if (!(c.fi > c.data) && c.hora && v <= c.hora) { c.horafi = hm(min(c.hora) + 60); inp.value = c.horafi } }
+   }));
    nota();
    if (nou) setTimeout(() => { const i = document.getElementById("fxt"); i && !i.value && innerWidth > 700 && i.focus() }, 30);
   };
   const v = k => { const x = document.getElementById(k); return x ? x.value : null };
-  const llegeix = () => { const o = { titol: v("fxt"), data: v("fxd"), fi: v("fxf"), hora: v("fxh1"), horafi: v("fxh2"), lloc: v("fxl"), notes: v("fxn") }; for (const k in o) if (o[k] !== null) c[k] = k === "titol" || k === "lloc" ? o[k].trim() : o[k]; const s = v("fxp"); if (s !== null) c.dest = s };
+  const llegeix = () => {
+   const o = { titol: v("fxt"), data: v("fxd"), fi: v("fxf"), lloc: v("fxl"), notes: v("fxn") }; for (const k in o) if (o[k] !== null) c[k] = k === "titol" || k === "lloc" ? o[k].trim() : o[k];
+   if (c.fi && c.fi <= c.data) c.fi = "";
+   const t = document.getElementById("fxtot"); if (t) c.tot = t.checked;
+   const h1 = v("fxh1"), h2 = v("fxh2"); if (h1 !== null && !c.tot) { if (!h1.trim()) { c.hora = ""; c.horafi = ""; c.tot = true } else { const x = llegeixH(h1); if (x) c.hora = x } } if (h2 !== null && !c.tot) { if (!h2.trim()) c.horafi = ""; else { const x = llegeixH(h2); if (x) c.horafi = x } }
+   const s = v("fxp"); if (s !== null) c.dest = s };
   // treu l'original del lloc on era
   async function treu() {
    if (src.cid) { const p = (await H.col("proyecto")).find(x => x.id === src.pid); if (p) { p.cal = (p.cal || []).filter(x => x.id !== src.cid); await H.put(p, 1) } }
    else if (src.eid && ve) await H.del(ve);
   }
   async function desa() {
-   const pers = c.dest === "pers", pid = pers ? "" : c.dest, multi = c.fi > c.data;
-   const net = { titol: c.titol || "", data: c.data, ...(multi ? { fi: c.fi } : {}), ...(c.hora ? { hora: c.hora } : {}), ...(c.hora && c.horafi > c.hora ? { horafi: c.horafi } : {}), ...(c.lloc ? { lloc: c.lloc } : {}), ...(c.notes ? { notes: c.notes } : {}) };
-   if (nou && !pers && c.tipus === "Tasca") { await H.put({ id: H.uid("tarea"), titulo: c.titol || "Tasca", fecha: c.data, hecha: false, proyecto: pid, ...(c.notes ? { notas: c.notes } : {}) }, 1); return H.toast("Tasca afegida") }
+   const pers = c.dest === "pers", pid = pers ? "" : c.dest, multi = c.fi > c.data, hora = c.tot ? "" : c.hora || "", horafi = c.tot ? "" : c.horafi || "";
+   const net = { titol: c.titol || "", data: c.data, ...(multi ? { fi: c.fi } : {}), ...(hora ? { hora } : {}), ...(hora && horafi && (multi || horafi > hora) ? { horafi } : {}), ...(c.lloc ? { lloc: c.lloc } : {}), ...(c.notes ? { notes: c.notes } : {}) };
+   if (nou && !pers && c.tipus === "Tasca") { await H.put({ id: H.uid("tarea"), titulo: c.titol || "Tasca", fecha: c.data, ...(hora ? { hora } : {}), hecha: false, proyecto: pid, ...(c.notes ? { notas: c.notes } : {}) }, 1); return H.toast("Tasca afegida") }
    if (nou && !pers && c.tipus === "Reunió" && !multi) {
     const pr = ps.find(x => x.id === pid);
-    await H.put({ id: H.uid("reunion"), titulo: c.titol || (pr && pr.titulo) || "Reunió", fecha: c.data, hora: c.hora || "", ...(net.horafi ? { durada: min(net.horafi) - min(c.hora) } : {}), ...(c.lloc ? { lugar: c.lloc } : {}), ...(c.notes ? { apuntes: c.notes } : {}), proyecto: pid }, 1);
+    await H.put({ id: H.uid("reunion"), titulo: c.titol || (pr && pr.titulo) || "Reunió", fecha: c.data, hora, ...(net.horafi ? { durada: min(net.horafi) - min(hora) } : {}), ...(c.lloc ? { lugar: c.lloc } : {}), ...(c.notes ? { apuntes: c.notes } : {}), proyecto: pid }, 1);
     return H.toast("Reunió afegida");
    }
    const tipus = TIPUS.some(x => x[0] === c.tipus) ? c.tipus : "Altres";
@@ -153,6 +211,28 @@ window.AG = (() => {
   if (nou && c.titol) detecta(c.titol);
  }
 
+ // ---------- triar l'hora: llista cada 15 minuts sota el camp (estil del hub) ----------
+ let hl = null;
+ const tancaH = () => { if (hl) { hl.remove(); hl = null } };
+ addEventListener("scroll", e => { if (hl && e.target !== hl) tancaH() }, true);
+ function rellotge(inp, canvi) {
+  const obre = () => {
+   tancaH(); const v = llegeixH(inp.value) || hm(9 * 60), r = inp.getBoundingClientRect();
+   hl = document.createElement("div"); hl.className = "fxhl";
+   hl.innerHTML = [...Array(96)].map((_, i) => { const h = hm(i * 15); return `<button type="button" data-h="${h}" class="${h === v ? "on" : ""}">${h}</button>` }).join("");
+   document.body.appendChild(hl);
+   const dalt = r.bottom + 240 > innerHeight && r.top > 260;
+   hl.style.cssText = `left:${Math.min(r.left, innerWidth - 120)}px;${dalt ? `bottom:${innerHeight - r.top + 4}px` : `top:${r.bottom + 4}px`}`;
+   const on = hl.querySelector(".on") || hl.querySelector(`[data-h="${hm(Math.floor(min(v) / 15) * 15)}"]`); if (on) hl.scrollTop = on.offsetTop - 80;
+   hl.addEventListener("pointerdown", e => e.preventDefault()); // no treu el focus del camp
+   hl.addEventListener("click", e => { const b = e.target.closest("[data-h]"); if (!b) return; inp.value = b.dataset.h; canvi(b.dataset.h); tancaH(); inp.blur() });
+  };
+  inp.addEventListener("focus", () => { obre(); setTimeout(() => inp.select && inp.select(), 0) });
+  inp.addEventListener("click", () => { if (!hl) obre() });
+  inp.addEventListener("blur", () => { setTimeout(tancaH, 120); if (!inp.value.trim()) return; const x = llegeixH(inp.value); if (x) { if (x !== inp.value) inp.value = x; canvi(x) } else { H.toast("Hora no vàlida"); inp.value = "" } });
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); inp.blur() } if (e.key === "Escape") tancaH() });
+ }
+
  const mk = (cfg = {}) => {
   let vista = "mes", base = null, ver = 0, EV = [], perdut = false;
   const CL = cfg.clau || "ag-vista2";
@@ -168,11 +248,11 @@ window.AG = (() => {
   async function delHub(de, a) {
     const [t, r, pdr, fe, cu, cv, ps, ev] = await Promise.all(["tarea", "reunion", "pdr", "feina", "curs", "convocatoria", "proyecto", "event"].map(x => H.col(x).catch(() => [])));
     const pn = id => (ps.find(x => x.id === id) || {}).titulo || "", dins = d => d && d >= de && d <= a, out = [], u = (d, o) => out.push({ d0: d, d1: d, ...o });
-    t.filter(x => !x.hecha && dins(x.fecha)).forEach(x => u(x.fecha, { t: x.titulo || "Tasca", k: "tasca", o: ["tarea", x.id], mv: { t: "tarea", id: x.id } }));
-    r.filter(x => dins(x.fecha)).forEach(x => u(x.fecha, { h: x.hora, t: x.titulo || "Reunió", k: "reunio", lloc: x.lugar, o: ["reunion", x.id], mv: { t: "reunion", id: x.id } }));
+    t.filter(x => !x.hecha && dins(x.fecha)).forEach(x => u(x.fecha, { h: x.hora, t: x.titulo || "Tasca", k: "tasca", o: ["tarea", x.id], mv: { t: "tarea", id: x.id } }));
+    r.filter(x => dins(x.fecha)).forEach(x => u(x.fecha, { h: x.hora, hf: esH(x.hora) && x.durada > 0 ? hm(min(x.hora) + +x.durada) : "", t: x.titulo || "Reunió", k: "reunio", lloc: x.lugar, o: ["reunion", x.id], mv: { t: "reunion", id: x.id } }));
     pdr.forEach(x => (x.dias || []).forEach((d, i) => dins(d.fecha) && u(d.fecha, { h: ((String(d.calls || "").match(/\b\d{1,2}:\d{2}\b/) || [""])[0]).padStart(5, "0").replace(/^0+$/, ""), t: `Rodatge ${pn(x.proyecto) || x.titulo || ""} · J${i + 1}`, k: "rodatge", o: ["pdr", x.id], mv: { t: "pdr", id: x.id, i } })));
     fe.forEach(x => { if (!x.ini) return; const f = x.fin && x.fin >= x.ini ? x.fin : x.ini; if (f < de || x.ini > a) return; out.push({ d0: x.ini, d1: f, t: `${x.rol || "Feina"}: ${x.titulo || ""}`, k: "feina", tot: 1, o: ["feina", x.id], mv: { t: "feina", id: x.id } }) });
-    cu.forEach(x => (x.setmanes || []).forEach((s, i) => s && dins(s.data) && u(s.data, { h: s.hora, t: `Classe: ${x.titulo || ""}`, k: "classe", lloc: x.centre, o: ["curs", x.id], mv: { t: "curs", id: x.id, sid: s.id || i } })));
+    cu.forEach(x => (x.setmanes || []).forEach((s, i) => s && dins(s.data) && u(s.data, { h: s.hora, hf: s.horafi, t: `Classe: ${x.titulo || ""}`, k: "classe", lloc: x.centre, o: ["curs", x.id], mv: { t: "curs", id: x.id, sid: s.id || i } })));
     cv.filter(x => (!x.estado || x.estado === "Per presentar") && dins(x.limite)).forEach(x => u(x.limite, { t: "Límit: " + (x.titulo || ""), k: "limit", tot: 1, o: ["convocatoria", x.id] }));
     // dates del calendari del Resum de cada projecte (p.cal)
     ps.forEach(p => (p.cal || []).forEach(c => { if (!c || !c.data) return; const f = c.fi && c.fi > c.data ? c.fi : c.data; if (f < de || c.data > a) return; out.push({ d0: c.data, d1: f, h: f > c.data ? "" : c.hora, hf: c.horafi, t: `${c.titol || c.tipus || "Data"} · ${p.titulo || ""}`, k: "proj", col: colT(c.tipus), tot: f > c.data || !c.hora ? 1 : 0, lloc: c.lloc, o: ["pcal", p.id, c.id], mv: { t: "pcal", id: p.id, cid: c.id } }) }));
@@ -211,6 +291,27 @@ window.AG = (() => {
       ${ds.map((d, i) => `<i class="agcel${pers.has(d) ? " pers" : ""}" ${o.mes != null && dia(d).getMonth() !== o.mes ? "hidden" : ""} style="grid-column:${i + 1};grid-row:1/-1" data-d="${d}"></i>`).join("")}</div>`;
   }
 
+  // Setmana per hores (com l'Apple): a dalt els números i el que és de tot el dia; a sota les 24 hores amb el que té hora,
+  // col·locat per hora d'inici i de final (sense final: 1 hora; tasques: 30 min). Els que se solapen es reparteixen l'amplada.
+  let scrollH = null;
+  function hores(dl, evs) {
+    const ds = [...Array(7)].map((_, i) => suma(dl, i)), avui = H.today();
+    const ambH = e => e.d0 === e.d1 && !(e.tot && e.k !== "tasca") && esH(e.h);
+    const dalt = setmana(dl, evs.filter(e => !ambH(e)), { max: 4, min: 1 });
+    const cols = ds.map((d, i) => {
+      const l = evs.filter(e => ambH(e) && e.d0 === d).map(e => { const a = min(e.h); let b = esH(e.hf) ? min(e.hf) : 0; if (b <= a) b = Math.min(24 * 60, a + (e.k === "tasca" ? 30 : 60)); return { e, a, b } }).sort((x, y) => x.a - y.a || y.b - x.b);
+      const grups = []; let gr = [], fi = -1;
+      l.forEach(x => { if (gr.length && x.a >= fi) { grups.push(gr); gr = [] } gr.push(x); fi = Math.max(fi, x.b) }); if (gr.length) grups.push(gr);
+      grups.forEach(g => { const cs = []; g.forEach(x => { let k = cs.findIndex(f => f <= x.a); if (k < 0) { k = cs.length; cs.push(0) } cs[k] = x.b; x.c = k }); g.forEach(x => x.n = cs.length) });
+      return `<div class="aghc${d === avui ? " avui" : ""}" data-d="${d}">${l.map(x => { const e = x.e, curt = x.b - x.a < 50, rs = e.mv && !["pdr", "tarea"].includes(e.mv.t);
+        return `<button class="agev${e.mv ? " mv" : ""}${e.k === "tasca" ? " tsk" : ""}${curt ? " curt" : ""}" style="top:${x.a / 60 * HPX}px;height:${Math.max(16, (x.b - x.a) / 60 * HPX - 2)}px;left:calc(${x.c / x.n * 100}% + 1px);width:calc(${100 / x.n}% - 3px);--c:${E(e.col || COL[e.k] || "#8e8e93")}" data-ag="ev" data-i="${EV.push(e) - 1}" data-d="${d}" data-a="${x.a}" data-b="${x.b}" title="${E([e.h + (esH(e.hf) ? "–" + e.hf : ""), e.t, e.lloc, e.cal || NOMK[e.k]].filter(Boolean).join(" · "))}">${e.k === "tasca" ? `<i class="agr"></i>` : ""}<span>${E(e.t)}</span><small>${E(e.h)}${e.lloc ? " · " + E(e.lloc) : ""}</small>${rs ? `<i class="agrs"></i>` : ""}</button>` }).join("")}</div>`;
+    }).join("");
+    const ix = ds.indexOf(avui), ara = new Date(), am = ara.getHours() * 60 + ara.getMinutes();
+    return `<div class="aghtop">${dalt}<span class="aghtd">tot el dia</span></div><div class="aghs"><div class="aghg" style="height:${24 * HPX}px">
+      <div class="aghl">${[...Array(24)].map((_, h) => h && !(ix >= 0 && Math.abs(h * 60 - am) < 14) ? `<span style="top:${h * HPX}px">${String(h).padStart(2, "0")}:00</span>` : "").join("")}${ix >= 0 ? `<span class="agarah" style="top:${am / 60 * HPX}px">${hm(am)}</span>` : ""}</div>
+      <div class="aghcs">${cols}${ix >= 0 ? `<i class="agara" style="top:${am / 60 * HPX}px;--x:${ix}"></i>` : ""}</div></div></div>`;
+  }
+
   async function pinta(box) {
     if (!box) return; const v = ++ver, r = rang(), { de, a } = r;
     const [hub, gc] = await Promise.all([(cfg.fonts || delHub)(de, a), cfg.google === false ? {} : H.api("GET", "correu/config").catch(() => ({}))]);
@@ -226,8 +327,11 @@ window.AG = (() => {
           <div class="agseg"><button class="${vista === "setmana" ? "on" : ""}" data-ag="vista" data-v="setmana">Setmana</button><button class="${vista === "mes" ? "on" : ""}" data-ag="vista" data-v="mes">Mes</button></div>
           <div class="agnav"><button data-ag="ant" aria-label="Anterior">‹</button><button data-ag="avui">Avui</button><button data-ag="seg" aria-label="Següent">›</button></div></div>
         <div class="agdh">${["dl", "dt", "dc", "dj", "dv", "ds", "dg"].map((x, i) => `<span class="${i > 4 ? "cap" : ""}">${x}</span>`).join("")}</div>
-        <div class="agcal v-${vista}">${setm.map(dl => setmana(dl, evs, vista === "mes" ? { max: mob ? 3 : 4, min: cfg.min != null ? cfg.min : mob ? 2 : 3, mes: r.mes } : { max: mob ? 6 : 10, min: 5, hores: 1 })).join("")}</div>
+        <div class="agcal v-${vista}">${vista === "setmana" ? hores(de, evs) : setm.map(dl => setmana(dl, evs, { max: mob ? 3 : 4, min: cfg.min != null ? cfg.min : mob ? 2 : 3, mes: r.mes })).join("")}</div>
         <div class="agpeu">${peu}</div></div>`;
+      box.querySelector(".agc").classList.toggle("vh", vista === "setmana");
+      // les hores comencen on hi ha alguna cosa (o a les 8), i es queden on eren en repintar
+      const sc = box.querySelector(".aghs"); if (sc) { const t = [...sc.querySelectorAll(".agev")].map(x => +x.dataset.a).sort((x, y) => x - y)[0]; sc.scrollTop = scrollH != null ? scrollH : Math.max(0, (t != null ? Math.min(t, 8 * 60) : 8 * 60) / 60 * HPX - 12) }
     };
     const fa = q => Date.now() - q < 9e4 ? "ara" : "fa " + Math.round((Date.now() - q) / 6e4) + " min";
     if (cfg.google === false) { const pp = cfg.peu ? await cfg.peu() : ""; if (v === ver) dibuixa(null, pp); return }
@@ -287,7 +391,7 @@ window.AG = (() => {
     }
     const cancel = () => neteja();
     root.addEventListener("pointerdown", e => {
-      if (e.button || g) return;
+      if (e.button || e.ctrlKey || g) return;
       const w = e.target.closest(".agw"); if (!w || !root.contains(w)) return;
       const p = e.target.closest(".agp"), ev = p ? EV[+p.dataset.i] : null;
       if (p && !(ev && ev.mv)) return; // Google i límits: només clic
@@ -300,6 +404,70 @@ window.AG = (() => {
     // amb el dit: mentre s'arrossega, la pàgina no es desplaça
     root.addEventListener("touchmove", e => { if (g && g.on) e.preventDefault() }, { passive: false });
     root.addEventListener("contextmenu", e => { if (g && e.target.closest(".agcal")) e.preventDefault() });
+
+    // ---------- setmana per hores: arrossegar en buit = franja nova; arrossegar un esdeveniment = moure'l (dia i hora);
+    // la vora de sota = allargar-lo. Clic (o toc) en buit = nou d'una hora en aquella mitja hora. Passos de 15 minuts.
+    root.addEventListener("scroll", e => { if (e.target.classList && e.target.classList.contains("aghs")) scrollH = e.target.scrollTop }, true); // es queda on era en repintar
+    const nouH = (d, h, hf) => cfg.nou ? cfg.nou(d, d, h, hf) : fitxa({ d0: d, d1: d, h, hf }, repinta);
+    let q = null;
+    const posA = (x, y) => { const el = document.elementFromPoint(x, y), c = el && el.closest(".aghc"); if (!c || !root.contains(c)) return null; const r = c.getBoundingClientRect(); return { d: c.dataset.d, c, m: Math.max(0, Math.min(24 * 60, Math.round((y - r.top) / HPX * 60 / 15) * 15)) } };
+    const qneteja = () => { if (!q) return; clearTimeout(q.tm); if (q.gh) q.gh.remove(); if (q.btn) { q.btn.classList.remove("agori"); if (q.mode === "rs") q.btn.style.height = q.h0 } const cal = root.querySelector(".agcal"); cal && cal.classList.remove("agarr"); document.body.classList.remove("agdrg"); q = null; if (perdut) { perdut = false; setTimeout(repinta) } removeEventListener("pointermove", qmou); removeEventListener("pointerup", qamolla); removeEventListener("pointercancel", qneteja) };
+    const etiqueta = (a, b) => `${hm(a)} – ${hm(b)}`;
+    const qcomença = () => {
+      q.on = true; document.body.classList.add("agdrg"); const cal = root.querySelector(".agcal"); cal && cal.classList.add("agarr");
+      if (q.mode === "sel") { q.gh = document.createElement("div"); q.gh.className = "agsl" }
+      if (q.mode === "mv") { q.btn.classList.add("agori"); q.gh = q.btn.cloneNode(true); q.gh.classList.remove("agori"); q.gh.classList.add("agmvg"); q.gh.style.left = "1px"; q.gh.style.width = "calc(100% - 3px)" }
+      qsegueix(q.x, q.y);
+    };
+    const qsegueix = (x, y) => {
+      const p = posA(x, y) || q.last; if (!p) return; q.last = p;
+      if (q.mode === "sel") { const a = Math.min(q.m0, p.m), b = Math.max(q.m0 + 15, p.m); q.a = a; q.b = Math.max(a + 15, b); if (q.gh.parentNode !== p.c) p.c.appendChild(q.gh); q.d = p.d; q.gh.style.top = a / 60 * HPX + "px"; q.gh.style.height = (q.b - a) / 60 * HPX + "px"; q.gh.textContent = etiqueta(q.a, q.b) }
+      if (q.mode === "mv") { const dur = q.b0 - q.a0; let a = Math.max(0, Math.min(24 * 60 - dur, p.m - q.off)); q.a = a; q.b = a + dur; q.d = p.d; if (q.gh.parentNode !== p.c) p.c.appendChild(q.gh); q.gh.style.top = a / 60 * HPX + "px"; const sm = q.gh.querySelector("small"); if (sm) sm.textContent = etiqueta(q.a, q.b) }
+      if (q.mode === "rs") { const pm = q.y0m + Math.round((y - q.y) / HPX * 60 / 15) * 15; q.b = Math.max(q.a0 + 15, Math.min(24 * 60, pm)); q.btn.style.height = Math.max(16, (q.b - q.a0) / 60 * HPX - 2) + "px"; const sm = q.btn.querySelector("small"); if (sm) sm.textContent = etiqueta(q.a0, q.b) }
+    };
+    function qmou(e) {
+      if (!q) return; const dx = e.clientX - q.x, dy = e.clientY - q.y, ll = dx * dx + dy * dy;
+      if (!q.on) { if (q.mouse && ll > 25) qcomença(); else if (!q.mouse && ll > 80) { q.mogut = 1; return qneteja() } else return }
+      e.preventDefault(); qsegueix(e.clientX, e.clientY);
+    }
+    async function qamolla(e) {
+      if (!q) return; const s = q;
+      if (!s.on) { const buit = s.mode === "sel" && !s.mogut; qneteja(); if (buit) { sup = Date.now(); const a = Math.floor(s.m0 / 30) * 30; nouH(s.d, hm(a), hm(Math.min(24 * 60 - 1, a + 60))) } return }
+      sup = Date.now();
+      if (s.mode === "rs") s.btn.dataset.h1 = s.b;
+      const ev = s.ev; qneteja();
+      if (s.mode === "sel") return nouH(s.d, hm(s.a), hm(Math.min(24 * 60 - 1, s.b)));
+      const d = s.d || s.d0, a = s.mode === "rs" ? s.a0 : s.a, b = s.b;
+      if (d === s.d0 && a === s.a0 && b === s.b0) return;
+      const hf = esH(ev.hf) || s.mode === "rs" || ev.mv.t === "event" || ev.mv.t === "pcal" || ev.mv.t === "curs" ? hm(Math.min(24 * 60 - 1, b)) : "";
+      if (await mouT(ev.mv, d, hm(a), hf, repinta)) { repinta(); H.toast(`${s.mode === "rs" ? "Ara acaba a les " + hm(b) : "Mogut al " + H.fecha(d, 1) + (ev.mv.t === "pdr" ? "" : " a les " + hm(a))}${innerWidth >= 700 ? " · ⌘Z per desfer" : ""}`) } else H.toast("No s'ha pogut moure");
+    }
+    root.addEventListener("pointerdown", e => {
+      if (e.button || e.ctrlKey || q || g) return;
+      const c = e.target.closest(".aghc"); if (!c || !root.contains(c)) return;
+      const btn = e.target.closest(".agev"), ev = btn ? EV[+btn.dataset.i] : null, rs = !!e.target.closest(".agrs");
+      if (btn && !(ev && ev.mv && ev.mv.t !== "feina")) return; // Google: només clic
+      const p = posA(e.clientX, e.clientY); if (!p) return;
+      q = { x: e.clientX, y: e.clientY, d0: p.d, d: p.d, m0: p.m, mouse: e.pointerType === "mouse", on: false, mode: btn ? (rs ? "rs" : "mv") : "sel", btn, ev };
+      if (btn) { q.a0 = +btn.dataset.a; q.b0 = +btn.dataset.b; q.a = q.a0; q.b = q.b0; q.off = p.m - q.a0; q.y0m = q.b0; q.h0 = btn.style.height }
+      if (!q.mouse) q.tm = setTimeout(() => { if (q && !q.on) { qcomença(); navigator.vibrate && navigator.vibrate(8) } }, 380);
+      addEventListener("pointermove", qmou, { passive: false }); addEventListener("pointerup", qamolla); addEventListener("pointercancel", qneteja);
+    });
+    root.addEventListener("touchmove", e => { if (q && q.on) e.preventDefault() }, { passive: false });
+    // clic dret (o ctrl+clic) sobre un esdeveniment: obrir o eliminar (els de Google, rodatges, classes i feines només s'obren)
+    root.addEventListener("contextmenu", e => {
+      const b = e.target.closest(".agp,.agev"); if (!b || q || g) return; const ev = EV[+b.dataset.i]; if (!ev) return;
+      const mv = ev.mv, items = [];
+      if (ev.o) items.push({ l: "Obrir", fn: () => obreEv(ev, repinta) });
+      if (mv && ["event", "tarea", "reunion", "pcal"].includes(mv.t)) items.push("-", { l: "Eliminar", perill: 1, fn: async () => {
+        if (!await H.confirma(`Eliminar «${ev.t}»?`, { ok: "Eliminar", perill: 1 })) return;
+        const tip = mv.t === "pcal" ? "proyecto" : mv.t, d = (await H.col(tip)).find(x => x.id === mv.id); if (!d) return;
+        if (mv.t === "pcal") { d.cal = (d.cal || []).filter(x => x.id !== mv.cid); await H.put(d, 1) } else await H.del(d);
+        H.toast("Eliminat"); repinta();
+      } });
+      if (items.length) { e.preventDefault(); H.menu(e.clientX, e.clientY, items) }
+    });
+    root.addEventListener("contextmenu", e => { if (q && e.target.closest(".aghs")) e.preventDefault() });
   }
   async function obreDia(d) {
     const { de, a } = rang(), g = deCopia(de, a), l = (await delHub(d, d)).concat(g ? g.l : []).filter(x => x.d0 <= d && x.d1 >= d).sort((x, y) => (x.h || "").localeCompare(y.h || ""));
@@ -315,6 +483,8 @@ window.AG = (() => {
   }
   return { pinta, connecta };
  };
- const ag = mk(); ag.nou = mk; ag.TIPUS = TIPUS; ag.colT = colT; ag.fitxa = fitxa; ag.mou = mou; ag.PERS = PERS;
+ // la línia vermella de l'hora actual es mou sola
+ setInterval(() => { const a = new Date(), m = a.getHours() * 60 + a.getMinutes(); document.querySelectorAll(".agara,.agarah").forEach(x => { x.style.top = m / 60 * HPX + "px"; if (x.classList.contains("agarah")) x.textContent = hm(m) }) }, 60e3);
+ const ag = mk(); ag.nou = mk; ag.TIPUS = TIPUS; ag.colT = colT; ag.fitxa = fitxa; ag.mou = mou; ag.mouT = mouT; ag.PERS = PERS;
  return ag;
 })();

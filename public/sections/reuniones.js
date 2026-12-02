@@ -26,8 +26,8 @@
         H.toast(nuevos.length ? nuevos.length + (nuevos.length > 1 ? " tasques creades" : " tasca creada") : "Ja eren a Tasques");
       }
     }, {
-      l: "Briefing del videoclip",
-      fn: async d => { const p = d.proyecto && (await H.col("proyecto")).find(x => x.id === d.proyecto); if (!BRIEF.es(p)) return H.toast("Tria primer un projecte de tipus Videoclip"); H.cerrar(); HUB.obreProjecte(p.id, "briefing") }
+      l: "Notes del projecte",
+      fn: async d => { const p = d.proyecto && (await H.col("proyecto")).find(x => x.id === d.proyecto); if (!p) return H.toast("Tria primer el projecte de la reunió"); H.cerrar(); HUB.obreProjecte(p.id, "notes") }
     }]
   });
 })();

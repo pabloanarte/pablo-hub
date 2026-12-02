@@ -239,6 +239,7 @@ async function artista(p, m, request, env, db, j) {
     out.brief = Object.entries(pr.brief).filter(([k, v]) => k !== "presu" && String(v || "").trim() && (!preg || t[k]) && !/pressupost|presupuesto|budget|\bfee\b|cach[eé]|diners|dinero/i.test(t[k] || "")).map(([k, v]) => ({ id: k, t: t[k] || "", r: String(v) }));
     if (preg) out.brief.sort((x, y) => preg.findIndex(z => z.id === x.id) - preg.findIndex(z => z.id === y.id));
   }
+  if (inc.notes) out.notes = (pr.notes || []).filter(n => n && n.art && String(n.text || "").trim()).map(n => ({ titol: String(n.titol || ""), data: n.reunio ? String(n.data || "") : "", text: String(n.text) }));
   if (inc.dossier && a.deck) { const d = await db.prepare("SELECT data FROM docs WHERE id=?1").bind(a.deck).first(), c = d && JSON.parse(d.data).compartir; if (c && c.actiu && c.token) out.dossier = { token: c.token, titol: JSON.parse(d.data).titulo || "Dossier", pw: c.pw === a.pw ? 1 : 0 } }
   return j(out);
 }

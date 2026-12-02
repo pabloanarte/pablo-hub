@@ -65,7 +65,7 @@ window.PAS = (() => {
     pdr: (p, c) => c.pdr.some(x => x.proyecto === p.id && (x.dias || []).length),
     citacio: (p, c) => c.pdr.some(x => x.proyecto === p.id && (x.dias || []).some(d => d.citacio)),
     rodat: (p, c) => { const ds = c.pdr.filter(x => x.proyecto === p.id).flatMap(x => (x.dias || []).map(d => d.fecha)).filter(Boolean); return ds.length > 0 && ds.every(d => d < H.today()) },
-    brief: p => window.BRIEF ? Object.values(p.brief || {}).filter(x => String(x || "").trim()).length >= 3 : false,
+    brief: p => (p.notes || []).some(n => String(n.text || "").trim().length > 40) || Object.values(p.brief || {}).filter(x => String(x || "").trim()).length >= 3, // ara: alguna nota escrita (pestanya Notes)
     fee: p => !!(p.feeTipus && (p.feeTipus === "Sense fee" || +p.fee)),
     facturat: (p, c) => p.feeTipus === "Sense fee" ? false : c.feina.some(x => x.proyecto === p.id && ["Facturat", "Cobrat"].includes(x.estado)),
     cobrat: (p, c) => p.feeTipus === "Sense fee" ? false : c.feina.some(x => x.proyecto === p.id && x.estado === "Cobrat")

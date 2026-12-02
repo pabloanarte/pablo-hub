@@ -15,21 +15,20 @@ window.CALP = (() => {
   // totes les dates del projecte entre de i a: {d0, d1, h, hf, t, k, col, tot, lloc, o:[tipus, id], c (si és de p.cal)}
   async function fonts(de, a) {
     if (!P) return [];
-    const [p, t, r, pdr, fe, cv, ev] = await Promise.all([doc(), ...["tarea", "reunion", "pdr", "feina", "convocatoria", "event"].map(x => H.col(x).catch(() => []))]);
+    const [p, t, r, pdr, fe, cv] = await Promise.all([doc(), ...["tarea", "reunion", "pdr", "feina", "convocatoria"].map(x => H.col(x).catch(() => []))]);
     if (!p) return [];
     const pid = p.id, dins = d => d && d >= de && d <= a, out = [], u = (d, o) => out.push({ d0: d, d1: d, ...o });
     (p.cal || []).forEach(c => { if (!c || !c.data) return; const f = c.fi && c.fi > c.data ? c.fi : c.data; if (f < de || c.data > a) return;
       out.push({ d0: c.data, d1: f, h: f > c.data ? "" : c.hora, hf: c.horafi, t: c.titol || c.tipus || "Data", tl: c.titol ? `${c.tipus}: ${c.titol}` : c.tipus || "Data", k: "c", col: colT(c.tipus), tot: f > c.data || !c.hora ? 1 : 0, lloc: c.lloc, c, o: ["pcal", pid, c.id], mv: { t: "pcal", id: pid, cid: c.id } }) });
-    r.filter(x => x.proyecto === pid && dins(x.fecha)).forEach(x => u(x.fecha, { h: x.hora, t: x.titulo || "Reunió", tl: "Reunió: " + (x.titulo || ""), k: "reunio", col: colT("Reunió"), lloc: x.lugar, o: ["reunion", x.id], mv: { t: "reunion", id: x.id } }));
+    r.filter(x => x.proyecto === pid && dins(x.fecha)).forEach(x => u(x.fecha, { h: x.hora, hf: /^\d{1,2}:\d{2}$/.test(x.hora || "") && x.durada > 0 ? (m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"))(+x.hora.split(":")[0] * 60 + +x.hora.split(":")[1] + +x.durada) : "", t: x.titulo || "Reunió", tl: "Reunió: " + (x.titulo || ""), k: "reunio", col: colT("Reunió"), lloc: x.lugar, o: ["reunion", x.id], mv: { t: "reunion", id: x.id } }));
     pdr.filter(x => x.proyecto === pid).forEach(x => (x.dias || []).forEach((d, i) => dins(d.fecha) && u(d.fecha, { h: ((String(d.calls || "").match(/\b\d{1,2}:\d{2}\b/) || [""])[0]).padStart(5, "0").replace(/^0+$/, ""), t: `Rodatge J${i + 1}`, k: "rodatge", col: colT("Rodatge"), o: ["pdr", x.id], mv: { t: "pdr", id: x.id, i } })));
-    t.filter(x => x.proyecto === pid && !x.hecha && dins(x.fecha)).forEach(x => u(x.fecha, { t: x.titulo || "Tasca", k: "tasca", o: ["tarea", x.id], mv: { t: "tarea", id: x.id } }));
+    t.filter(x => x.proyecto === pid && !x.hecha && dins(x.fecha)).forEach(x => u(x.fecha, { h: x.hora, t: x.titulo || "Tasca", k: "tasca", o: ["tarea", x.id], mv: { t: "tarea", id: x.id } }));
     fe.filter(x => x.proyecto === pid && x.ini).forEach(x => { const f = x.fin && x.fin >= x.ini ? x.fin : x.ini; if (f < de || x.ini > a) return; out.push({ d0: x.ini, d1: f, t: `${x.rol || "Feina"}: ${x.titulo || ""}`, k: "feina", tot: 1, o: ["feina", x.id], mv: { t: "feina", id: x.id } }) });
     cv.filter(x => x.proyecto === pid).forEach(x => {
       if ((!x.estado || x.estado === "Per presentar") && dins(x.limite)) u(x.limite, { t: "Límit: " + (x.titulo || ""), k: "limit", tot: 1, o: ["convocatoria", x.id] });
       if (["Seleccionat", "Premiat", "Presentat"].includes(x.estado) && dins(x.evento)) u(x.evento, { t: "Festival: " + (x.titulo || ""), k: "limit", tot: 1, o: ["convocatoria", x.id] });
     });
-    // els dies Personal també es veuen aquí (per planificar al voltant), però no surten a «Properes dates»
-    ev.filter(x => x.personal && x.data).forEach(x => { const f = x.fi && x.fi > x.data ? x.fi : x.data; if (f < de || x.data > a) return; out.push({ d0: x.data, d1: f, t: x.titulo || "Personal", k: "pers", pers: true, col: AG.PERS, tot: 1, o: ["event", x.id], mv: { t: "event", id: x.id } }) });
+    // només el que és del projecte: el que és personal (event:) es queda al calendari d'Avui
     return out;
   }
 
@@ -47,8 +46,8 @@ window.CALP = (() => {
     clau: "cp-vista", google: false, min: 1, fonts, peu,
     cap: `<button class="b2 cpnou" data-ag="nova" title="Afegir una data">+ Data</button>`,
     dia: d => dia(d),
-    nou: (d0, d1) => edita(null, d0, null, d1),
-    obre: ev => { if (ev.c) { edita(ev.c.id); return true } if (ev.pers) { AG.fitxa({ eid: ev.o[1] }, repinta); return true } if (ev.o) { obre(ev.o[0], ev.o[1]); return true } return false },
+    nou: (d0, d1, h, hf) => h ? AG.fitxa({ d0, d1: d0, h, hf, tipus: "Reunió", pid: P.id }, repinta) : edita(null, d0, null, d1),
+    obre: ev => { if (ev.c) { edita(ev.c.id); return true } if (ev.o) { obre(ev.o[0], ev.o[1]); return true } return false },
     clic: (k, b) => {
       if (k === "nova") { edita(null, H.today()); return true }
       if (k === "cal") { edita(b.dataset.id); return true }

@@ -9,6 +9,9 @@
   let PXC = null; // passos dels projectes (passos.js), per a la barra de progrés
   async function pintar() {
     OB = (await aj("ajust:objectius")) || {};
+    // objectius v2 (2 des. 2026): cada objectiu es pot activar o treure a Configuració → Objectius. Tots queden desactivats (Pablo els torna a posar).
+    if (OB.v !== 2) { OB = { id: "ajust:objectius", ...OB, v: 2, actius: { contactes: false, pagines: false } }; H.put(OB, 1) }
+    const OA = OB.actius || {};
     if (window.PAS) PXC = await PAS.ctx().catch(() => null);
     const [t, r, f, p, i, c] = await Promise.all(["tarea", "reunion", "convocatoria", "proyecto", "idea"].map(x => H.col(x)).concat(H.contactos()));
     const hoy = today(), d7 = addDays(hoy, 7), d14 = addDays(hoy, 14);
@@ -23,18 +26,18 @@
     const pn = id => (p.find(x => x.id === id) || {}).titulo || "";
     const tf = x => `<div class="r"><input type="checkbox" class="ick" data-id="${x.id}"><div class="g" data-k="tarea" data-id="${x.id}"><b>${E(x.titulo || "Sense títol")}</b><small>${E([x.fecha < hoy ? "Endarrerida · " + fecha(x.fecha) : x.fecha === hoy ? "Avui" : fecha(x.fecha), pn(x.proyecto)].filter(Boolean).join(" · "))}</small></div></div>`;
     const vivos = p.filter(x => x.estado && x.estado !== "Acabat" && H.meu(x)).sort((a, b) => (a.ord ?? -1) - (b.ord ?? -1));
-    const kpi = [["Tasques per avui", urg.length, "tareas", urg.some(x => x.fecha < hoy) ? "#ff3b30" : ""], ["Reunions (14 dies)", reu.length, "reuniones"], ["Dates límit (14 dies)", lim.filter(x => x.limite <= d14).length, "festivales", lim.some(x => x.limite <= d7) ? "#ff3b30" : ""], ["Seguiments pendents", seg.length, "contactos"], ["Contactes per contactar", porC, "contactos"], ["Projectes en marxa", vivos.length, "proyectos"]];
+    // només les xifres que diuen alguna cosa (les que són 0 no surten)
+    const kpi = [["Tasques per avui", urg.length, "tareas", urg.some(x => x.fecha < hoy) ? "#ff3b30" : ""], ["Reunions (14 dies)", reu.length, "reuniones"], ["Dates límit (14 dies)", lim.filter(x => x.limite <= d14).length, "festivales", lim.some(x => x.limite <= d7) ? "#ff3b30" : ""]].filter(x => x[1] > 0);
 
-    el.innerHTML = `<div id="agbox">${(document.getElementById("agbox") || {}).innerHTML || ""}</div><div class="kpi">${kpi.map(([l, n, go, col]) => `<div data-go="${go}"><b style="${col && n ? "color:" + col : ""}">${n}</b><small>${l}</small></div>`).join("")}</div><div class="dash">` +
-      card("Per avui", "tareas", (urg.length ? urg.slice(0, 5).map(tf).join("") + mes(urg.length - 5, "tareas") : vacio("Res urgent avui.")) + (prox.length ? `<h2>Aquesta setmana</h2>` + prox.slice(0, 3).map(tf).join("") + mes(prox.length - 3, "tareas") : "") + `<input id="inew" placeholder="Nova tasca per avui… (Retorn)" style="margin-top:10px">`) +
-      card("Reunions", "reuniones", reu.length ? reu.slice(0, 5).map(x => `<div class="r" data-k="reunion" data-id="${x.id}"><i class="dot" style="background:#0a84ff"></i><div class="g"><b>${E(x.titulo || "Reunió")}</b><small>${E([fecha(x.fecha), x.hora, x.lugar, pn(x.proyecto)].filter(Boolean).join(" · "))}</small></div></div>`).join("") : vacio("Cap reunió les properes dues setmanes.")) +
-      card("Dates límit", "festivales", lim.length ? lim.slice(0, 5).map(x => { const n = Math.round((new Date(x.limite) - new Date(hoy)) / 864e5); return `<div class="r" data-k="convocatoria" data-id="${x.id}"><i class="dot" style="background:${n <= 7 ? "#ff3b30" : "#ff9f0a"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E([x.tipo, pn(x.proyecto)].filter(Boolean).join(" · "))}</small></div><small style="white-space:nowrap;${n <= 7 ? "color:#ff3b30" : ""}">${n === 0 ? "avui" : n === 1 ? "demà" : "en " + n + " dies"}</small></div>` }).join("") : vacio("No hi ha convocatòries obertes amb data.")) +
-      card("Contactes", "contactos", setmana(c) +
-        (seg.length ? `<h2>Toca fer seguiment</h2>` + seg.slice(0, 5).map(x => `<div class="r"><i class="dot" style="background:#0a84ff"></i><div class="g" data-ct="${x.id}"><b>${E(x.nombre)}</b><small>Últim missatge fa ${dias(M(x).at(-1).d)} dies per ${E(M(x).at(-1).v || "missatge")}</small></div><button class="b2" data-seg="${x.id}">${x.email ? "Escriure" : "Copiar el missatge"}</button></div>`).join("") + mes(seg.length - 5, "contactos") : "")) +
+    el.innerHTML = `<div id="agbox">${(document.getElementById("agbox") || {}).innerHTML || ""}</div>${kpi.length ? `<div class="kpi">` : ""}${kpi.map(([l, n, go, col]) => `<div data-go="${go}"><b style="${col && n ? "color:" + col : ""}">${n}</b><small>${l}</small></div>`).join("")}${kpi.length ? `</div>` : ""}<div class="dash">` +
+      // Avui només mostra el que hi és: sense tasques, reunions, dates límit o correu nou, la targeta no surt
+      (urg.length || prox.length ? card("Per avui", "tareas", (urg.length ? urg.slice(0, 5).map(tf).join("") + mes(urg.length - 5, "tareas") : "") + (prox.length ? `<h2>Aquesta setmana</h2>` + prox.slice(0, 3).map(tf).join("") + mes(prox.length - 3, "tareas") : "") + `<input id="inew" placeholder="Nova tasca per avui… (Retorn)" style="margin-top:10px">`) : "") +
+      (reu.length ? card("Reunions", "reuniones", reu.slice(0, 5).map(x => `<div class="r" data-k="reunion" data-id="${x.id}"><i class="dot" style="background:#0a84ff"></i><div class="g"><b>${E(x.titulo || "Reunió")}</b><small>${E([fecha(x.fecha), x.hora, x.lugar, pn(x.proyecto)].filter(Boolean).join(" · "))}</small></div></div>`).join("")) : "") +
+      (lim.length ? card("Dates límit", "festivales", lim.slice(0, 5).map(x => { const n = Math.round((new Date(x.limite) - new Date(hoy)) / 864e5); return `<div class="r" data-k="convocatoria" data-id="${x.id}"><i class="dot" style="background:${n <= 7 ? "#ff3b30" : "#ff9f0a"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E([x.tipo, pn(x.proyecto)].filter(Boolean).join(" · "))}</small></div><small style="white-space:nowrap;${n <= 7 ? "color:#ff3b30" : ""}">${n === 0 ? "avui" : n === 1 ? "demà" : "en " + n + " dies"}</small></div>` }).join("")) : "") +
+      (OA.contactes ? card("Objectius", "", setmana(c)) : "") +
       (() => { const av = lim.map(x => [x, Math.round((new Date(x.limite) - new Date(hoy)) / 864e5)]).filter(([, n]) => n === 0 || n === 2 || n === 7); return av.length ? card("Recordatoris de terminis", "", av.map(([x, n]) => `<div class="r" data-k="convocatoria" data-id="${x.id}"><i class="dot" style="background:${n <= 2 ? "#ff3b30" : "#ff9f0a"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E([x.tipo, pn(x.proyecto), x.estado].filter(Boolean).join(" · "))}</small></div><small style="white-space:nowrap;color:${n <= 2 ? "#ff3b30" : "#ff9f0a"}">${n === 0 ? "acaba avui" : "queden " + n + " dies"}</small></div>`).join("")) : "" })() +
       `<div id="ifest" hidden></div><div id="iart" hidden></div><div id="iclas" hidden></div><div id="iesc" hidden></div><div id="icob" hidden></div><div id="iren" hidden></div><div id="ivig" hidden></div><div id="icop" hidden></div><div id="icor" hidden></div>` +
-      card("Projectes en marxa", "proyectos", vivos.length ? vivos.slice(0, 5).map(x => `<div class="r" data-pj="${x.id}"><i class="dot" style="background:${PE[x.estado] || "#c7c7cc"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E([x.categoria, PXC ? PAS.faseActual(x, PXC) : x.estado].filter(Boolean).join(" · "))}</small>${PXC ? (pr => pr.tot ? `<span class="pbar" style="display:block;max-width:260px;margin-top:6px"><i style="width:${Math.round(pr.f * 100)}%;background:${H.progCol(pr.f)}"></i></span>` : "")(PAS.progres(x, PXC)) : ""}</div><small>${(n => n ? n + (n > 1 ? " tasques" : " tasca") : "")(pend.filter(y => y.proyecto === x.id).length)}</small></div>`).join("") + mes(vivos.length - 5, "proyectos") : vacio("Afegeix els teus projectes a la secció Projectes.")) +
-      card("Últimes idees", "brainstorm", i.length ? i.slice().sort((a, b) => (b.fecha || "").localeCompare(a.fecha || "")).slice(0, 5).map(x => `<div class="r" data-k="idea" data-id="${x.id}"><i class="dot" style="background:#ffcc00"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E((x.texto || "").split("\n")[0].slice(0, 90))}</small></div></div>`).join("") : vacio("Apunta aquí qualsevol idea solta.")) +
+      (vivos.length ? card("Projectes en marxa", "proyectos", vivos.slice(0, 5).map(x => `<div class="r" data-pj="${x.id}"><i class="dot" style="background:${PE[x.estado] || "#c7c7cc"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E([x.categoria, PXC ? PAS.faseActual(x, PXC) : x.estado].filter(Boolean).join(" · "))}</small>${PXC ? (pr => pr.tot ? `<span class="pbar" style="display:block;max-width:260px;margin-top:6px"><i style="width:${Math.round(pr.f * 100)}%;background:${H.progCol(pr.f)}"></i></span>` : "")(PAS.progres(x, PXC)) : ""}</div><small>${(n => n ? n + (n > 1 ? " tasques" : " tasca") : "")(pend.filter(y => y.proyecto === x.id).length)}</small></div>`).join("") + mes(vivos.length - 5, "proyectos")) : "") +
       `</div>`;
     if (window.AG) AG.pinta(document.getElementById("agbox"));
     mur(); correu(c); copiaAvis(); festivals(); classes(); escriptura(); cobrar(); renovacions(); vigila(); artistes();
@@ -49,7 +52,7 @@
     return `<div style="margin:-2px 0 12px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b>${n} de ${obj} contactes nous aquesta setmana</b><span class="em" style="white-space:nowrap;margin:0">${n >= obj ? "Fet ✓" : `en falten ${obj - n}`}</span></div><div class="pbar"><i style="width:${pc}%"></i></div></div>`;
   }
   // Avui en columnes que s'omplen soles (sense forats) i ordenat per urgència
-  const ORDRE = ["Per avui", "Reunions", "Classes", "Recordatoris de terminis", "Dates límit", "Novetats de festivals", "Missatges d'artistes", "Contactes", "Per reclamar", "Renovacions", "Correu", "Convocatòries amb novetats", "Escriptura", "Projectes en marxa", "Últimes idees", "Còpia de seguretat"];
+  const ORDRE = ["Per avui", "Reunions", "Classes", "Recordatoris de terminis", "Dates límit", "Novetats de festivals", "Missatges d'artistes", "Objectius", "Per reclamar", "Renovacions", "Correu", "Convocatòries amb novetats", "Escriptura", "Projectes en marxa", "Còpia de seguretat"];
   const lloc = c => { const t = (c.querySelector("h3") || {}).textContent || ""; const i = ORDRE.findIndex(o => t.startsWith(o)); return i < 0 ? 50 : i };
   let ro = null, mo = null, ocupat = false;
   function mur() {
@@ -93,7 +96,7 @@
   }
   // Escriptura: pàgines aquesta setmana
   async function escriptura() {
-    if (!OB.escriptura) return posa("iesc");
+    if (!OB.escriptura || !(OB.actius || {}).pagines) return posa("iesc");
     const p = (await H.col("proyecto")).find(x => x.id === OB.escriptura); if (!p) return posa("iesc");
     const es = (await aj("ajust:escriptura")) || { log: [] }, log = (es.log || []).filter(x => x.proj === p.id).sort((a, b) => a.d.localeCompare(b.d));
     const obj = +OB.pagines || 7, ara = log.length ? log.at(-1).p : 0;
@@ -159,6 +162,7 @@
       const resp = c.filter(x => M(x).length).map(x => { const ems = sp(x.email), d = ems.map(e => r.de[e]).filter(Boolean).sort().pop(), env = ems.map(e => (r.a || {})[e]).filter(Boolean).sort().pop(), ult = M(x).at(-1).d; return { x, d, env, ult } }).filter(o => o.d && loc(o.d) >= o.ult && (!o.env || o.d > o.env) && !["Ha respost", "Reunió", "Descartat"].includes(o.x.estado)).sort((a, b) => b.d.localeCompare(a.d));
       // qui t'ha respost després del teu últim missatge passa sol a «Ha respost»
       resp.forEach(o => { if (window.CONT && CONT.tots().some(y => y.id === o.x.id) && ["Pendent", "Contactat", undefined, ""].includes(o.x.estado)) { CONT.estat(o.x.id, "Ha respost"); o.auto = 1 } });
+      if (!r.nollegits && !resp.length) return box.remove(); // res de nou: no surt
       box.outerHTML = card("Correu", "correu", `<div class="st s3">${[["No llegits", r.nollegits], ["T'han respost", resp.length], ["Programats", p]].map(([l, n]) => `<div><b>${n}</b><small>${l}</small></div>`).join("")}</div>` +
         (resp.length ? `<h2>T'han respost</h2>` + resp.slice(0, 6).map(o => `<div class="r"><i class="dot" style="background:#30b27a"></i><div class="g" data-ct="${o.x.id}"><b>${E(o.x.nombre)}</b><small>${o.auto ? "Marcat com a «Ha respost»" : E(o.x.estado || "Pendent")} · correu del ${fecha(loc(o.d))}</small></div></div>`).join("") : ""));
     } catch (e) { box.remove() }

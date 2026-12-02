@@ -218,7 +218,7 @@
     const inp = (k, l, o, t = "text", ph = "") => `<div style="flex:1;min-width:140px"><label>${l}</label><input data-o="${k}" type="${t}" value="${E(o[k] ?? "")}" placeholder="${E(ph)}"></div>`;
     const finp = (k, l, t = "text", ph = "") => `<div style="flex:1;min-width:160px"><label>${l}</label><input data-fc="${k}" type="${t}" value="${E(fc[k] ?? "")}" placeholder="${E(ph)}"></div>`;
     const vl = vg.llista || [];
-    Object.assign(RES, { "Objectius": `${ob.contactes || 10} contactes i ${ob.pagines || 7} pàgines per setmana`, "Vigilant de convocatòries": `${vl.length} ${vl.length === 1 ? "pàgina" : "pàgines"}${vl.some(x => x.canvi && !x.vist) ? " · " + vl.filter(x => x.canvi && !x.vist).length + " amb canvis" : ""}`, "Dades per a les factures": fc.nom ? `${fc.nom} · IVA ${fc.iva === "" || fc.iva == null ? 0 : fc.iva} % · IRPF ${fc.irpf === "" || fc.irpf == null ? 15 : fc.irpf} %` : "Encara sense dades" });
+    Object.assign(RES, { "Objectius": (l => l.length ? l.join(" i ") + " per setmana" : "Cap objectiu actiu")([(ob.actius || {}).contactes ? `${ob.contactes || 10} contactes` : "", (ob.actius || {}).pagines && ob.escriptura ? `${ob.pagines || 7} pàgines` : ""].filter(Boolean)), "Vigilant de convocatòries": `${vl.length} ${vl.length === 1 ? "pàgina" : "pàgines"}${vl.some(x => x.canvi && !x.vist) ? " · " + vl.filter(x => x.canvi && !x.vist).length + " amb canvis" : ""}`, "Dades per a les factures": fc.nom ? `${fc.nom} · IVA ${fc.iva === "" || fc.iva == null ? 0 : fc.iva} % · IRPF ${fc.irpf === "" || fc.irpf == null ? 15 : fc.irpf} %` : "Encara sense dades" });
     RES["Instagram (missatges)"] = ig.connectat ? (ig.error ? "Connectat, amb un avís" : "Connectat" + (ig.usuari ? " · @" + ig.usuari : "")) : "No connectat";
     const hora = t => t ? new Date(t).toLocaleString("ca-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "mai";
     box.innerHTML = `
@@ -239,9 +239,11 @@
         ${cor.connectat ? `<div class="ls"><button class="b2" data-k="diari">Enviar-me'l ara</button><span id="diaris" class="em"></span></div>` : `<p class="em">Va pel pont de Google: primer connecta el correu.</p>`}
       </div>
       <div class="card"><h3>Objectius</h3>
-        <div class="ls" style="gap:12px;align-items:flex-end">${inp("contactes", "Contactes nous per setmana", ob, "number", "10")}${inp("pagines", "Pàgines de guió per setmana", ob, "number", "7")}</div>
-        <label>Guió que estàs escrivint</label><select data-o="escriptura"><option value="">— Cap —</option>${ps.map(p => `<option value="${p.id}" ${p.id === ob.escriptura ? "selected" : ""}>${E(p.titulo || "")}</option>`).join("")}</select>
-        <p class="em" style="margin:8px 0 0">Es veuen a Avui amb el progrés de la setmana.</p>
+        <p class="em" style="margin-top:0">Activa els que vulguis seguir: surten a Avui amb el progrés de la setmana. Els desactivats no surten enlloc i es poden tornar a activar quan vulguis.</p>
+        <label class="fxr fxtot obj"><span><b>Contactes nous per setmana</b></span><input type="checkbox" data-oa="contactes" ${(ob.actius || {}).contactes ? "checked" : ""}><i class="fxsw"></i></label>
+        <div ${(ob.actius || {}).contactes ? "" : "hidden"}>${inp("contactes", "Quants", { contactes: 10, ...ob }, "number", "10")}</div>
+        <label class="fxr fxtot obj" style="margin-top:14px!important"><span><b>Pàgines de guió per setmana</b></span><input type="checkbox" data-oa="pagines" ${(ob.actius || {}).pagines ? "checked" : ""}><i class="fxsw"></i></label>
+        <div ${(ob.actius || {}).pagines ? "" : "hidden"}><div class="ls" style="gap:12px;align-items:flex-end">${inp("pagines", "Quantes", { pagines: 7, ...ob }, "number", "7")}<div style="flex:2;min-width:180px"><label>Guió que estàs escrivint</label><select data-o="escriptura"><option value="">— Tria'l —</option>${ps.map(p => `<option value="${p.id}" ${p.id === ob.escriptura ? "selected" : ""}>${E(p.titulo || "")}</option>`).join("")}</select></div></div></div>
       </div>
       <div class="card"><h3>Vigilant de convocatòries</h3>
         <p class="em" style="margin-top:0">Cada dilluns el pont mira aquestes pàgines. Si canvia el que diuen de dates, bases o inscripcions, t'avisa a Avui i al resum del dia.</p>
@@ -265,7 +267,9 @@
     if (t.dataset.o !== undefined) { const o = (await aj("ajust:objectius")) || { id: "ajust:objectius" }; o[t.dataset.o] = t.type === "number" ? (t.value === "" ? "" : +t.value) : t.value; H.put(o) }
     if (t.dataset.fc !== undefined) { const o = (await aj("ajust:factura")) || { id: "ajust:factura" }; o[t.dataset.fc] = t.type === "number" ? (t.value === "" ? "" : +t.value) : t.value; H.put(o) }
   });
-  el.addEventListener("change", async e => { const t = e.target; if (t.tagName === "SELECT" && t.dataset.o !== undefined) { const o = (await aj("ajust:objectius")) || { id: "ajust:objectius" }; o[t.dataset.o] = t.value; H.put(o, 1) } });
+  el.addEventListener("change", async e => { const t = e.target;
+    if (t.dataset.oa) { const o = (await aj("ajust:objectius")) || { id: "ajust:objectius" }; o.v = 2; o.actius = { ...(o.actius || {}), [t.dataset.oa]: t.checked }; await H.put(o, 1); const d = t.closest("label").nextElementSibling; if (d) d.hidden = !t.checked; return }
+    if (t.tagName === "SELECT" && t.dataset.o !== undefined) { const o = (await aj("ajust:objectius")) || { id: "ajust:objectius" }; o[t.dataset.o] = t.value; H.put(o, 1) } });
   el.addEventListener("click", async e => {
     const b = e.target.closest("[data-k]"); if (!b) return; const k = b.dataset.k;
     const cp = async (fi, txt) => { try { await navigator.clipboard.writeText(txt); H.toast("Copiat") } catch (er) { await H.pregunta("Copia l'enllaç:", txt) } };

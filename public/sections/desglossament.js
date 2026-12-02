@@ -30,6 +30,27 @@
     }
     return pags;
   }
+  // Final Draft (.fdx, 2 des. 2026): l'XML es converteix en «pàgines» com les d'un PDF (sagnats i 54 línies per pàgina), i el
+  // desglossament és el mateix. Diàleg doble: es llegeixen els paràgrafs de dins.
+  async function llegeixFDX(file) {
+    const xml = new DOMParser().parseFromString(await file.text(), "application/xml");
+    if (xml.querySelector("parsererror") || !xml.querySelector("Content")) throw new Error("fdx");
+    const X = { "Scene Heading": [108, 61], "Action": [108, 61], "Character": [252, 38], "Parenthetical": [216, 25], "Dialogue": [180, 35], "Transition": [432, 20], "Shot": [108, 61], "General": [108, 61] };
+    const pags = []; let ls = [], y = 720;
+    const nova = () => { pags.push({ alt: 792, ls }); ls = []; y = 720 };
+    const linia = (x, s) => { if (y < 72) nova(); ls.push({ y, x, s, segs: [{ x, s }] }); y -= 12 };
+    [...xml.querySelectorAll("FinalDraft > Content Paragraph")].filter(p => !p.querySelector("Paragraph")).forEach(p => {
+      const t = p.getAttribute("Type") || "Action", [x, w] = X[t] || X.Action;
+      let s = [...p.children].filter(n => n.tagName === "Text").map(n => n.textContent).join("").replace(/\s+/g, " ").trim(); if (!s) return;
+      if (t === "Scene Heading" || t === "Character" || t === "Transition") s = s.toUpperCase();
+      if (t === "Scene Heading" && p.getAttribute("Number")) s = p.getAttribute("Number") + " " + s;
+      if (ls.length && !["Dialogue", "Parenthetical"].includes(t)) y -= 12; // línia en blanc entre paràgrafs
+      let l = ""; s.split(" ").forEach(m => { if (l && (l + " " + m).length > w) { linia(x, l); l = m } else l = l ? l + " " + m : m }); if (l) linia(x, l);
+    });
+    if (ls.length) nova();
+    return pags;
+  }
+  const llegeixG = f => /\.fdx$/i.test(f.name || "") ? llegeixFDX(f) : llegeix(f);
   function desglossa(pags) {
     const tots = pags.flatMap(p => p.ls), marge = tots.length ? tots.map(l => l.x).sort((a, b) => a - b)[Math.floor(tots.length * .1)] : 0;
     const esc = []; let cur = null;
@@ -72,7 +93,7 @@
   // El guió és el tronc del projecte: quan se'n puja una versió (al Resum o a Desenvolupament) es torna a desglossar sol.
   // Si el projecte ja tenia desglossament, s'hi conserva el que s'hagi escrit a mà (atrezzo, vestuari, notes).
   async function desdePDF(f, pid, nom) {
-    const pags = await llegeix(f), escenes = desglossa(pags);
+    const pags = await llegeixG(f), escenes = desglossa(pags);
     if (!escenes.length) throw new Error("No he trobat capçaleres d'escena (INT./EXT.)");
     const p = (await H.col("proyecto")).find(x => x.id === pid);
     const dsg = await H.col("desg");
@@ -102,8 +123,8 @@
     const gs = ((dev && dev.versions) || []).filter(x => x.tipus === "Guió" && x.arxiu).sort((a, b) => (b.data || "").localeCompare(a.data || "") || String(b.versio || "").localeCompare(String(a.versio || ""), undefined, { numeric: true }));
     const triar = gs.length ? `<h2 style="margin:4px 0 6px">Guions del projecte</h2><div style="margin-bottom:22px">${gs.map((g, i) => `<div class="r"><i class="dot" style="background:${i ? "var(--mut)" : "#30b27a"}"></i><div class="g"><b>${E(g.versio || "Guió")}${i ? "" : " · la més nova"}</b><small>${E([g.data && H.fecha ? H.fecha(g.data) : g.data, g.pag && g.pag + " pàg.", g.arxiu.nombre].filter(Boolean).join(" · "))}</small></div><button class="${i ? "b2" : "b"}" data-k="dver" data-a="${E(g.arxiu.id)}" data-n="${E(g.arxiu.nombre || "guio.pdf")}" data-v="${E(g.versio || "")}">Desglossar</button></div>`).join("")}</div>${ds.length ? `<h2 style="margin:0 0 6px">Desglossaments</h2>` : ""}` : "";
     const txt = !enPj ? "Puja el guió en PDF (format estàndard) i en sortiran les escenes desglossades." : gs.length ? "Tria quina versió del guió vols desglossar." : "Encara no hi ha cap guió en aquest projecte. Puja'l al Resum del projecte o aquí mateix.";
-    el.innerHTML = `<div class="bar"><span class="em">${txt}</span><span style="flex:1"></span><label class="${enPj && gs.length ? "b2" : "b"}" style="cursor:pointer">${enPj ? (gs.length ? "Pujar una versió nova (PDF)" : "Pujar el guió (PDF)") : "Desglossar un guió (PDF)"}<input type="file" accept=".pdf,application/pdf" data-k="pdf" hidden></label></div>${triar}
-      ${ds.length ? ds.sort((a, b) => (b.mod || 0) - (a.mod || 0)).map(d => { const p = ps.find(x => x.id === d.proyecto); return `<div class="r" data-k="obre" data-id="${d.id}"><i class="dot" style="background:#ff9f0a"></i><div class="g"><b>${E(d.titulo || "Sense títol")}</b><small>${[p && p.titulo, d.escenes.length + " escenes", vuitens(d.escenes.reduce((a, e) => a + aNum(e.pag), 0)) + " pàg.", new Set(d.escenes.map(e => e.set)).size + " sets"].filter(Boolean).map(E).join(" · ")}</small></div></div>` }).join("") : (gs.length ? "" : `<p class="em">Encara no hi ha cap desglossament.</p>`)}`;
+    el.innerHTML = `<div class="bar"><span class="em">${txt}</span><span style="flex:1"></span><label class="${enPj && gs.length ? "b2" : "b"}" style="cursor:pointer">${enPj ? (gs.length ? "Pujar una versió nova (PDF o Final Draft)" : "Pujar el guió (PDF o Final Draft)") : "Desglossar un guió (PDF o Final Draft)"}<input type="file" accept=".pdf,application/pdf,.fdx" data-k="pdf" hidden></label></div>${triar}
+      ${ds.length ? ds.sort((a, b) => (b.mod || 0) - (a.mod || 0)).map(d => { const p = ps.find(x => x.id === d.proyecto); return `<div class="r" data-k="obre" data-id="${d.id}"><i class="dot" style="background:#ff9f0a"></i><div class="g"><b>${E(d.titulo || "Sense títol")}</b><small>${[p && p.titulo, d.escenes.length + " escenes", vuitens(d.escenes.reduce((a, e) => a + aNum(e.pag), 0)) + " pàg.", new Set(d.escenes.map(e => e.set)).size + " sets"].filter(Boolean).map(E).join(" · ")}</small></div><button class="x" data-k="lesb" data-id="${d.id}" title="Eliminar el desglossament">×</button></div>` }).join("") : (gs.length ? "" : `<p class="em">Encara no hi ha cap desglossament.</p>`)}`;
   }
   async function obre(id) { ++ver; doc = (await H.col("desg")).find(x => x.id === id); if (doc) pinta() }
 
@@ -139,12 +160,13 @@
         H.toast(`${r.d.escenes.length} escenes desglossades${r.revisar ? ` · el guió tècnic té ${r.revisar} ${r.revisar === 1 ? "canvi" : "canvis"} per revisar` : ""}`); doc = r.d; vista = "esc"; return pinta();
       } catch (er) { b.disabled = false; b.textContent = "Desglossar"; return H.toast(er && /capçaleres/.test(er.message) ? "No he trobat capçaleres d'escena (INT./EXT.). És un guió en format estàndard?" : er && er.message === "arxiu" ? "No he pogut obrir l'arxiu del guió" : "No s'ha pogut llegir el PDF") }
     }
+    if (k === "lesb") { const d = (await H.col("desg")).find(x => x.id === b.dataset.id); if (!d || !await H.confirma(`Eliminar el desglossament «${d.titulo || "Sense títol"}»? No es pot desfer.`, { ok: "Eliminar", perill: 1 })) return; await H.del(d); if (doc && doc.id === d.id) doc = null; H.toast("Desglossament eliminat"); return lista() }
     if (!doc) return;
     if (k === "torna") return lista();
     if (k === "vis") { vista = b.dataset.v; pinta() }
     if (k === "treu" && await H.confirma("Treure aquesta escena del desglossament?")) { doc.escenes.splice(+b.dataset.i, 1); save(); pinta() }
     if (k === "afegeix") { doc.escenes.push({ id: R.uid(), num: String(doc.escenes.length + 1), intext: "INT", set: "", moment: "", pag: "1/8", pers: "", atrezzo: "", vestuari: "", notes: "" }); save(); pinta() }
-    if (k === "esborra" && await H.confirma("Eliminar aquest desglossament?")) { await H.del(doc); lista() }
+    if (k === "esborra" && await H.confirma("Eliminar aquest desglossament? No es pot desfer.", { ok: "Eliminar", perill: 1 })) { await H.del(doc); doc = null; lista() }
     if (k === "gt") {
       if (!window.GT || !GT.nou) return H.toast("No s'ha pogut obrir Guions tècnics");
       const escenes = doc.escenes.map(x => ({ id: R.uid(), dsg: x.id, pet: firma(x), num: x.num, intext: x.intext, lugar: x.set, momento: x.moment, paginas: x.pag, notas: [x.pers && "Personatges: " + x.pers, x.atrezzo && "Atrezzo: " + x.atrezzo, x.vestuari && "Vestuari: " + x.vestuari, x.notes].filter(Boolean).join("\n"), planos: [] }));
@@ -164,11 +186,11 @@
     const f = t.files[0]; H.toast("Llegint el guió…");
     try {
       if (H.pj() && H.pj() !== "-" && window.PJ) { t.value = ""; const r = await PJ.pujaGuio(H.pj(), f); if (r && r.d) { doc = r.d; vista = "esc"; pinta() } return }
-      const escenes = desglossa(await llegeix(f));
+      const escenes = desglossa(await llegeixG(f));
       if (!escenes.length) { t.value = ""; return H.toast("No he trobat capçaleres d'escena (INT./EXT.). És un guió en format estàndard?") }
-      const d = { id: H.uid("desg"), proyecto: H.pj() === "-" ? "" : H.pj(), titulo: f.name.replace(/\.pdf$/i, "").replace(/^[0-9a-f]{8}-/, "").replace(/_+/g, " "), escenes, mod: Date.now() };
+      const d = { id: H.uid("desg"), proyecto: H.pj() === "-" ? "" : H.pj(), titulo: f.name.replace(/\.(pdf|fdx)$/i, "").replace(/^[0-9a-f]{8}-/, "").replace(/_+/g, " "), escenes, mod: Date.now() };
       await H.put(d, 1); doc = d; vista = "esc"; pinta(); H.toast(escenes.length + " escenes trobades");
-    } catch (er) { H.toast(er && /capçaleres/.test(er.message) ? "No he trobat capçaleres d'escena (INT./EXT.). És un guió en format estàndard?" : "No s'ha pogut llegir el PDF") }
+    } catch (er) { H.toast(er && /capçaleres/.test(er.message) ? "No he trobat capçaleres d'escena (INT./EXT.). És un guió en format estàndard?" : "No s'ha pogut llegir el guió (PDF o Final Draft)") }
     t.value = "";
   });
   // en entrar: dins un projecte s'obre el seu desglossament (i es torna a llegir per si s'ha pujat un guió nou)

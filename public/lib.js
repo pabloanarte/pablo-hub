@@ -204,7 +204,7 @@ window.H = (() => {
       await llistes();
       if (cfg.tabs) { const ops = opsDe(cfg.tabs); el.querySelector(".tabsw").innerHTML = `<div class="tabs"><button class="t ${tab ? "" : "on"}" data-k="tab" data-v="">Tots<small></small></button>${ops.map(o => `<button class="t ${tab === o ? "on" : ""}" data-k="tab" data-v="${E(o)}">${E(o)} <small></small></button>`).join("")}</div>` }
       el.querySelectorAll('[data-k="tab"] small').forEach(x => { const v = x.parentNode.dataset.v, l2 = cfg.tabs2 ? l.filter(d => en2(d, tab2)) : l, n = v ? l2.filter(d => d[cfg.tabs.f] === v).length : l2.length; x.textContent = n ? n : "" });
-      el.querySelector(".hl").classList.toggle("hlc", !!cfg.cartell); el.querySelector(".hl").innerHTML = vis.length ? lista.filter(g => g[1].length).map(([g, ds]) => (g ? `<h2>${E(g)} <span>${ds.length}</span></h2>` : "") + ds.map(d => { const r = cfg.fila(d); if (cfg.cartell) return `<div class="pcar" data-k="abre" data-id="${d.id}"><div class="pcim">${r.img ? `<img src="${r.img}" alt="" loading="lazy">` : `<span>${E(r.t || "Sense títol")}</span>`}</div><div class="g"><b><i class="dot" style="background:${r.c || "#c7c7cc"}"></i>${E(r.t || "Sense títol")}</b><small>${E(r.s || "")}</small>${r.meta ? `<div class="pcmeta">${r.meta}</div>` : ""}${r.bar != null ? `<div class="pbar" title="${E(r.barT || "")}"><i style="width:${Math.round(r.bar * 100)}%;background:${H.progCol(r.bar)}"></i></div>${r.barT ? `<small class="pcfase">${E(r.barT)}</small>` : ""}` : ""}</div></div>`; return `<div class="r" data-k="abre" data-id="${d.id}"><i class="dot" style="background:${r.c || "#c7c7cc"}"></i><div class="g"><b>${E(r.t || "Sense títol")}</b><small>${E(r.s || "")}</small></div></div>` }).join("")).join("") : `<p class="em">Encara no hi ha res. Prem «+ ${E(cfg.nuevo)}» per començar.</p>`;
+      el.querySelector(".hl").classList.toggle("hlc", !!cfg.cartell); el.querySelector(".hl").innerHTML = vis.length ? lista.filter(g => g[1].length).map(([g, ds]) => (g ? `<h2>${E(g)} <span>${ds.length}</span></h2>` : "") + ds.map(d => { const r = cfg.fila(d); if (cfg.cartell) return `<div class="pcar" data-k="abre" data-id="${d.id}"><div class="pcim">${r.img ? `<img src="${r.img}" alt="" loading="lazy">` : `<span>${E(r.t || "Sense títol")}</span>`}</div><div class="g"><b><i class="dot" style="background:${r.c || "#c7c7cc"}"></i>${E(r.t || "Sense títol")}</b><small>${E(r.s || "")}</small>${r.meta ? `<div class="pcmeta">${r.meta}</div>` : ""}${r.bar != null ? `<div class="pcbt"><div class="pbar" title="${E(r.barT || "")}"><i style="width:${Math.round(r.bar * 100)}%;background:${H.progCol(r.bar)}"></i></div><small class="pcfase">${E(r.barT || "")}</small></div>` : ""}</div></div>`; return `<div class="r" data-k="abre" data-id="${d.id}"><i class="dot" style="background:${r.c || "#c7c7cc"}"></i><div class="g"><b>${E(r.t || "Sense títol")}</b><small>${E(r.s || "")}</small></div></div>` }).join("")).join("") : `<p class="em">Encara no hi ha res. Prem «+ ${E(cfg.nuevo)}» per començar.</p>`;
     }
     el.innerHTML = `<div class="tabsw"></div>` +
       `${cfg.tabs2 ? `<div class="seg" style="margin:0 0 12px">${cfg.tabs2.sense ? "" : `<button class="t on" data-k="tab2" data-v="">Tots</button>`}${cfg.tabs2.op.map(o => `<button class="t ${o === tab2 ? "on" : ""}" data-k="tab2" data-v="${E(o)}">${E(o)}</button>`).join("")}</div>` : ""}<div class="bar"><input class="hq" placeholder="Cerca…"><span style="flex:1"></span>${cfg.ordenable ? `<button class="b2" data-k="ordena">Canviar l'ordre</button>` : ""}<button class="b" data-k="nuevo">+ ${E(cfg.nuevo)}</button></div><div class="hl"><p class="em">Carregant…</p></div>`;
@@ -435,3 +435,42 @@ H.video = u => {
   if ((m = u.match(/vimeo\.com\/(?:video\/|channels\/[\w-]+\/|groups\/[\w-]+\/videos\/|showcase\/\d+\/video\/)?(\d+)(?:\/([\da-f]+))?(?:.*[?&]h=([\da-f]+))?/i))) { const h = m[2] || m[3]; return { pl: "Vimeo", id: m[1], embed: "https://player.vimeo.com/video/" + m[1] + "?dnt=1&autoplay=1" + (h ? "&h=" + h : "") } }
   return null;
 };
+
+// Menú de clic dret (o ctrl+clic al Mac), 2 des. 2026: a qualsevol fila o targeta d'una llista que porti data-id d'un document
+// del hub («tipus:…»): Obrir, Canviar el nom i Eliminar. H.menu(x, y, [{l, fn, perill} | "-"]) el fa servir també el calendari.
+(() => {
+  let m = null;
+  const E = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const tanca = () => { if (m) { m.remove(); m = null } };
+  H.menu = (x, y, items) => {
+    tanca(); m = document.createElement("div"); m.className = "hmenu"; m.setAttribute("role", "menu");
+    m.innerHTML = items.map((it, i) => it === "-" ? "<hr>" : `<button role="menuitem" data-i="${i}" class="${it.perill ? "perill" : ""}">${E(it.l)}</button>`).join("");
+    document.body.appendChild(m);
+    const r = m.getBoundingClientRect(); m.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + "px"; m.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + "px";
+    m.addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (!b) return; const it = items[+b.dataset.i]; tanca(); it.fn() });
+    const f = m.querySelector("button"); f && f.focus({ preventScroll: true });
+  };
+  addEventListener("pointerdown", e => { if (m && !m.contains(e.target)) tanca() }, true);
+  addEventListener("keydown", e => { if (m && e.key === "Escape") tanca() });
+  addEventListener("scroll", tanca, true); addEventListener("blur", tanca);
+  const NO = ["ajust", "secret", "fin", "artmsg", "cfg"];
+  document.addEventListener("contextmenu", e => {
+    if (e.defaultPrevented || e.target.closest("input,textarea,select,[contenteditable],#hsh .hselw")) return;
+    // només a les files i targetes de llista que obren el document (no a l'equip d'un projecte ni a les dates del calendari)
+    const r = e.target.closest('[data-k="abre"][data-id],[data-k="obre"][data-id]'); if (!r || !/^[a-z]+:./.test(r.dataset.id || "")) return;
+    const id = r.dataset.id, t = id.split(":")[0]; if (NO.includes(t)) return;
+    e.preventDefault();
+    const x = e.clientX, y = e.clientY;
+    H.col(t).then(l => {
+      const d = l.find(z => z.id === id); if (!d) return;
+      const nom = (d.titulo || d.titol || d.nombre || "").trim(), items = [{ l: "Obrir", fn: () => r.click() }];
+      if ("titulo" in d || nom) items.push({ l: "Canviar el nom", fn: async () => { const v = await H.pregunta("Nom nou", d.titulo || ""); if (v == null || !String(v).trim()) return; d.titulo = String(v).trim(); await H.put(d, 1); H.toast("Fet") } });
+      items.push("-", { l: "Eliminar", perill: 1, fn: async () => {
+        const avis = t === "proyecto" ? `Eliminar el projecte «${nom || "Sense títol"}»? Els documents que en depenen es queden sense projecte. No es pot desfer.` : `Eliminar «${nom || "aquest element"}»? No es pot desfer.`;
+        if (!await H.confirma(avis, { ok: "Eliminar", perill: 1 })) return;
+        await H.del(d); r.remove(); H.toast("Eliminat");
+      } });
+      H.menu(x, y, items);
+    }).catch(() => { });
+  });
+})();

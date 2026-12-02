@@ -39,7 +39,7 @@
     const ls = ls0.filter(H.dePj), gp = gs.filter(H.dePj);
     el.innerHTML = `<div class="bar"><span class="em">Dibuixa cada pla, afegeix-hi fotos o vídeos i mira-ho muntat amb el guió.</span><span style="flex:1"></span><button class="b" data-k="nou">+ Storyboard</button></div>
       ${ls.length ? ls.sort((a, b) => (b.mod || 0) - (a.mod || 0)).map(d => { const p = ps.find(x => x.id === d.proyecto), g = gs.find(x => x.id === d.gt), im = (d.vin || []).filter(x => x.img).slice(0, 1);
-        return `<div class="r sbl" data-k="obre" data-id="${d.id}"><div class="sbm">${im.map(x => `<img src="${url(x.img)}" alt="">`).join("")}</div><div class="g"><b>${E(d.titulo || "Sense títol")}</b><small>${E([p && p.titulo, (d.vin || []).length + " vinyetes", g ? "Guió tècnic: " + (g.titulo || "sense títol") : ""].filter(Boolean).join(" · "))}</small></div></div>` }).join("")
+        return `<div class="r sbl" data-k="obre" data-id="${d.id}"><div class="sbm">${im.map(x => `<img src="${url(x.img)}" alt="">`).join("")}</div><div class="g"><b>${E(d.titulo || "Sense títol")}</b><small>${E([p && p.titulo, (d.vin || []).length + " vinyetes", g ? "Guió tècnic: " + (g.titulo || "sense títol") : ""].filter(Boolean).join(" · "))}</small></div><button class="x" data-k="lesb" data-id="${d.id}" title="Eliminar el storyboard">×</button></div>` }).join("")
         : `<div class="em" style="padding:30px 0">Encara no hi ha cap storyboard.${gp.length ? " El més ràpid és crear-lo a partir del guió tècnic: et farà una vinyeta per pla." : ""}</div>`}`;
   }
   async function nou() {
@@ -82,7 +82,8 @@
             <button class="t" data-k="esq" data-i="${i}" ${i ? "" : "disabled"} title="Moure a l'esquerra">‹</button><button class="t" data-k="dre" data-i="${i}" ${i < doc.vin.length - 1 ? "" : "disabled"} title="Moure a la dreta">›</button><button class="x" data-k="treu" data-i="${i}" title="Esborrar la vinyeta">×</button></div>
           <textarea rows="2" data-v="desc" data-i="${i}" placeholder="Acció / descripció${v.pla ? " (és la del guió tècnic)" : ""}">${E(f.desc)}</textarea>
           <textarea rows="1" data-v="dial" data-i="${i}" placeholder="Diàleg o so">${E(v.dial || "")}</textarea></div>` }).join("")}
-        <button class="sbc sbadd" data-k="afegeix"><span>+ Vinyeta</span></button></div>`;
+        <button class="sbc sbadd" data-k="afegeix"><span>+ Vinyeta</span></button></div>
+      <div class="ls" style="margin:22px 0 40px"><button class="del" style="margin:0" data-k="sbesb">Eliminar el storyboard</button></div>`;
   }
 
   // ---------- editor de vinyeta (pantalla completa) ----------
@@ -356,6 +357,11 @@
   el.addEventListener("click", async e => {
     const b = e.target.closest("[data-k]"); if (!b) return; if (b.tagName === "A") e.preventDefault(); const k = b.dataset.k, i = +b.dataset.i;
     if (k === "nou") return nou();
+    if (k === "lesb" || k === "sbesb") { // eliminar un storyboard (les imatges que ja són al guió tècnic s'hi queden)
+      const d = (await H.col("sb")).find(x => x.id === (b.dataset.id || (doc && doc.id))); if (!d) return;
+      if (!await H.confirma(`Eliminar el storyboard «${d.titulo || "Sense títol"}»? No es pot desfer.`, { ok: "Eliminar", perill: 1 })) return;
+      await H.del(d); H.toast("Storyboard eliminat"); return lista();
+    }
     if (k === "obre") return obre(b.dataset.id);
     if (k === "torna") return lista();
     if (!doc) return;

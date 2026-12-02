@@ -5,10 +5,13 @@
   const WEB = "https://pabloanarte.com";
   let prev = "pc", W = null, sha = "", sucio = false, tab = "ficcion", abierto = null;
   const CP = {
-    ficcion: [["titulo", "Títol"], ["tipo", "Tipus, tal com surt a la web (p. ex. cortometraje)"], ["rol", "Rol, tal com surt a la web (p. ex. guion, dirección)"], ["nota", "Nota, tal com surt a la web (p. ex. actualmente en distribución)"], ["video", "Vídeo: enllaç de Vimeo, YouTube o Google Drive, o puja l'arxiu", "vid"], ["poster", "Pòster (imatge si no hi ha vídeo, o portada del vídeo)", "img"]],
-    videoclips: [["titulo", "Títol"], ["artista", "Artista"], ["video", "Vídeo: enllaç de Vimeo, YouTube o Google Drive, o puja l'arxiu", "vid"], ["poster", "Pòster (imatge si no hi ha vídeo, o portada del vídeo)", "img"]]
+    ficcion: [["titulo", "Títol"], ["tipo", "Tipus, tal com surt a la web (p. ex. cortometraje)"], ["rol", "Rol, tal com surt a la web (p. ex. guion, dirección)"], ["nota", "Nota, tal com surt a la web (p. ex. actualmente en distribución)"], ["video", "Vídeo: enllaç de Vimeo, YouTube o Google Drive, o puja l'arxiu", "vid"], ["poster", "Pòster (imatge si no hi ha vídeo, o portada del vídeo)", "img"], ["texto", "Text (sinopsi o unes línies)"]],
+    videoclips: [["titulo", "Títol"], ["artista", "Artista"], ["video", "Vídeo: enllaç de Vimeo, YouTube o Google Drive, o puja l'arxiu", "vid"], ["poster", "Pòster (imatge si no hi ha vídeo, o portada del vídeo)", "img"], ["texto", "Text (unes línies)"]],
+    publicidad: [["titulo", "Títol"], ["artista", "Marca o client"], ["video", "Vídeo: enllaç de Vimeo, YouTube o Google Drive, o puja l'arxiu", "vid"], ["poster", "Pòster (imatge si no hi ha vídeo, o portada del vídeo)", "img"], ["texto", "Text (unes línies)"]]
   };
-  const TABS = [["ficcion", "Ficció"], ["videoclips", "Videoclips"], ["textos", "Textos"], ["media", "Vídeo i foto"], ["redes", "Xarxes"]];
+  // «publicidad»: la web encara no la mostra; es desa a contenido.json per quan es vulgui ensenyar. Les entrades amb `hub` venen
+  // de la pestanya Web d'un projecte (fweb.js), que les actualitza al mateix lloc.
+  const TABS = [["ficcion", "Ficció"], ["videoclips", "Videoclips"], ["publicidad", "Publicitat"], ["textos", "Textos"], ["media", "Vídeo i foto"], ["redes", "Xarxes"]];
 
   async function cargar() {
     el.innerHTML = `<p class="em">Carregant la web…</p>`;
@@ -20,11 +23,11 @@
   function marca() { sucio = true; el.querySelector("#wpub").hidden = false }
 
   function pintar() {
-    const lista = k => (W[k] || []).map((p, i) => `<div class="r" data-ix="${i}"><span class="arr" title="Arrossega per canviar l'ordre">⠿</span><div class="g" data-k="ed" data-i="${i}"><b>${E(p.titulo || "Sense títol")}</b><small>${E(k === "videoclips" ? p.artista || "" : [p.tipo, p.nota].filter(Boolean).join(" · "))}${p.video || p.vimeo ? "" : p.poster ? " · pòster" : " · sense vídeo"}</small></div><button class="t" data-k="sube" data-i="${i}" ${i ? "" : "disabled"}>↑</button><button class="t" data-k="baja" data-i="${i}" ${i < W[k].length - 1 ? "" : "disabled"}>↓</button></div>`).join("") + `<div class="bar" style="margin-top:14px"><button class="b" data-k="add">+ ${tab === "videoclips" ? "Afegir videoclip" : "Afegir projecte"}</button></div>`;
+    const lista = k => (W[k] || []).map((p, i) => `<div class="r" data-ix="${i}"><span class="arr" title="Arrossega per canviar l'ordre">⠿</span><div class="g" data-k="ed" data-i="${i}"><b>${E(p.titulo || "Sense títol")}</b><small>${E(k !== "ficcion" ? p.artista || "" : [p.tipo, p.nota].filter(Boolean).join(" · "))}${p.video || p.vimeo ? "" : p.poster ? " · pòster" : " · sense vídeo"}</small></div><button class="t" data-k="sube" data-i="${i}" ${i ? "" : "disabled"}>↑</button><button class="t" data-k="baja" data-i="${i}" ${i < W[k].length - 1 ? "" : "disabled"}>↓</button></div>`).join("") + `<div class="bar" style="margin-top:14px"><button class="b" data-k="add">+ ${tab === "videoclips" ? "Afegir videoclip" : tab === "publicidad" ? "Afegir publicitat" : "Afegir projecte"}</button></div>`;
     const inp = (ruta, v, ph = "") => `<input data-w="${ruta}" value="${E(v)}" placeholder="${E(ph)}">`;
     const arch = (ruta, v, acc, carp, nota) => `<div class="r" style="cursor:default"><div class="g"><b>${E(v || "—")}</b>${nota ? `<small>${E(nota)}</small>` : ""}</div>${v ? `<a class="ln" target="_blank" rel="noopener" href="${WEB}/${E(v)}">Veure</a>` : ""}<label class="b" style="margin:0;color:#fff;font-size:14px">Canviar<input type="file" accept="${acc}" data-up="${ruta}" data-c="${carp}" hidden></label></div>`;
     let h = "";
-    if (tab === "ficcion" || tab === "videoclips") h = lista(tab);
+    if (tab === "ficcion" || tab === "videoclips" || tab === "publicidad") h = (tab === "publicidad" ? `<p class="em" style="margin-top:0">La web encara no té apartat de publicitat: el que posis aquí es desa per quan el vulguis ensenyar.</p>` : "") + lista(tab);
     if (tab === "textos") h = `<h2>Noms del menú</h2>` + [["ficcion", "Ficció"], ["videoclips", "Videoclips"], ["sobre_mi", "Sobre mi"], ["contacto", "Contacte"]].map(([k, l]) => `<label>Botó «${l}»</label>` + inp("menu." + k, W.menu[k])).join("") +
       `<label>Sobre mi (deixa una línia en blanc entre paràgrafs)</label><textarea data-w="sobre_mi" rows="14">${E((W.sobre_mi || []).join("\n\n"))}</textarea>` +
       `<label>Email de contacte</label>` + inp("email", W.email);
@@ -44,7 +47,7 @@
   function escala() { const v = el.querySelector(".pv"), f = v && v.querySelector("iframe"); if (!f) return; const [w, h] = prev === "mob" ? [390, 844] : [1440, 900], k = Math.min(1, v.clientWidth / w); f.style.width = w + "px"; f.style.height = h + "px"; f.style.transform = `scale(${k})`; v.style.height = h * k + "px" }
   function editar(i) {
     const k = tab, p = W[k][i]; abierto = { k, i };
-    H.sheet(`<h2 style="margin-top:0;font-size:20px;color:#000;text-transform:none;letter-spacing:0">${E(p.titulo || (k === "videoclips" ? "Nou videoclip" : "Nou projecte"))}</h2>` + CP[k].map(([f, l, up]) => `<label>${l}</label>` + (up ? `<div class="row"><input data-p="${f}" value="${E(p[f] || (f === "video" ? p.vimeo || "" : ""))}" placeholder="${up === "vid" ? "https://vimeo.com/… · https://youtu.be/…" : "Sense pòster"}"><label class="b2" style="margin:0;height:40px">Pujar<input type="file" accept="${up === "vid" ? "video/mp4,video/quicktime,video/webm" : "image/*"}" data-pup="${f}" data-c="${up === "vid" ? "assets" : "img"}" hidden></label></div>${up === "vid" ? "<small>Arxius de vídeo: màxim 25 MB. Per a curts sencers, millor un enllaç de Vimeo, YouTube o Drive.</small>" : ""}` : `<input data-p="${f}" value="${E(p[f] || "")}">`)).join("") +
+    H.sheet(`<h2 style="margin-top:0;font-size:20px;color:#000;text-transform:none;letter-spacing:0">${E(p.titulo || (k === "videoclips" ? "Nou videoclip" : "Nou projecte"))}</h2>` + CP[k].map(([f, l, up]) => `<label>${l}</label>` + (f === "texto" ? `<textarea data-p="texto" rows="4">${E(p.texto || "")}</textarea>` : up ? `<div class="row"><input data-p="${f}" value="${E(p[f] || (f === "video" ? p.vimeo || "" : ""))}" placeholder="${up === "vid" ? "https://vimeo.com/… · https://youtu.be/…" : "Sense pòster"}"><label class="b2" style="margin:0;height:40px">Pujar<input type="file" accept="${up === "vid" ? "video/mp4,video/quicktime,video/webm" : "image/*"}" data-pup="${f}" data-c="${up === "vid" ? "assets" : "img"}" hidden></label></div>${up === "vid" ? "<small>Arxius de vídeo: màxim 25 MB. Per a curts sencers, millor un enllaç de Vimeo, YouTube o Drive.</small>" : ""}` : `<input data-p="${f}" value="${E(p[f] || "")}">`)).join("") +
       `<div class="sfoot"><button class="del" data-k="wdel">Treure de la web</button><button class="b" data-k="wfet">Fet</button></div><small>Els canvis es veuran a la web quan premis «Publicar».</small>`, () => { const a = abierto; abierto = null; if (a && W[a.k][a.i] && !W[a.k][a.i].titulo) { W[a.k].splice(a.i, 1) } pintar() });
   }
 
@@ -81,13 +84,13 @@
     h.addEventListener("pointermove", mou); h.addEventListener("pointerup", fi); h.addEventListener("pointercancel", fi);
   });
   el.addEventListener("click", async e => {
-    const b = e.target.closest("[data-k]"); if (!b || b.disabled) return; const k = b.dataset.k, L = W && W[tab], i = +b.dataset.i;
+    const b = e.target.closest("[data-k]"); if (!b || b.disabled) return; const k = b.dataset.k, L = W && CP[tab] ? (W[tab] = W[tab] || []) : W && W[tab], i = +b.dataset.i;
     if (k === "rec") cargar();
     if (k === "tab") { tab = b.dataset.v; pintar() }
     if (k === "prev") { prev = b.dataset.v; pintar() }
     if (k === "ed") editar(i);
     if (k === "sube" || k === "baja") { const j = k === "sube" ? i - 1 : i + 1;[L[i], L[j]] = [L[j], L[i]]; marca(); pintar() }
-    if (k === "add") { L.push(tab === "videoclips" ? { titulo: "", artista: "", video: "", poster: "" } : { titulo: "", tipo: "cortometraje", rol: "guion, dirección", video: "", poster: "", nota: "" }); editar(L.length - 1) }
+    if (k === "add") { L.push(tab !== "ficcion" ? { titulo: "", artista: "", video: "", poster: "" } : { titulo: "", tipo: "cortometraje", rol: "guion, dirección", video: "", poster: "", nota: "" }); editar(L.length - 1) }
     if (k === "pub") {
       b.disabled = true; b.textContent = "Publicant…";
       try { const r = await H.api("PUT", "web", { data: W, sha }); sha = r.sha; sucio = false; pintar(); toast("Publicat. La web s'actualitza en 1–2 minuts.") }
