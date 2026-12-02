@@ -68,7 +68,7 @@ window.OFF = (() => {
   function escalfa() { // l'app (tots els .js carregats, icones) i les dades principals
     if (!navigator.onLine || !sw.controller) return;
     const app = performance.getEntriesByType("resource").map(r => new URL(r.name)).filter(u => u.origin === location.origin && !u.pathname.startsWith("/api/")).map(u => u.pathname);
-    ["/lib.js", "/hub.js", "/offline.js", "/manifest.webmanifest", "/icona-192.png", "/icona-180.png", "/vendor/exceljs.min.js", "/vendor/jszip.min.js", "/vendor/html-to-image.js", "/vendor/pdf.min.mjs", "/vendor/pdf.worker.min.mjs"].forEach(u => app.push(u));
+    ["/lib.js", "/hub.js", "/offline.js", "/apple.css", "/apple.js", "/manifest.webmanifest", "/icona-192.png", "/icona-180.png", "/vendor/exceljs.min.js", "/vendor/jszip.min.js", "/vendor/html-to-image.js", "/vendor/pdf.min.mjs", "/vendor/pdf.worker.min.mjs"].forEach(u => app.push(u));
     envia({ t: "escalfa", app: [...new Set(app)], dades: ["/api/all"].concat(TIPUS.map(t => "/api/col/" + t)) });
   }
 

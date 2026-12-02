@@ -222,7 +222,7 @@ if (iniP) { P = iniP; PT = iniPT; show(ini, { proj: iniP, dins: true, refresca: 
 // Canvi suau: fos de tota la pantalla (View Transitions) o, si no n'hi ha, transició de colors.
 (() => {
  const h = document.documentElement, b = document.getElementById("lluna"), meta = document.querySelector('meta[name="theme-color"]'), mq = matchMedia("(prefers-color-scheme: dark)");
- const posa = fosc => { if (fosc) h.dataset.tema = "fosc"; else delete h.dataset.tema; if (meta) meta.content = fosc ? "#111110" : "#f6f5f2"; b && b.setAttribute("aria-pressed", fosc ? "true" : "false") };
+ const posa = fosc => { if (fosc) h.dataset.tema = "fosc"; else delete h.dataset.tema; if (meta) meta.content = fosc ? "#000000" : "#f5f5f7"; b && b.setAttribute("aria-pressed", fosc ? "true" : "false") };
  const ma = v => { try { if (v == null) localStorage.removeItem("hub-tema-ma"); else localStorage.setItem("hub-tema-ma", v) } catch (e) { } };
  const canvia = fosc => { const redueix = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (document.startViewTransition && !redueix && !document.hidden) return document.startViewTransition(() => posa(fosc));

@@ -1,0 +1,292 @@
+/* =====================================================================
+   Redisseny «Apple» (2 des. 2026). Capa que va per sobre de l'estil d'index.html:
+   només aspecte i moviment. Accent per defecte blau; Configuració → Aspecte (apple.js).
+   ===================================================================== */
+
+/* ---------- 1. Colors del sistema (clar / fosc) ---------- */
+:root{
+  --tint:#0071e3;                 /* color d'accent (blau d'Apple). Per a grafit: #1d1d1f */
+  --tintT:#fff;
+  --tintS:rgba(0,113,227,.14);    /* fons suau de l'accent */
+  --ring:0 0 0 4px rgba(0,113,227,.28);
+  --bg:#f5f5f7; --card:#fff; --ink:#1d1d1f; --ink2:#424245; --mut:#6e6e73;
+  --on:#1d1d1f; --onT:#fff;
+  --bd:rgba(60,60,67,.13); --sep:rgba(60,60,67,.12);
+  --soft:#f2f2f4; --fill:rgba(118,118,128,.12); --fill2:rgba(118,118,128,.08);
+  --hov:rgba(0,0,0,.04); --trk:#d8d8dc;
+  --glass:rgba(250,250,252,.72); --glassB:rgba(255,255,255,.55);
+  --sh:0 .5px 1px rgba(0,0,0,.05),0 2px 8px rgba(0,0,0,.035);
+  --shL:0 1px 2px rgba(0,0,0,.06),0 12px 40px rgba(0,0,0,.12);
+  --side:248px;
+  --r-card:18px; --r-ctl:10px;
+  --red:#ff3b30; --green:#34c759; --orange:#ff9500;
+  /* tipografia (mides d'Apple traduïdes a web) */
+  --f-body:15px; --f-sub:13px;
+}
+[data-tema="fosc"]{
+  --tint:#0a84ff; --tintS:rgba(10,132,255,.22); --ring:0 0 0 4px rgba(10,132,255,.38);
+  --bg:#000; --card:#1c1c1e; --ink:#f5f5f7; --ink2:rgba(235,235,245,.82); --mut:#98989d;
+  --on:#f5f5f7; --onT:#000;
+  --bd:rgba(84,84,88,.55); --sep:rgba(84,84,88,.5);
+  --soft:#2c2c2e; --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.16);
+  --hov:rgba(255,255,255,.06); --trk:#3a3a3c;
+  --glass:rgba(30,30,32,.66); --glassB:rgba(255,255,255,.08);
+  --sh:0 0 0 .5px rgba(255,255,255,.06);
+  --shL:0 0 0 .5px rgba(255,255,255,.1),0 20px 60px rgba(0,0,0,.6);
+  --red:#ff453a; --green:#30d158; --orange:#ff9f0a;
+}
+
+/* ---------- 2. Tipografia: lletra del sistema, interlletratge segons la mida ---------- */
+html,body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro",system-ui,"Helvetica Neue",sans-serif;
+  font-size:var(--f-body);letter-spacing:-.011em;line-height:1.47;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-optical-sizing:auto;
+  background:var(--bg);
+}
+.head{align-items:baseline;gap:12px;margin:6px 0 20px}
+.head h1{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif;font-size:34px;line-height:1.06;font-weight:700;letter-spacing:-.022em}
+.head p{font-size:var(--f-sub);letter-spacing:-.006em;color:var(--mut)}
+h2{font-size:15px;font-weight:600;letter-spacing:-.012em;text-transform:none;color:var(--ink);margin:28px 0 10px}
+h2 span{color:var(--mut);font-weight:400}
+.card h3{font-size:17px;font-weight:600;letter-spacing:-.022em;line-height:1.3}
+.card h3 a{color:var(--tint);font-size:var(--f-sub);font-weight:400;letter-spacing:-.006em}
+.card h3 a:hover{color:var(--tint);opacity:.8}
+small,.em{letter-spacing:-.004em}
+label{font-size:var(--f-sub);font-weight:500;color:var(--ink2);letter-spacing:-.006em;margin:18px 0 6px}
+
+/* ---------- 3. Estructura: barra lateral flotant de vidre ---------- */
+@media(min-width:901px){
+  .app{grid-template-columns:calc(var(--side) + 12px) 1fr;grid-template-rows:56px 1fr}
+  .side{grid-column:1;grid-row:1/-1;position:sticky;top:0;height:calc(100vh - 20px);margin:10px 0 10px 10px;
+    border:0!important;border-radius:22px;padding:14px 10px 12px;gap:1px;
+    background:var(--glass);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);
+    box-shadow:inset 0 0 0 .5px var(--glassB),0 0 0 .5px rgba(0,0,0,.06),0 8px 30px rgba(0,0,0,.06)}
+  [data-tema="fosc"] .side{box-shadow:inset 0 .5px 0 rgba(255,255,255,.1),0 0 0 .5px rgba(255,255,255,.08),0 8px 30px rgba(0,0,0,.5)}
+  .side::before{content:"PABLO";display:block;font-size:13px;font-weight:700;letter-spacing:.32em;color:var(--ink);padding:6px 12px 16px}
+  .hdr{grid-column:2;grid-row:1}
+  .hdr .logo{display:none}
+  .main{grid-column:2;grid-row:2;padding:18px 44px 80px}
+}
+/* fons de la finestra amb una llum molt suau perquè el vidre tingui alguna cosa a sota */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(900px 600px at -10% -10%,rgba(0,113,227,.07),transparent 60%),radial-gradient(700px 500px at 110% 110%,rgba(175,82,222,.05),transparent 60%)}
+[data-tema="fosc"] body::before{background:radial-gradient(900px 600px at -10% -10%,rgba(10,132,255,.12),transparent 60%),radial-gradient(700px 500px at 110% 110%,rgba(191,90,242,.08),transparent 60%)}
+
+/* elements del menú */
+.side button{position:relative;z-index:1;font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--ink);
+  padding:8px 12px;border-radius:10px;gap:11px;min-height:36px;transition:background-color .15s,color .15s}
+.side button:hover{background:var(--hov)}
+.side button.on{background:var(--fill);color:var(--ink);font-weight:600;box-shadow:none}
+.side button svg{color:var(--mut);width:19px;height:19px;stroke-width:1.7;transition:color .2s}
+.side button.on svg{color:var(--tint)}
+.side .n{border:0;background:var(--fill);color:var(--ink2);font-weight:600;font-size:11.5px;padding:1px 7px;font-variant-numeric:tabular-nums}
+.side button.on .n{background:var(--card);color:var(--ink)}
+.side .n.al,.side button.on .n.al,[data-tema="fosc"] .side .n.al{background:var(--red);color:#fff}
+.side hr{border-top:.5px solid var(--sep);margin:10px 12px}
+.side .out{color:var(--mut)}
+/* pastilla de selecció que llisca (apple.js) */
+.selp{position:absolute;left:0;top:0;z-index:0;pointer-events:none;border-radius:10px;background:var(--fill);will-change:transform}
+.has-selp button.on,.has-selp .t.on{background:transparent!important}
+.side.has-selp button:hover:not(.on){background:var(--hov)}
+
+/* ---------- 4. Barra d'eines: vidre i ombra només quan hi passa contingut per sota ---------- */
+.hdr{background:transparent;border-bottom:0;backdrop-filter:none;-webkit-backdrop-filter:none;transition:background-color .25s,box-shadow .25s;padding:0 28px 0 32px}
+.hdr.sota{background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);box-shadow:0 .5px 0 var(--sep)}
+#hdate{font-size:var(--f-sub);color:var(--mut);font-weight:500}
+.hdr .q{height:34px;border:0;border-radius:10px;background:var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 10px center;padding:0 12px 0 34px;font-size:14px;color:var(--ink);max-width:300px;transition:box-shadow .2s,background-color .2s}
+.hdr .q:focus{outline:0;background-color:var(--card);box-shadow:var(--ring)}
+.lluna{border:0;background:var(--fill);border-radius:50%;width:34px;height:34px}
+.lluna:hover{background:var(--fill)}
+
+/* ---------- 5. Controls ---------- */
+/* botons: càpsula. Principal = accent; secundari = farciment gris */
+.b,.b2,a.b,a.b2,label.b2{border-radius:999px;font-weight:500;letter-spacing:-.01em;min-height:36px;padding:0 16px;font-size:14px;
+  transition:transform .12s cubic-bezier(.2,.8,.2,1),background-color .15s,box-shadow .15s,opacity .15s}
+.b{background:var(--tint);color:var(--tintT)}
+.b:hover{background:color-mix(in srgb,var(--tint) 88%,#000)}
+.b,label.b,[data-tema="fosc"] .b,[data-tema="fosc"] .b[style*="color:#fff"],[data-tema="fosc"] label.b{color:var(--tintT)!important}
+.b2{border:0;background:var(--fill);color:var(--ink)}
+.b2:hover{background:color-mix(in srgb,var(--fill) 100%,var(--hov))}
+.del{color:var(--red)}
+.b:active,.b2:active,.t:active,.fab:active,.side button:active,.bbar button:active,.lluna:active,button.x:active{transform:scale(.96)}
+/* xips i filtres */
+.t{border:0;background:var(--fill2);color:var(--ink);font-weight:500;font-size:14px;letter-spacing:-.01em;padding:6px 14px;
+  transition:transform .12s cubic-bezier(.2,.8,.2,1),background-color .15s,color .15s}
+.t:hover{background:var(--fill)}
+.t.on,.seg .t.on{background:var(--ink);color:var(--bg);border:0}
+/* control segmentat (pestanyes de Gent, Setmana/Mes…): una sola peça amb el «polze» blanc */
+#subnav .seg,.segc{display:inline-flex!important;flex-wrap:nowrap;gap:0;padding:2px;border-radius:10px;background:var(--fill);position:relative;margin:0 0 20px!important}
+#subnav .seg .t,.segc .t{position:relative;z-index:1;background:transparent;border-radius:8px;padding:5px 16px;min-height:30px;font-size:13px;font-weight:500;color:var(--ink)}
+#subnav .seg .t.on,.segc .t.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 1px rgba(0,0,0,.04),0 3px 8px rgba(0,0,0,.12)}
+[data-tema="fosc"] #subnav .seg .t.on{background:#636366}
+#subnav .seg .selp{background:var(--card);border-radius:8px;box-shadow:0 1px 1px rgba(0,0,0,.04),0 3px 8px rgba(0,0,0,.12)}
+[data-tema="fosc"] #subnav .seg .selp{background:#636366}
+#subnav .seg.has-selp .t.on{box-shadow:none}
+/* pestanyes de projecte: càpsules, la triada amb farciment */
+.ptabs{border-bottom:0!important;gap:4px!important;column-gap:4px!important;row-gap:6px!important;margin:4px 0 22px!important;position:relative}
+.ptabs .t,.tabs .t,#nav .t{border:0!important;border-radius:999px!important;padding:6px 14px!important;min-height:32px;margin:0!important;color:var(--ink2);background:transparent;font-size:14px;font-weight:500;box-shadow:none!important}
+.ptabs .t:hover,.tabs .t:hover,#nav .t:hover{background:var(--hov)}
+.ptabs .t.on,.tabs .t.on,#nav .t.on{background:var(--fill);color:var(--ink);font-weight:600}
+.ptabs .selp{border-radius:999px}
+.tabs,#nav{border-bottom:0;gap:4px}
+/* camps de text: farcits, sense vora; en escriure, anell d'enfocament */
+input,select,textarea{border:0;background-color:var(--fill2);border-radius:var(--r-ctl);color:var(--ink);font-size:15px;letter-spacing:-.011em;
+  transition:box-shadow .18s,background-color .18s}
+input:hover,select:hover,textarea:hover{background-color:var(--fill)}
+input:focus,select:focus,textarea:focus{outline:0!important;background-color:var(--card);box-shadow:var(--ring)}
+input.big{background:transparent!important;box-shadow:none!important;font-size:28px;letter-spacing:-.022em;font-weight:700}
+input[type=checkbox]{accent-color:var(--tint)}
+.r input[type=checkbox]{accent-color:var(--tint);border-radius:50%}
+.chip{background:var(--fill2)}
+.ln{border:0;background:var(--fill2);color:var(--tint);font-weight:500}
+.ln:hover{background:var(--fill)}
+
+/* ---------- 6. Superfícies: targetes agrupades, sense vores ---------- */
+.card,.hl .r,.kpi div,.dkc,.sbc,.arch,.gantt{border:0!important;border-radius:var(--r-card);background:var(--card);box-shadow:var(--sh)}
+.card{padding:20px 22px}
+.hl .r{transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}
+.hl .r:hover{box-shadow:var(--sh),0 8px 24px rgba(0,0,0,.07)}
+.hl .r:active,.pcar:active .pcim,.kpi div:active{transform:scale(.985)}
+.kpi div{transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.kpi b{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif;font-size:30px;font-weight:700;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.kpi small{color:var(--mut);font-weight:500}
+/* llistes: separadors fins que comencen on comença el text */
+.r{border-bottom:0;box-shadow:inset 0 -.5px 0 var(--sep);border-radius:0}
+.card .r{box-shadow:inset 0 -.5px 0 var(--sep)}
+.card .r:last-child{box-shadow:none}
+.r:hover{background:var(--hov)}
+.card .r:hover{background:transparent}
+.hl .r{box-shadow:var(--sh)}
+/* cartells dels projectes */
+.pcim,.prpos{border:0!important;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.08);transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s;background:linear-gradient(160deg,var(--soft),color-mix(in srgb,var(--soft) 70%,var(--trk)))}
+.pcar:hover .pcim{transform:translateY(-3px);box-shadow:0 2px 4px rgba(0,0,0,.06),0 16px 36px rgba(0,0,0,.14)}
+.pcim span,.prpos span{color:var(--mut);font-weight:600;letter-spacing:-.015em}
+.pcar .g b{font-weight:600;letter-spacing:-.012em}
+.vcim,.dvp{border:0;border-radius:14px}
+/* capçalera de projecte */
+.prlog{font-size:19px;line-height:1.42;letter-spacing:-.018em;font-weight:400}
+/* barres i progrés */
+.pbar,.gtbar,.prbar{background:var(--fill)}
+.pbar i{background:var(--tint)}
+.gtbar i{background:var(--green)}
+
+/* ---------- 7. Fitxa lateral: full de vidre que entra des d'on surt i es pot arrossegar ---------- */
+#sh,#hsh{background:rgba(0,0,0,.18);transition:background-color .3s}
+[data-tema="fosc"] #sh,[data-tema="fosc"] #hsh{background:rgba(0,0,0,.45)}
+.sheet{animation:none;margin:10px;height:calc(100% - 20px)!important;border-radius:24px;width:min(600px,calc(100% - 20px));
+  background:var(--card)!important;box-shadow:var(--shL);padding:6px 28px calc(28px + env(safe-area-inset-bottom,0px));will-change:transform}
+.sheet .top,.top2{top:-6px;background:color-mix(in srgb,var(--card) 82%,transparent)!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  padding:12px 0 10px;margin:0 -28px;padding-left:28px;padding-right:20px;cursor:grab;touch-action:none}
+.sheet .top:active{cursor:grabbing}
+.sheet .top .t[data-k="cerrar"],.sheet .top .t[data-a="x"]{background:var(--fill);font-weight:600;color:var(--ink)}
+.sheet .sfoot{border-top:.5px solid var(--sep);background:var(--card)}
+@media(max-width:600px){
+  #sh,#hsh{align-items:flex-end}
+  .sheet{margin:0;width:100%;height:calc(100% - 10px - env(safe-area-inset-top,0px))!important;border-radius:14px 14px 0 0;padding:0 16px calc(28px + env(safe-area-inset-bottom,0px))}
+  .sheet .top{margin:0 -16px;padding:18px 16px 10px;top:0}
+  .sheet .top::before{content:"";position:absolute;left:50%;top:6px;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:var(--trk)}
+}
+
+/* ---------- 8. Avisos, botó +, barra inferior del mòbil ---------- */
+#toast,#htoast{background:var(--glass);color:var(--ink);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);
+  box-shadow:0 0 0 .5px var(--bd),0 10px 30px rgba(0,0,0,.15);font-weight:600;letter-spacing:-.01em;padding:11px 20px;
+  animation:hud .5s linear(0,.06 2.4%,.36 9%,.76 18.5%,.93 25%,1.01 32%,1.03 39%,1.01 52%,1)}
+@keyframes hud{from{transform:translate(-50%,14px) scale(.94);opacity:0}to{transform:translateX(-50%);opacity:1}}
+.fab{background:var(--tint);color:var(--tintT);width:56px;height:56px;box-shadow:0 2px 6px color-mix(in srgb,var(--tint) 25%,transparent),0 10px 28px color-mix(in srgb,var(--tint) 30%,transparent);
+  transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s;font-weight:300}
+.fab:hover{transform:scale(1.05)}
+[data-tema="fosc"] .fab{background:var(--tint);color:var(--tintT);box-shadow:0 10px 28px rgba(0,0,0,.5)}
+@media(max-width:900px){
+  .hdr{background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);padding:0 16px}
+  .hdr .logo{font-size:14px;letter-spacing:.32em}
+  .head h1{font-size:30px}
+  .bbar{background:var(--glass)!important;backdrop-filter:blur(30px) saturate(180%)!important;-webkit-backdrop-filter:blur(30px) saturate(180%)!important;border-top:0!important;box-shadow:0 -.5px 0 var(--sep)}
+  .bbar button{color:var(--mut);font-weight:500;letter-spacing:-.005em;font-size:10.5px}
+  .bbar button.on{color:var(--tint);font-weight:600}
+  .side{background:var(--glass);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);border-radius:0 22px 22px 0}
+  body.menu .side{background:var(--glass)}
+  .fab{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  .main{padding:10px 18px 60px}
+}
+
+/* ---------- 9. Calendari d'Avui: avui en vermell (ja ho era), caixes més netes ---------- */
+.cd{border:0;border-radius:12px;background:var(--card);box-shadow:var(--sh)}
+.cd.hoy{border:0;padding:6px;box-shadow:inset 0 0 0 2px var(--red)}
+.cd:hover{background:var(--hov)}
+
+/* ---------- 10. Menús propis i diàlegs ---------- */
+.hmenu{border:0;border-radius:14px;padding:6px;background:var(--glass);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);
+  box-shadow:0 0 0 .5px var(--bd),0 14px 40px rgba(0,0,0,.18);animation:menuIn .32s linear(0,.18 6%,.55 16%,.86 28%,.98 40%,1.01 52%,1)}
+.hmenu button{border-radius:8px;font-size:14px;letter-spacing:-.01em}
+.hmenu button:hover,.hmenu button:focus-visible{background:var(--tint);color:var(--tintT)}
+@keyframes menuIn{from{opacity:0;transform:scale(.96) translateY(-4px)}}
+
+/* ---------- 11. Configuració, estil Ajustos del Mac ---------- */
+.cfgi{border-radius:10px;min-height:44px}
+.cfgi.on{background:var(--fill);box-shadow:none}
+.cfgi svg{color:var(--tint)}
+.cfgd .card{border-radius:var(--r-card)}
+
+/* ---------- 12. Accessibilitat ---------- */
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.12s!important}
+  .b:active,.b2:active,.t:active,.fab:active,.side button:active,.hl .r:active,.pcar:active .pcim{transform:none!important}
+  .pcar:hover .pcim{transform:none}
+}
+@media(prefers-reduced-transparency:reduce){
+  .side,.hdr.sota,.bbar,#toast,#htoast,.hmenu,.sheet .top{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .side,.bbar,#toast,#htoast,.hmenu{background:var(--card)!important}
+  .hdr.sota{background:var(--bg)}
+}
+@media(prefers-contrast:more){
+  :root{--sep:rgba(60,60,67,.36);--fill:rgba(118,118,128,.22);--mut:#3a3a3c}
+  .card,.hl .r,.kpi div,.side{box-shadow:0 0 0 1px var(--ink)!important}
+}
+:focus-visible{outline:0;box-shadow:var(--ring)!important;border-radius:inherit}
+
+/* xifres i targetes de tipus (Gent): blanques com la resta de targetes */
+.st div,.tc{background:var(--card);border:0!important;border-radius:16px;box-shadow:var(--sh)}
+.st b{font-weight:700;letter-spacing:-.025em}
+.tc.on{box-shadow:inset 0 0 0 2px var(--tint),var(--sh);padding:12px}
+.card .st div{background:var(--fill2);box-shadow:none}
+
+/* ---------- Colors d'accent (html data-accent). Sense atribut = blau ---------- */
+[data-tema="fosc"]{--tintT:#fff}
+html[data-accent="grafit"]{--tint:#1d1d1f;--tintT:#fff;--tintS:rgba(0,0,0,.08);--ring:0 0 0 4px rgba(0,0,0,.16)}
+html[data-accent="grafit"][data-tema="fosc"]{--tint:#f5f5f7;--tintT:#000;--tintS:rgba(255,255,255,.12);--ring:0 0 0 4px rgba(255,255,255,.28)}
+html[data-accent="grafit"] .card h3 a,html[data-accent="grafit"] .ln{color:var(--ink2)}
+html[data-accent="porpra"]{--tint:#8944ab;--tintS:rgba(137,68,171,.14);--ring:0 0 0 4px rgba(137,68,171,.28)}
+html[data-accent="porpra"][data-tema="fosc"]{--tint:#bf5af2;--ring:0 0 0 4px rgba(191,90,242,.38)}
+html[data-accent="taronja"]{--tint:#e8590c;--tintS:rgba(232,89,12,.14);--ring:0 0 0 4px rgba(232,89,12,.28)}
+html[data-accent="taronja"][data-tema="fosc"]{--tint:#ff9f0a;--tintT:#000;--ring:0 0 0 4px rgba(255,159,10,.38)}
+html[data-accent="vermell"]{--tint:#b3261e;--tintS:rgba(179,38,30,.12);--ring:0 0 0 4px rgba(179,38,30,.26)}
+html[data-accent="vermell"][data-tema="fosc"]{--tint:#ff6961;--tintT:#000;--ring:0 0 0 4px rgba(255,105,97,.36)}
+html[data-accent]:not([data-accent="grafit"]) body::before,html[data-accent="grafit"] body::before{background:none}
+
+/* selector del color d'accent (Configuració → Aspecte), com als Ajustos del Mac */
+.accw{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px}
+.accw button{border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;font:inherit;font-size:12px;color:var(--mut);min-width:56px}
+.accw i{width:28px;height:28px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.15);transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+[data-tema="fosc"] .accw button[data-accent="grafit"] i{background:#8e8e93}
+.accw button:hover i{transform:scale(1.08)}
+.accw button:active i{transform:scale(.94)}
+.accw button.on i{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--c)}
+[data-tema="fosc"] .accw button.on[data-accent="grafit"] i{box-shadow:0 0 0 2px var(--card),0 0 0 4px #8e8e93}
+.accw button.on span{color:var(--ink);font-weight:600}
+/* els documents es queden com paper també en fosc: també les variables noves */
+[data-tema="fosc"] :is(table.gt,table.pdr,table.dsg,.shw,.gantt,.dkcth,.dkw,#dkprev,.sbstage,.anpap,#printzone){--fill:rgba(118,118,128,.12);--fill2:rgba(118,118,128,.08);--sep:rgba(60,60,67,.12);--glass:rgba(250,250,252,.72);--tint:#0071e3;--tintT:#fff;--ring:0 0 0 4px rgba(0,113,227,.28);--red:#ff3b30}
+[data-tema="fosc"] .accw button[data-accent="blau"]{--c:#0a84ff}[data-tema="fosc"] .accw button[data-accent="porpra"]{--c:#bf5af2}[data-tema="fosc"] .accw button[data-accent="taronja"]{--c:#ff9f0a}[data-tema="fosc"] .accw button[data-accent="vermell"]{--c:#ff6961}
+/* revisió: arranjaments */
+@media(max-width:700px){#subnav .seg,.segc{display:flex!important;max-width:100%;overflow-x:auto;scrollbar-width:none}#subnav .seg::-webkit-scrollbar{display:none}#subnav .seg .t{flex:none}.accw{gap:10px}.accw button{min-width:50px}}
+html[data-accent="taronja"]{--tint:#c2410c;--ring:0 0 0 4px rgba(194,65,12,.28)}
+html[data-accent="porpra"][data-tema="fosc"]{--tintT:#000}
+.accw button[data-accent="taronja"]{--c:#c2410c}
+.t.on,.seg .t.on{background:var(--fill);color:var(--ink);font-weight:600}
+@media(min-width:901px){.hdr{padding-left:44px}.main{padding-bottom:120px}}
+@media(max-width:900px){.side::before{content:"PABLO";display:block;font-size:13px;font-weight:700;letter-spacing:.32em;color:var(--ink);padding:calc(6px + env(safe-area-inset-top,0px)) 12px 14px}}
+.hdlgb .b{background:var(--tint);color:var(--tintT)}
+.sbars i,.pbar i{background:var(--tint)}
+.pub{background:var(--ink);color:var(--bg)}
+.cncp{background:var(--tint);color:var(--tintT)}
+.fxhl button.on{background:var(--tint);color:var(--tintT)}
+#nav .selp{border-radius:999px}
