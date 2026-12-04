@@ -70,9 +70,9 @@ const GRUPS = [
 // (Preproducció i Postproducció ja no hi són: les dates van al calendari del Resum; els passos tenen pestanya pròpia)
 const PTABS = [["resum","Resum"],["notes","Notes"],["passos","Passos"],["desenvolupament","Desenvolupament"],["labs","Laboratoris i residències"],["referencies","Referències"],["decks","Dossiers"],["recce","Recce"],["guio","Guió i pla"],["pressupost","Pressupost"],["festivales","Festivals"],["equip","Equip"],["presskit","Presskit"],["fweb","Web"],["arxius","Arxius"]];
 // pestanyes que es veuen al projecte p (P = "-" és «Sense projecte»). Videoclips: sense Desenvolupament ni Festivals, i «Dossier».
-// Llargs i curts: Presskit. Només llargs: Laboratoris i residències. Tots: Web (fitxa per a pabloanarte.com) i Notes (des del 2 des. 2026, en lloc del Briefing).
+// Llargs i curts: Presskit. Només llargs: Laboratoris i residències; els llargs no tenen Passos ni Notes (4 des. 2026; Notes només surt si el llarg ja en té, perquè no quedin amagades). Tots: Web (fitxa per a pabloanarte.com) i Notes (des del 2 des. 2026, en lloc del Briefing; als llargs, vegeu sota).
 const ptabsDe = (p, P) => { const vc = !!(window.BRIEF && BRIEF.es(p)), fic = !!p && ["Llarg", "Curt"].includes(p.categoria);
- return PTABS.filter(t => !vc || !["desenvolupament", "festivales"].includes(t[0])).filter(t => t[0] !== "presskit" || fic).filter(t => t[0] !== "labs" || (!!p && p.categoria === "Llarg"))
+ return PTABS.filter(t => !vc || !["desenvolupament", "festivales"].includes(t[0])).filter(t => t[0] !== "presskit" || fic).filter(t => t[0] !== "labs" || (!!p && p.categoria === "Llarg")).filter(t => !(p && p.categoria === "Llarg" && (t[0] === "passos" || (t[0] === "notes" && !(p.notes || []).length))))
   .filter(t => P !== "-" || !["resum", "notes", "passos", "equip", "arxius", "desenvolupament", "labs", "pressupost", "recce", "referencies", "presskit", "fweb"].includes(t[0]))
   .map(t => vc && t[0] === "decks" ? ["decks", "Dossier"] : t) };
 const GUIO = [["desglossament","Desglossament"],["guiones","Guió tècnic"],["storyboard","Storyboard"],["planes","Pla de rodatge"]];

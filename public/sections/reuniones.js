@@ -27,7 +27,7 @@
       }
     }, {
       l: "Notes del projecte",
-      fn: async d => { const p = d.proyecto && (await H.col("proyecto")).find(x => x.id === d.proyecto); if (!p) return H.toast("Tria primer el projecte de la reunió"); H.cerrar(); HUB.obreProjecte(p.id, "notes") }
+      fn: async d => { const p = d.proyecto && (await H.col("proyecto")).find(x => x.id === d.proyecto); if (!p) return H.toast("Tria primer el projecte de la reunió"); if (p.categoria === "Llarg") return H.toast("Els llargs no tenen pestanya Notes: les notes són a la reunió"); H.cerrar(); HUB.obreProjecte(p.id, "notes") }
     }]
   });
 })();
