@@ -1,13 +1,14 @@
-// Festivales y convocatorias (labs / residencias). Las fechas límite salen en el calendario de Tareas.
+// Festivals i convocatòries (labs i residències). Las fechas límite salen en el calendario de Tareas.
 (() => {
   const EST = ["Per presentar", "Presentat", "Seleccionat", "Premiat", "Rebutjat", "Descartat"];
   const CE = { "Per presentar": "#ff9f0a", "Presentat": "#0a84ff", "Seleccionat": "#30b27a", "Premiat": "#c9a227", "Rebutjat": "#8e8e93", "Descartat": "#c7c7cc" };
-  let PS = {}; // id del projecte → títol, per mostrar-lo a cada festival
-  const carregaPS = () => H.col("proyecto").then(l => { const n = {}; l.forEach(p => n[p.id] = p.titulo || ""); const canvi = JSON.stringify(n) !== JSON.stringify(PS); PS = n; if (canvi && col) col.pintar() });
+  let PS = {}, LL = new Set(); // LL: ids dels llargs (els seus labs s'obren a la pestanya «Laboratoris i residències») // id del projecte → títol, per mostrar-lo a cada festival
+  const carregaPS = () => H.col("proyecto").then(l => { const n = {}; l.forEach(p => n[p.id] = p.titulo || ""); LL = new Set(l.filter(p => p.categoria === "Llarg").map(p => p.id)); const canvi = JSON.stringify(n) !== JSON.stringify(PS); PS = n; if (canvi && col) col.pintar() });
   const col = H.coleccion({
     sec: "festivales", perProj: 1, tipo: "convocatoria", nuevo: "Convocatòria",
     tabs: { f: "tipo", op: ["Festival", "Lab / residència"] },
     defecto: () => ({ estado: "Per presentar", tipo: "Festival" }),
+    desvia: d => { if (d.tipo !== "Lab / residència" || !LL.has(d.proyecto) || !window.LABS || !window.HUB) return false; H.cerrar && H.cerrar(); HUB.obreProjecte(d.proyecto, "labs"); LABS.obre(d.id); return true },
     campos: [
       { f: "titulo", tipo: "titulo", ph: "Nom" },
       { f: "tipo", l: "Tipus", tipo: "pills", op: ["Festival", "Lab / residència"] },

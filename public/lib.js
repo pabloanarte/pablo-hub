@@ -34,7 +34,8 @@ window.H = (() => {
   const pendD = {};
   const buida = () => { for (const id in pendD) { clearTimeout(tSave[id]); const go = pendD[id]; delete pendD[id]; go() } };
   addEventListener("pagehide", buida); document.addEventListener("visibilitychange", () => { if (document.hidden) buida() });
-  function del(d) { const l = cache[tipo(d)] || []; const i = l.indexOf(d); if (i >= 0) l.splice(i, 1); clearTimeout(tSave[d.id]); return api("DELETE", "doc/" + encodeURIComponent(d.id)).then(changed) }
+  function del(d) { if (tipo(d) === "convocatoria") (d.carpeta || []).concat(d.poster || []).forEach(x => api("DELETE", "archivo/" + x.id).catch(() => {})); // carpetes de Laboratoris i residències
+    const l = cache[tipo(d)] || []; const i = l.indexOf(d); if (i >= 0) l.splice(i, 1); clearTimeout(tSave[d.id]); return api("DELETE", "doc/" + encodeURIComponent(d.id)).then(changed) }
   function changed() { subs.forEach(f => f()) }
   const onChange = f => subs.push(f);
   const refrescaContactes = () => { cT = 0; changed() };
@@ -212,13 +213,13 @@ window.H = (() => {
       const b = e.target.closest("[data-k]"); if (!b) return;
       if (b.dataset.k === "tab") { tab = b.dataset.v; pintar() }
       if (b.dataset.k === "tab2") { tab2 = b.dataset.v; el.querySelectorAll('[data-k="tab2"]').forEach(x => x.classList.toggle("on", x === b)); pintar() }
-      if (b.dataset.k === "abre") { const d = (await col(cfg.tipo)).find(x => x.id === b.dataset.id); if (cfg.obre) return cfg.obre(d); editar(cfg.campos, d, opt(d)) }
+      if (b.dataset.k === "abre") { const d = (await col(cfg.tipo)).find(x => x.id === b.dataset.id); if (cfg.obre) return cfg.obre(d); if (cfg.desvia && cfg.desvia(d)) return; editar(cfg.campos, d, opt(d)) }
       if (b.dataset.k === "nuevo") nou();
       if (b.dataset.k === "ordena") ordena(VIS.slice(), cfg, pintar);
     });
     function nou() { const pj = cfg.perProj && window.HUBP ? window.HUBP() : ""; const d = Object.assign({ id: uid(cfg.tipo) }, cfg.defecto ? cfg.defecto() : {}, cfg.tabs && tab ? { [cfg.tabs.f]: tab } : {}, cfg.tabs2 && tab2 ? (cfg.tabs2.nou ? cfg.tabs2.nou(tab2) : { [cfg.tabs2.f]: tab2 }) : {}, pj && pj !== "-" ? { proyecto: pj } : {}); put(d, 1); editar(cfg.campos, d, opt(d)); setTimeout(() => { const i = box().querySelector("input.big"); i && i.focus() }, 50) }
     el.querySelector(".hq").addEventListener("input", e => { q = e.target.value.toLowerCase(); pintar() });
-    reg[cfg.tipo] = { abre: d => editar(cfg.campos, d, opt(d)), nou };
+    reg[cfg.tipo] = { abre: d => (cfg.desvia && cfg.desvia(d)) || editar(cfg.campos, d, opt(d)), nou };
     onChange(() => { if (!el.hidden) pintar() });
     pintar().catch(() => el.querySelector(".hl").innerHTML = `<p class="em">No s'ha pogut carregar.</p>`);
     return { pintar };

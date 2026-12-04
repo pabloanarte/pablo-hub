@@ -611,6 +611,29 @@ body:has(.hdlg) .fab,body.menu .fab{display:none}
 .hmenu button{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;font-size:14px;color:var(--ink);padding:7px 12px;border-radius:6px;cursor:pointer}.hmenu button:hover,.hmenu button:focus-visible{background:var(--on);color:var(--onT);outline:0}.hmenu button.perill{color:#ff3b30}.hmenu button.perill:hover{background:#ff3b30;color:#fff}.hmenu hr{border:0;border-top:1px solid var(--bd);margin:4px 6px}
 .sbl .x,.r>.x[data-k=lesb]{opacity:.35}.sbl:hover .x,.r:hover>.x[data-k=lesb]{opacity:1}
 @media(min-width:701px){.ptabs{column-gap:18px}}
+/* Laboratoris i residències (sections/labs.js): color de cada estat a --lbc */
+.lb-o{--lbc:var(--red,#ff3b30)}.lb-p{--lbc:#f2b900}[data-tema="fosc"] .lb-p{--lbc:#ffd60a}.lb-a{--lbc:var(--green,#34c759)}.lb-r{--lbc:#8e8e93}
+.pcar.lb-o .pcim,.pcar.lb-o:hover .pcim,.lbpos.lb-o{box-shadow:0 0 0 2px var(--bg),0 0 0 5px var(--lbc),0 6px 20px rgba(0,0,0,.08)}
+.pcar.lb-r .pcim img{filter:grayscale(1);opacity:.7}.pcar.lb-r .pcim>span{opacity:.6}.pcar.lb-r .g b{color:var(--mut)}.lbc .g b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#s-labs{padding-bottom:96px}textarea.lbtit{resize:none;overflow:hidden;line-height:1.2;min-height:0;font:inherit;font-size:28px;font-weight:700;letter-spacing:-.022em;border:0;padding:4px 0;outline:0;background:transparent!important;box-shadow:none!important;color:var(--ink)}@media(max-width:700px){textarea.lbtit{font-size:22px}}
+.lbf{display:grid;grid-template-columns:220px 1fr;gap:28px;align-items:start;margin-bottom:22px}.lbpw{display:flex;flex-direction:column;align-items:flex-start}
+.lbpos{width:220px;cursor:pointer;position:relative}.lbpos span{font-size:15px}.lbd>label{margin-top:12px}.lbd .big{margin-bottom:10px}
+.lbst{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:3px;border-radius:11px;background:var(--fill,var(--soft))}
+.lbs{border:0;background:none;font:inherit;font-size:14px;font-weight:500;color:var(--ink2,var(--ink));padding:8px 6px;border-radius:8px;cursor:pointer;transition:background .2s,color .2s}
+.lbs:hover{background:var(--hov)}.lbs.on{background:var(--lbc);color:#fff;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}.lbs.lb-p.on{color:#1d1d1f}
+.lbs.lb-r.on{background:#636366}.pbar.lbbar{margin:10px 0 4px}.lbcamps{display:grid;grid-template-columns:1fr 1fr;gap:12px}.lbcamps label{margin-top:12px}
+.lbfi{align-items:center;gap:12px}.lbfi .b2{flex:none;font-size:13px}
+.lbx{flex:none;width:38px;height:44px;border-radius:7px;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c);font:700 10px/44px system-ui,-apple-system,sans-serif;letter-spacing:.02em;text-align:center;font-style:normal;position:relative}
+.lbdrop{margin-top:10px;color:var(--mut);transition:box-shadow .15s,border-color .15s}#s-labs.lbsobre .lbdrop,#s-labs.lbsobre .lbpos{border-color:var(--tint,var(--ink));box-shadow:0 0 0 2px var(--tint,var(--ink))}
+@media(max-width:700px){#s-labs>.bar{flex-wrap:wrap}#s-labs>.bar>.em{flex:1 1 100%}#s-labs>.bar>span:not(.em){display:none}#s-labs>.bar .b{margin-left:auto}.lbf{grid-template-columns:1fr;gap:16px}.lbpw{align-items:center}.lbpos{width:min(200px,46vw)}.lbst{grid-template-columns:1fr 1fr}.lbdl span{display:none}.lbdl::before{content:"↓";font-size:16px}.lbfi .lbdl{padding:0 12px}}
+@media(pointer:coarse){.lbs{min-height:44px}}
+.lbdem{margin-bottom:16px}.lbcnt{margin-left:auto;font-size:13px}.pbar.lbdbar{margin:6px 0 10px}
+.lbq{display:grid;grid-template-columns:22px minmax(0,1.3fr) 110px minmax(0,1fr) 150px 30px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--sep,var(--bd))}
+.lbq input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--green,#34c759)}.lbq input:not([type]),.lbq select{margin:0;min-width:0}
+.lbq.fet .lbqn{text-decoration:line-through;color:var(--mut)}.lbqs{font-size:12px;line-height:1.3;color:var(--mut)}.lbqs.bo{color:var(--green,#34c759)}.lbqs.mal{color:var(--red,#ff3b30);font-weight:600}
+.lbsug{margin-top:12px}.lbq .lbqn{text-overflow:ellipsis}.lbarx>.ls,.lbdem>.ls{align-items:center}.lbarx>.ls>.b{margin:0}.lbsug .t{font-size:13px}
+@media(max-width:700px){.lbq{grid-template-columns:22px 1fr 84px 30px;row-gap:6px}.lbq .x{grid-column:4;grid-row:1}.lbq .lbqa{grid-column:2/5;grid-row:2}.lbq .lbqs{grid-column:2/5;grid-row:3;white-space:normal}.lbq .lbqs:empty{display:none}}
+
 </style><link rel="stylesheet" href="apple.css"><script>try{var a=localStorage.getItem("hub-accent");if(a&&a!=="blau")document.documentElement.dataset.accent=a}catch(e){}try{var t=localStorage.getItem("hub-tema-ma");if(t==="fosc"||(t!=="clar"&&matchMedia("(prefers-color-scheme: dark)").matches)){document.documentElement.dataset.tema="fosc";document.querySelector('meta[name="theme-color"]').content="#000000"}}catch(e){}</script></head><body>
 <div class="app">
 <header class="hdr"><span class="logo" data-go="inicio">PABLO</span><span id="hdate"></span><span class="sp"></span><button class="offl" id="offl" hidden></button><input class="q" id="gq" placeholder="Cerca a tot arreu… (Retorn)"><button class="lluna" id="lluna" title="Sala de muntatge (mode fosc)" aria-label="Mode fosc"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button><button class="mb" id="mb">Menú</button></header>

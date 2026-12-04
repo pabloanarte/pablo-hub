@@ -48,7 +48,7 @@
     const [fs, pdr, dks, devs, gts, ds, pers, feines] = await Promise.all(["convocatoria", "pdr", "deck", "dev", "gt", "desg", "persona", "feina"].map(t => H.col(t)));
     if (v !== ver) return;
     const de = l => l.filter(x => x.proyecto === p.id), vc = !!(window.BRIEF && BRIEF.es(p));
-    const fp = de(fs), sel = fp.filter(x => ["Seleccionat", "Premiat"].includes(x.estado)), prem = sel.filter(x => x.premi || x.estado === "Premiat"), pend = fp.filter(x => x.estado === "Presentat");
+    const fp = de(fs).filter(x => x.tipo !== "Lab / residència"), sel = fp.filter(x => ["Seleccionat", "Premiat"].includes(x.estado)), prem = sel.filter(x => x.premi || x.estado === "Premiat"), pend = fp.filter(x => x.estado === "Presentat");
     const dev = devs.find(x => x.id === "dev:" + p.id.split(":")[1]) || {}, vers = (dev.versions || []).map((x, i) => [x, i]).sort((a, b) => (b[0].data || "").localeCompare(a[0].data || "") || b[1] - a[1]).map(x => x[0]);
     const gt = de(gts), plans = de(pdr), jorn = plans.reduce((a, x) => a + (x.dias || []).length, 0);
     const eq = (p.equip || []).filter(x => pers.some(y => y.id === x.id));
