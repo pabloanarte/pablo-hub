@@ -19,7 +19,7 @@
 // dia(d), nou(d0, d1) → crear amb aquestes dates, obre(ev) → cert si l'ha obert}.
 // Tipus de dates dels calendaris de projecte (p.cal) i el seu color: AG.TIPUS.
 window.AG = (() => {
- const TIPUS = [["Reunió", "#0a84ff"], ["Recce", "#30b27a"], ["Càsting", "#e5397f"], ["Assaig", "#af52de"], ["Proves", "#5e5ce6"], ["Rodatge", "#ff375f"], ["Muntatge", "#ff9f0a"], ["Color", "#00a3a3"], ["So", "#64748b"], ["VFX", "#8d6e63"], ["Entrega", "#6e3cbc"], ["Estrena", "#c99a00"], ["Altres", "#8e8e93"]];
+ const TIPUS = [["Reunió", "#0a84ff"], ["Recce", "#30b27a"], ["Càsting", "#e5397f"], ["Assaig", "#af52de"], ["Proves", "#5e5ce6"], ["Rodatge", "#ff375f"], ["Muntatge", "#ff9f0a"], ["Color", "#00a3a3"], ["So", "#64748b"], ["VFX", "#8d6e63"], ["Entrega", "#6e3cbc"], ["Estrena", "#c99a00"], ["Deadline", "#d70015"], ["Altres", "#8e8e93"]];
  const PERS = "#32ade6";
  const colT = t => (TIPUS.find(x => x[0] === t) || TIPUS[TIPUS.length - 1])[1];
  const E = s => String(s ?? "").replace(/[&<>"]/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
@@ -117,7 +117,7 @@ window.AG = (() => {
    if (src.h) { c.hora = src.h; c.horafi = src.hf && src.hf > src.h ? src.hf : hm(min(src.h) + 60) } }
   const nou = !ve, d0 = c.dest;
   // «Tot el dia»: sense hora. Un de nou des d'una franja horària ja porta l'hora; des del mes o el +, segons el tipus
-  c.tot = ve ? !c.hora : !src.h && (c.tipus === "Tasca" || !!c.fi);
+  c.tot = ve ? !c.hora : !src.h && (c.tipus === "Tasca" || c.tipus === "Deadline" || !!c.fi);
   if (nou && !c.tot && !c.hora) { c.hora = c.data === H.today() ? propera() : "10:00"; c.horafi = hm(min(c.hora) + 60) } // com l'Apple: ja surt amb una hora
   let tocat = !nou || !!src.pid, auto = null, tipTocat = !nou;
   // el tipus s'endevina per la primera paraula del títol («Recce terrat» → Recce), mentre no se'n triï un a mà
@@ -151,7 +151,7 @@ window.AG = (() => {
     if (id === "fxf") { llegeix(); if (c.fi && c.fi < c.data) c.fi = ""; return pinta() }
    };
    box.onclick = async e => {
-    const t = e.target.closest("[data-fxt]"); if (t) { llegeix(); c.tipus = t.dataset.fxt; tipTocat = true; return pinta() }
+    const t = e.target.closest("[data-fxt]"); if (t) { llegeix(); c.tipus = t.dataset.fxt; tipTocat = true; if (nou && c.tipus === "Deadline") c.tot = true; return pinta() }
     const b = e.target.closest("[data-fxk]"); if (!b) return;
     if (b.dataset.fxk === "del") { if (!await H.confirma("Eliminar aquest esdeveniment?")) return; await treu(); H.cerrar(); H.toast("Eliminat"); return fet && fet() }
     llegeix(); if (!/^\d{4}-\d{2}-\d{2}$/.test(c.data || "")) return H.toast("Falta la data");

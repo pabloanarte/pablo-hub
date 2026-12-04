@@ -19,11 +19,16 @@
     const prox = pend.filter(x => x.fecha > hoy && x.fecha <= d7).sort((a, b) => a.fecha.localeCompare(b.fecha));
     const reu = r.filter(x => (x.fecha || "") >= hoy && x.fecha <= d14).sort((a, b) => (a.fecha + (a.hora || "")).localeCompare(b.fecha + (b.hora || "")));
     const abiertas = f.filter(x => !x.estado || x.estado === "Per presentar");
-    const lim = abiertas.filter(x => x.limite && x.limite >= hoy).sort((a, b) => a.limite.localeCompare(b.limite));
+    const pn = id => (p.find(x => x.id === id) || {}).titulo || "";
+    // dates límit: convocatòries per presentar + dates de tipus «Deadline» dels calendaris (projectes i esdeveniments propis)
+    const ev = await H.col("event").catch(() => []);
+    const lim = abiertas.filter(x => x.limite && x.limite >= hoy).map(x => ({ titulo: x.titulo, limite: x.limite, sub: [x.tipo, pn(x.proyecto)], est: x.estado, at: `data-k="convocatoria" data-id="${x.id}"` }))
+      .concat(...p.filter(x => H.meu(x)).map(x => (x.cal || []).filter(c => c && c.tipus === "Deadline" && c.data >= hoy).map(c => ({ titulo: c.titol || "Deadline", limite: c.data, sub: ["Deadline", x.titulo], at: `data-dlin="${x.id}" data-cid="${c.id}"` }))))
+      .concat(ev.filter(x => x.tipus === "Deadline" && x.data >= hoy).map(x => ({ titulo: x.titulo || "Deadline", limite: x.data, sub: ["Deadline"], at: `data-dlin="" data-eid="${x.id}"` })))
+      .sort((a, b) => a.limite.localeCompare(b.limite));
     const M = x => x.msgs || [], dias = s => Math.floor((Date.now() - new Date(s)) / 864e5);
     const seg = c.filter(x => x.estado === "Contactat" && M(x).length > 0 && M(x).length < 3 && dias(M(x).at(-1).d) >= 7);
     const porC = c.filter(x => !x.estado || x.estado === "Pendent").length;
-    const pn = id => (p.find(x => x.id === id) || {}).titulo || "";
     const tf = x => `<div class="r"><input type="checkbox" class="ick" data-id="${x.id}"><div class="g" data-k="tarea" data-id="${x.id}"><b>${E(x.titulo || "Sense títol")}</b><small>${E([x.fecha < hoy ? "Endarrerida · " + fecha(x.fecha) : x.fecha === hoy ? "Avui" : fecha(x.fecha), pn(x.proyecto)].filter(Boolean).join(" · "))}</small></div></div>`;
     const vivos = p.filter(x => x.estado && x.estado !== "Acabat" && H.meu(x)).sort((a, b) => (a.ord ?? -1) - (b.ord ?? -1));
     // només les xifres que diuen alguna cosa (les que són 0 no surten)
@@ -33,9 +38,9 @@
       // Avui només mostra el que hi és: sense tasques, reunions, dates límit o correu nou, la targeta no surt
       (urg.length || prox.length ? card("Per avui", "tareas", (urg.length ? urg.slice(0, 5).map(tf).join("") + mes(urg.length - 5, "tareas") : "") + (prox.length ? `<h2>Aquesta setmana</h2>` + prox.slice(0, 3).map(tf).join("") + mes(prox.length - 3, "tareas") : "") + `<input id="inew" placeholder="Nova tasca per avui… (Retorn)" style="margin-top:10px">`) : "") +
       (reu.length ? card("Reunions", "reuniones", reu.slice(0, 5).map(x => `<div class="r" data-k="reunion" data-id="${x.id}"><i class="dot" style="background:#0a84ff"></i><div class="g"><b>${E(x.titulo || "Reunió")}</b><small>${E([fecha(x.fecha), x.hora, x.lugar, pn(x.proyecto)].filter(Boolean).join(" · "))}</small></div></div>`).join("")) : "") +
-      (lim.length ? card("Dates límit", "festivales", lim.slice(0, 5).map(x => { const n = Math.round((new Date(x.limite) - new Date(hoy)) / 864e5); return `<div class="r" data-k="convocatoria" data-id="${x.id}"><i class="dot" style="background:${n <= 7 ? "#ff3b30" : "#ff9f0a"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E([x.tipo, pn(x.proyecto)].filter(Boolean).join(" · "))}</small></div><small style="white-space:nowrap;${n <= 7 ? "color:#ff3b30" : ""}">${n === 0 ? "avui" : n === 1 ? "demà" : "en " + n + " dies"}</small></div>` }).join("")) : "") +
+      (lim.length ? card("Dates límit", "festivales", lim.slice(0, 5).map(x => { const n = Math.round((new Date(x.limite) - new Date(hoy)) / 864e5); return `<div class="r" ${x.at}><i class="dot" style="background:${n <= 7 ? "#ff3b30" : "#ff9f0a"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E(x.sub.filter(Boolean).join(" · "))}</small></div><small style="white-space:nowrap;${n <= 7 ? "color:#ff3b30" : ""}">${n === 0 ? "avui" : n === 1 ? "demà" : "en " + n + " dies"}</small></div>` }).join("")) : "") +
       (OA.contactes ? card("Objectius", "", setmana(c)) : "") +
-      (() => { const av = lim.map(x => [x, Math.round((new Date(x.limite) - new Date(hoy)) / 864e5)]).filter(([, n]) => n === 0 || n === 2 || n === 7); return av.length ? card("Recordatoris de terminis", "", av.map(([x, n]) => `<div class="r" data-k="convocatoria" data-id="${x.id}"><i class="dot" style="background:${n <= 2 ? "#ff3b30" : "#ff9f0a"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E([x.tipo, pn(x.proyecto), x.estado].filter(Boolean).join(" · "))}</small></div><small style="white-space:nowrap;color:${n <= 2 ? "#ff3b30" : "#ff9f0a"}">${n === 0 ? "acaba avui" : "queden " + n + " dies"}</small></div>`).join("")) : "" })() +
+      (() => { const av = lim.map(x => [x, Math.round((new Date(x.limite) - new Date(hoy)) / 864e5)]).filter(([, n]) => n === 0 || n === 2 || n === 7); return av.length ? card("Recordatoris de terminis", "", av.map(([x, n]) => `<div class="r" ${x.at}><i class="dot" style="background:${n <= 2 ? "#ff3b30" : "#ff9f0a"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E(x.sub.concat(x.est).filter(Boolean).join(" · "))}</small></div><small style="white-space:nowrap;color:${n <= 2 ? "#ff3b30" : "#ff9f0a"}">${n === 0 ? "acaba avui" : "queden " + n + " dies"}</small></div>`).join("")) : "" })() +
       `<div id="ifest" hidden></div><div id="iart" hidden></div><div id="iclas" hidden></div><div id="iesc" hidden></div><div id="icob" hidden></div><div id="iren" hidden></div><div id="ivig" hidden></div><div id="icop" hidden></div><div id="icor" hidden></div>` +
       (vivos.length ? card("Projectes en marxa", "proyectos", vivos.slice(0, 5).map(x => `<div class="r" data-pj="${x.id}"><i class="dot" style="background:${PE[x.estado] || "#c7c7cc"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E([x.categoria, PXC ? PAS.faseActual(x, PXC) : x.estado].filter(Boolean).join(" · "))}</small>${PXC ? (pr => pr.tot ? `<span class="pbar" style="display:block;max-width:260px;margin-top:6px"><i style="width:${Math.round(pr.f * 100)}%;background:${H.progCol(pr.f)}"></i></span>` : "")(PAS.progres(x, PXC)) : ""}</div><small>${(n => n ? n + (n > 1 ? " tasques" : " tasca") : "")(pend.filter(y => y.proyecto === x.id).length)}</small></div>`).join("") + mes(vivos.length - 5, "proyectos")) : "") +
       `</div>`;
@@ -181,6 +186,7 @@
     const ct = e.target.closest("[data-ct]"); if (ct) return window.CONT && CONT.obre(ct.dataset.ct);
     if (e.target.closest("[data-ren]")) { hubShow("comptes"); return window.CMPT && CMPT.obreFixes && CMPT.obreFixes() }
     const g = e.target.closest("[data-go]"); if (g) return hubShow(g.dataset.go);
+    const dl = e.target.closest("[data-dlin]"); if (dl && window.AG) return AG.fitxa(dl.dataset.eid ? { eid: dl.dataset.eid } : { pid: dl.dataset.dlin, cid: dl.dataset.cid }, () => pintar());
     const b = e.target.closest("[data-k]"); if (!b) return;
     b.dataset.k === "tarea" ? H.abrirTarea && H.abrirTarea(b.dataset.id) : H.abrir(b.dataset.k, b.dataset.id);
   });
