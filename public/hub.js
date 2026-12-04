@@ -140,13 +140,17 @@ document.getElementById("mb").onclick = () => document.body.classList.toggle("me
 document.body.addEventListener("click", e => { if (document.body.classList.contains("menu") && !e.target.closest(".side,#mb,.bbar")) document.body.classList.remove("menu") });
 { const t = new Date().toLocaleDateString("ca-ES", { weekday: "long", day: "numeric", month: "long" }); document.getElementById("hdate").textContent = t[0].toUpperCase() + t.slice(1) }
 
-// Barra inferior (mòbil) i botó + per apuntar ràpid
+// Barra inferior (mòbil; aspecte a apple.css §13) i botó + per apuntar ràpid (.fab a escriptori, #hplus a la capçalera en mòbil)
 {
  const bb = document.createElement("nav"); bb.className = "bbar";
- bb.innerHTML = [["avui", "inicio", "Avui"], ["projectes", "proyectos", "Projectes"], ["gent", "contactos", "Gent"], ["correu", "correu", "Correu"]].map(([g, ic, l]) => `<button data-g="${g}"><svg viewBox="0 0 24 24"><path d="${I[ic]}"/></svg><span>${l}</span></button>`).join("") + `<button data-g="mes"><svg viewBox="0 0 24 24"><path d="M5 12h.01 M12 12h.01 M19 12h.01"/></svg><span>Més</span></button>`;
+ bb.innerHTML = [["avui", "inicio", "Avui"], ["projectes", "proyectos", "Projectes"], ["gent", "contactos", "Gent"], ["correu", "correu", "Correu"]].map(([g, ic, l]) => `<button data-g="${g}"><svg viewBox="0 0 24 24"><path d="${I[ic]}"/></svg><span>${l}</span></button>`).join("") + `<button data-g="mes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h.01 M12 12h.01 M16 12h.01"/></svg><span>Més</span></button>`;
  document.body.appendChild(bb);
  bb.onclick = e => { const b = e.target.closest("[data-g]"); if (!b) return; if (b.dataset.g === "mes") return document.body.classList.toggle("menu"); const g = GRUPS.find(x => x.id === b.dataset.g); P = ""; show(g.tabs[0][0]) };
  const fab = document.createElement("button"); fab.className = "fab"; fab.title = "Apuntar ràpid"; fab.textContent = "+"; document.body.appendChild(fab);
+ // en mòbil el + va a la capçalera, al costat de la lluna (apple.css §13 amaga el flotant)
+ const hp = document.createElement("button"); hp.className = "hplus"; hp.id = "hplus"; hp.title = "Apuntar ràpid"; hp.setAttribute("aria-label", "Apuntar ràpid");
+ hp.innerHTML = `<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`; hp.onclick = () => fab.click();
+ { const ll = document.getElementById("lluna"); ll && ll.parentNode.insertBefore(hp, ll) }
  const OPS = [["tasca", "Tasca"], ["reunio", "Reunió"], ["contacte", "Contacte"], ["idea", "Idea"], ["feina", "Feina"], ["visionat", "Visionat"]];
  fab.onclick = () => H.sheet(`<h3 style="font-size:22px;margin:4px 0 14px">Apuntar ràpid</h3><div class="qadd">${OPS.map(([k, l]) => `<button class="b2" data-qa="${k}">${l}</button>`).join("")}</div>
   <div id="qaf" hidden style="margin-top:16px"><label>Tasca</label><input id="qat" placeholder="Què has de fer?"><label>Data (opcional)</label><input id="qad" type="date"><label>Projecte</label><select id="qap"><option value="">Sense projecte</option></select><small id="qah" class="fxav"></small><button class="b" data-qa="desa" style="margin-top:12px;width:100%">Afegir la tasca</button></div>`);

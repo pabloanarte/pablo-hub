@@ -44,7 +44,31 @@
     }
     pinta();
   }
+  // Barra inferior del mòbil (apple.css §13): pastilla 6 px més ampla que la pestanya a cada costat. Les dues vores van amb
+  // molles diferents (la del davant més ràpida) perquè s'estiri mentre viatja i s'encongeixi en arribar, com el vidre d'iOS 26;
+  // la icona de la pestanya nova fa un petit bot (.pop).
+  function barra() {
+    const bb = document.querySelector(".bbar"); if (!bb) return;
+    const on = bb.querySelector(":scope>button.on"); let p = bb.querySelector(":scope>.selp");
+    if (!on || !on.offsetParent) { if (p) p.style.opacity = 0; return }
+    const r = { L: on.offsetLeft - 6, R: on.offsetLeft + on.offsetWidth + 6, y: on.offsetTop, h: on.offsetHeight };
+    if (!p) { p = document.createElement("i"); p.className = "selp"; bb.prepend(p); bb.classList.add("has-selp"); p._s = {} }
+    p.style.opacity = 1;
+    if (p._on && p._on !== on) { clearTimeout(p._t); bb.querySelectorAll(".pop").forEach(b => b.classList.remove("pop")); void on.offsetWidth; on.classList.add("pop"); p._t = setTimeout(() => on.classList.remove("pop"), 440) }
+    p._on = on;
+    const cur = p._cur = p._cur && "L" in p._cur ? p._cur : { ...(ULT.bbar || r) };
+    const pinta = () => { p.style.transform = `translate(${cur.L}px,${r.y}px)`; p.style.width = Math.max(0, cur.R - cur.L) + "px"; p.style.height = r.h + "px"; ULT.bbar = { ...cur } };
+    const dreta = r.R > cur.R + .5, esq = r.L < cur.L - .5;
+    for (const k of ["L", "R"]) {
+      const vell = p._s[k], v0 = vell ? vell.v : 0; vell && vell.stop();
+      if (Math.abs(cur[k] - r[k]) < .5) { cur[k] = r[k]; continue }
+      const davant = (k === "R" && dreta) || (k === "L" && esq);
+      p._s[k] = molla({ from: cur[k], to: r[k], v: v0, response: davant ? .28 : .36, damping: davant ? .8 : .84, onUpdate: x => { cur[k] = x; pinta() } });
+    }
+    pinta();
+  }
   function totes() {
+    barra();
     const nav = document.getElementById("hubnav"); nav && pastilla(nav, "nav", ":scope>button.on");
     document.querySelectorAll(".ptabs").forEach(c => pastilla(c, "ptabs", ":scope>.t.on"));
     document.querySelectorAll("#subnav .seg").forEach(c => pastilla(c, "seg", ":scope>.t.on"));
