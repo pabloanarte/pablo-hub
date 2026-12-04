@@ -76,9 +76,9 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .side button{position:relative;z-index:1;font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--ink);
   padding:8px 12px;border-radius:10px;gap:11px;min-height:36px;transition:background-color .15s,color .15s}
 .side button:hover{background:var(--hov)}
-.side button.on{background:var(--fill);color:var(--tint);font-weight:500;box-shadow:none}
+.side button.on{background:var(--fill);color:var(--tintOn);font-weight:500;box-shadow:none}
 .side button svg{color:var(--mut);width:19px;height:19px;stroke-width:1.7;transition:color .2s}
-.side button.on svg{color:var(--tint)}
+.side button.on svg{color:var(--tintOn)}
 .side .n{border:0;background:var(--fill);color:var(--ink2);font-weight:600;font-size:11.5px;padding:1px 7px;font-variant-numeric:tabular-nums}
 .side button.on .n{background:var(--card);color:var(--ink)}
 .side .n.al,.side button.on .n.al,[data-tema="fosc"] .side .n.al{background:var(--red);color:#fff}
@@ -306,10 +306,9 @@ html[data-accent="porpra"][data-tema="fosc"]{--tintT:#000}
     border:.5px solid var(--bd)!important;box-shadow:0 8px 28px rgba(0,0,0,.10),0 1px 3px rgba(0,0,0,.06)!important}
   [data-tema="fosc"] .bbar{border-color:rgba(255,255,255,.12)!important;box-shadow:0 8px 28px rgba(0,0,0,.45)!important}
   .bbar button{position:relative;z-index:1;min-width:0;padding:6px 0;gap:3px;color:var(--ink);font-size:10px;font-weight:500;letter-spacing:0;transition:color .2s ease}
-  .bbar button.on{color:var(--tint)}
-  .bbar .selp{border-radius:999px;background:var(--fill)}
+  .bbar button.on{color:var(--tintOn)}
+  .bbar .selp{border-radius:999px;background:var(--pill)}
   .bbar button.pop::before{animation:bpop .4s cubic-bezier(.3,.7,.4,1)}
-  [data-tema="fosc"] .bbar .selp{background:rgba(255,255,255,.14)}
   .bbar button span{white-space:nowrap}
   .bbar svg{display:none}
   #toast,#htoast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
@@ -319,6 +318,12 @@ html[data-accent="porpra"][data-tema="fosc"]{--tintT:#000}
 @media(max-width:900px) and (prefers-reduced-transparency:reduce){.bbar{background:var(--card)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
 @keyframes bpop{0%{transform:none}15%{transform:scale(.9)}45%{transform:scale(1.08)}100%{transform:none}}
 @media(prefers-reduced-motion:reduce){.hplus:active,.bbar button:active{transform:none}}
+
+/* Pastilla de la triada (barra del mòbil i menú lateral): més contrast que --fill (4 des. 2026, també perquè es distingeixi amb l'accent grafit) */
+:root{--pill:rgba(118,118,128,.24);--tintOn:color-mix(in srgb,var(--tint) 82%,#000)}
+/* en clar, la triada en un to una mica més fosc de l'accent; en fosc, pastilla una mica més marcada que abans (.14 → .18) i la triada en un to més clar de l'accent perquè es llegeixi sobre el gris */
+[data-tema="fosc"]{--pill:rgba(255,255,255,.18);--tintOn:color-mix(in srgb,var(--tint) 72%,#fff)}
+@media(prefers-contrast:more){:root{--pill:rgba(118,118,128,.34);--tintOn:color-mix(in srgb,var(--tint) 66%,#000)}[data-tema="fosc"]{--pill:rgba(255,255,255,.26);--tintOn:color-mix(in srgb,var(--tint) 55%,#fff)}}
 
 /* ---------- 14. Menú lateral amb la mateixa estètica que la barra del mòbil (4 des. 2026) ----------
    Icones plenes (màscara --ic, comunes amb la barra), inactives en el color del text i la triada en l'accent (icona i text,
@@ -339,8 +344,7 @@ html[data-accent="porpra"][data-tema="fosc"]{--tintT:#000}
 .side button.pop::before{animation:bpop .4s cubic-bezier(.3,.7,.4,1)}
 .side button{border-radius:999px;transition:background-color .15s,color .2s ease}
 .side.has-selp button:hover:not(.on){background:color-mix(in srgb,var(--fill) 40%,transparent)}
-.side .selp{border-radius:999px;background:var(--fill)}
-[data-tema="fosc"] .side .selp{background:rgba(255,255,255,.14)}
+.side .selp{border-radius:999px;background:var(--pill)}
 @media(min-width:901px){
   .side{border-radius:26px;gap:2px;box-shadow:inset 0 0 0 .5px var(--glassB),0 0 0 .5px var(--bd),0 8px 28px rgba(0,0,0,.10),0 1px 3px rgba(0,0,0,.06)}
   [data-tema="fosc"] .side{box-shadow:inset 0 .5px 0 rgba(255,255,255,.1),0 0 0 .5px rgba(255,255,255,.12),0 8px 28px rgba(0,0,0,.45)}
