@@ -25,8 +25,17 @@
   // (el calendari i la resta es poden tornar a veure amb «Calendari i la resta»; es recorda mentre dura la sessió)
   const acabat = p => ["Distribució", "Acabat"].includes(p.estado);
   const veuTot = id => { try { return sessionStorage.getItem("pr-tot:" + id) === "1" } catch (e) { return false } };
+  // Curts (4 des. 2026): a dalt el curt sencer (`p.pk.curt`, enllaç que es posa aquí mateix), al costat els stills i a sota el tràiler.
+  const vidHTML = (u, buit) => { const vd = H.video(u); return vd ? `<div class="prvid"><iframe src="${E(vd.embed.replace("autoplay=1", "autoplay=0"))}" allow="fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : u ? `<a class="ln" href="${E(u)}" target="_blank" rel="noopener">Obrir el vídeo ↗</a>` : `<p class="em" style="margin:0">${buit}</p>` };
+  let editaCurt = ""; // id del projecte on s'està canviant l'enllaç
   function resumAcabat(p) {
-    const img = p.poster && p.poster[0] ? `/api/archivo/${p.poster[0].id}` : "", u = (p.pk || {}).trailer || (p.web || {}).video || "", vd = H.video(u), st = p.stills || [];
+    const img = p.poster && p.poster[0] ? `/api/archivo/${p.poster[0].id}` : "", pk = p.pk || {}, u = pk.trailer || (p.web || {}).video || "", st = p.stills || [], curt = p.categoria === "Curt", uc = (pk.curt || "").trim();
+    const stills = `<div class="card"><h3>Stills <span class="em" style="font-weight:400">${st.length || ""}</span></h3>
+          <div class="pkst">${st.map(a => `<div class="pksi"><a href="/api/archivo/${E(a.id)}" target="_blank"><img src="/api/archivo/${E(a.id)}" alt="" loading="lazy"></a><button class="x" data-pkst="${E(a.id)}" title="Treure">×</button></div>`).join("")}
+            <label class="pksa">+ Afegir stills<input type="file" accept="image/*" multiple data-pkup="1" hidden></label></div></div>`;
+    const formCurt = `<div class="ls" style="gap:8px;margin-top:${uc ? 12 : 0}px"><input id="prcurt" type="url" value="${E(uc)}" placeholder="Enllaç del curt sencer (Vimeo, YouTube…)" style="flex:1;min-width:200px"><button class="b" data-k="curtdesa">Desar</button>${uc ? `<button class="b2" data-k="curtcan">Cancel·lar</button>` : ""}</div>`;
+    const cardCurt = `<div class="card"><h3>Curt${uc && editaCurt !== p.id ? ` <button class="b2" data-k="curtedita" style="float:right;font-size:12px;padding:3px 10px">Canviar l'enllaç</button>` : ""}</h3>${uc ? vidHTML(uc) : ""}${!uc || editaCurt === p.id ? formCurt : ""}</div>`;
+    const cardTrailer = `<div class="card"><h3>${BRIEF.es(p) ? "Videoclip" : "Tràiler"}</h3>${vidHTML(u, `Posa l'enllaç ${["Llarg", "Curt"].includes(p.categoria) ? "del tràiler a Presskit" : "del vídeo a la pestanya Web"} i sortirà aquí.`)}</div>`;
     el.innerHTML = `<div class="prcap">
         <div class="prpos" data-k="edita" title="Editar la fitxa">${img ? `<img src="${img}" alt="">` : H.cartellGen(p.titulo, H.etqProj(p))}</div>
         <div style="min-width:0;flex:1">
@@ -34,12 +43,13 @@
           <div class="ls" style="margin:10px 0 0">${[p.categoria, ...H.rols(p), p.estado, p.anio].filter(Boolean).map(x => `<span class="chip">${E(x)}</span>`).join("")}</div>
           <div class="ls" style="margin-top:14px"><button class="b" data-k="edita">Editar la fitxa</button><button class="b2" data-k="veutot">Calendari i la resta</button></div>
         </div></div>
-      <div class="pkd prfi">
-        <div class="card"><h3>${BRIEF.es(p) ? "Videoclip" : "Tràiler"}</h3>${vd ? `<div class="prvid"><iframe src="${E(vd.embed.replace("autoplay=1", "autoplay=0"))}" allow="fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : u ? `<a class="ln" href="${E(u)}" target="_blank" rel="noopener">Obrir el vídeo ↗</a>` : `<p class="em" style="margin:0">Posa l'enllaç ${["Llarg", "Curt"].includes(p.categoria) ? "del tràiler a Presskit" : "del vídeo a la pestanya Web"} i sortirà aquí.</p>`}</div>
-        <div class="card"><h3>Stills <span class="em" style="font-weight:400">${st.length || ""}</span></h3>
-          <div class="pkst">${st.map(a => `<div class="pksi"><a href="/api/archivo/${E(a.id)}" target="_blank"><img src="/api/archivo/${E(a.id)}" alt="" loading="lazy"></a><button class="x" data-pkst="${E(a.id)}" title="Treure">×</button></div>`).join("")}
-            <label class="pksa">+ Afegir stills<input type="file" accept="image/*" multiple data-pkup="1" hidden></label></div></div>
-      </div>`;
+      <div class="pkd prfi">${curt ? cardCurt + stills + cardTrailer : cardTrailer + stills}</div>`;
+  }
+  async function desaCurt(p) {
+    const i = document.getElementById("prcurt"); if (!i) return; let u = i.value.trim();
+    if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;
+    p.pk = Object.assign({}, p.pk); if (u) p.pk.curt = u; else delete p.pk.curt;
+    editaCurt = ""; await H.put(p, 1); H.toast(u ? "Enllaç desat" : "Enllaç tret"); pintar();
   }
 
   // ---------- Resum ----------
@@ -262,6 +272,8 @@
     const k = b.dataset.k, p = await doc(); if (!p) return;
     if (k === "edita") return H.abrir("proyecto", p.id);
     if (k === "veutot" || k === "veupoc") { try { sessionStorage.setItem("pr-tot:" + p.id, k === "veutot" ? "1" : "0") } catch (er) { } return pintar() }
+    if (k === "curtedita" || k === "curtcan") { editaCurt = k === "curtedita" ? p.id : ""; pintar(); if (editaCurt) setTimeout(() => { const i = document.getElementById("prcurt"); if (i) { i.focus(); i.select() } }, 50); return }
+    if (k === "curtdesa") return desaCurt(p);
     if (k === "pers") return H.abrir("persona", b.dataset.id);
     if (k === "afeq") { const s = document.getElementById("peq"); if (!s.value) return s.focus(); p.equip = (p.equip || []).concat({ id: s.value, rol: document.getElementById("peqr").value.trim() }); await H.put(p, 1); return pintar() }
     if (k === "eqllegeix") { let u = document.getElementById("eqf").value.trim(); if (!u) return document.getElementById("eqf").focus(); if (!/^https?:\/\//.test(u)) u = "https://" + u; b.disabled = true; b.textContent = "Llegint…"; await llegeixFormulari(p, u); b.disabled = false; b.textContent = "Tornar a llegir"; return }
@@ -271,6 +283,7 @@
     if (k === "treq") { p.equip = (p.equip || []).filter(x => x.id !== b.dataset.id); await H.put(p, 1); return pintar() }
     if (k === "trar") { if (!await H.confirma("Treure aquest arxiu?")) return; H.api("DELETE", "archivo/" + b.dataset.id).catch(() => { }); p.archivos = (p.archivos || []).filter(a => a.id !== b.dataset.id); await H.put(p, 1); return pintar() }
   });
+  el.addEventListener("keydown", async e => { if (e.target.id === "prcurt" && e.key === "Enter") { e.preventDefault(); const p = await doc(); if (p) desaCurt(p) } });
   el.addEventListener("input", async e => {
     if (e.target.id !== "eqtxt") return; const p = await doc(); if (!p) return;
     if (!p.credits) { const pers = await H.col("persona"); p.credGen = credits(p, (p.ordreMa ? (p.equip || []) : perDepartaments(p.equip || [], pers)).map(x => Object.assign({}, x, { p: pers.find(y => y.id === x.id) })).filter(x => x.p)) }
