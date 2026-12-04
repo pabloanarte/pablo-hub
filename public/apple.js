@@ -24,7 +24,7 @@
   // Resistència progressiva passat el límit
   const goma = (o, dim, c = .55) => (o * dim * c) / (dim + c * Math.abs(o));
 
-  // ---------- 1. Pastilla de selecció que llisca (menú, pestanyes de projecte, control segmentat de Gent) ----------
+  // ---------- 1. Pastilla de selecció que llisca (pestanyes de projecte, control segmentat de Gent, #nav); el menú lateral i la barra del mòbil fan servir estira() ----------
   const ULT = {}; // última posició de cada pastilla, per continuar des d'allà quan la llista es torna a pintar
   function pastilla(cont, clau, sel) {
     const on = cont.querySelector(sel); let p = cont.querySelector(":scope>.selp");
@@ -44,32 +44,38 @@
     }
     pinta();
   }
-  // Barra inferior del mòbil (apple.css §13): pastilla 6 px més ampla que la pestanya a cada costat. Les dues vores van amb
-  // molles diferents (la del davant més ràpida) perquè s'estiri mentre viatja i s'encongeixi en arribar, com el vidre d'iOS 26;
-  // la icona de la pestanya nova fa un petit bot (.pop).
-  function barra() {
-    const bb = document.querySelector(".bbar"); if (!bb) return;
-    const on = bb.querySelector(":scope>button.on"); let p = bb.querySelector(":scope>.selp");
+  // Pastilla que s'estira (barra inferior del mòbil, apple.css §13, i menú lateral, §14): les dues vores de l'eix del moviment
+  // van amb molles diferents (la del davant més ràpida) perquè s'estiri mentre viatja i s'encongeixi en arribar, com el vidre
+  // d'iOS 26; la icona de la nova triada fa un petit bot (.pop). eix "x" o "y" (en vertical la vora del darrere és una mica més lenta i més esmorteïda, .4/.86, perquè no s'estiri massa en salts llargs); pad = px de més a cada costat de l'eix.
+  function estira(cont, clau, sel, eix, pad) {
+    const on = cont.querySelector(sel); let p = cont.querySelector(":scope>.selp");
     if (!on || !on.offsetParent) { if (p) p.style.opacity = 0; return }
-    const r = { L: on.offsetLeft - 6, R: on.offsetLeft + on.offsetWidth + 6, y: on.offsetTop, h: on.offsetHeight };
-    if (!p) { p = document.createElement("i"); p.className = "selp"; bb.prepend(p); bb.classList.add("has-selp"); p._s = {} }
+    if (getComputedStyle(cont).position === "static") cont.style.position = "relative";
+    const h = eix === "x";
+    const r = h ? { A: on.offsetLeft - pad, B: on.offsetLeft + on.offsetWidth + pad, c: on.offsetTop, s: on.offsetHeight }
+                : { A: on.offsetTop - pad, B: on.offsetTop + on.offsetHeight + pad, c: on.offsetLeft, s: on.offsetWidth };
+    if (!p) { p = document.createElement("i"); p.className = "selp"; cont.prepend(p); cont.classList.add("has-selp"); p._s = {} }
     p.style.opacity = 1;
-    if (p._on && p._on !== on) { clearTimeout(p._t); bb.querySelectorAll(".pop").forEach(b => b.classList.remove("pop")); void on.offsetWidth; on.classList.add("pop"); p._t = setTimeout(() => on.classList.remove("pop"), 440) }
+    if (p._on && p._on !== on) { clearTimeout(p._t); cont.querySelectorAll(".pop").forEach(b => b.classList.remove("pop")); void on.offsetWidth; on.classList.add("pop"); p._t = setTimeout(() => on.classList.remove("pop"), 440) }
     p._on = on;
-    const cur = p._cur = p._cur && "L" in p._cur ? p._cur : { ...(ULT.bbar || r) };
-    const pinta = () => { p.style.transform = `translate(${cur.L}px,${r.y}px)`; p.style.width = Math.max(0, cur.R - cur.L) + "px"; p.style.height = r.h + "px"; ULT.bbar = { ...cur } };
-    const dreta = r.R > cur.R + .5, esq = r.L < cur.L - .5;
-    for (const k of ["L", "R"]) {
+    const cur = p._cur = p._cur && "A" in p._cur ? p._cur : { ...(ULT[clau] && "A" in ULT[clau] ? ULT[clau] : r) };
+    const pinta = () => {
+      const a = cur.A, l = Math.max(0, cur.B - cur.A);
+      p.style.transform = h ? `translate(${a}px,${r.c}px)` : `translate(${r.c}px,${a}px)`;
+      p.style.width = (h ? l : r.s) + "px"; p.style.height = (h ? r.s : l) + "px"; ULT[clau] = { ...cur };
+    };
+    const enda = r.B > cur.B + .5, enrere = r.A < cur.A - .5;
+    for (const k of ["A", "B"]) {
       const vell = p._s[k], v0 = vell ? vell.v : 0; vell && vell.stop();
       if (Math.abs(cur[k] - r[k]) < .5) { cur[k] = r[k]; continue }
-      const davant = (k === "R" && dreta) || (k === "L" && esq);
-      p._s[k] = molla({ from: cur[k], to: r[k], v: v0, response: davant ? .28 : .36, damping: davant ? .8 : .84, onUpdate: x => { cur[k] = x; pinta() } });
+      const davant = (k === "B" && enda) || (k === "A" && enrere);
+      p._s[k] = molla({ from: cur[k], to: r[k], v: v0, response: davant ? .28 : h ? .36 : .4, damping: davant ? .8 : h ? .84 : .86, onUpdate: x => { cur[k] = x; pinta() } });
     }
     pinta();
   }
   function totes() {
-    barra();
-    const nav = document.getElementById("hubnav"); nav && pastilla(nav, "nav", ":scope>button.on");
+    const bb = document.querySelector(".bbar"); bb && estira(bb, "bbar", ":scope>button.on", "x", 6);
+    const nav = document.getElementById("hubnav"); nav && estira(nav, "nav", ":scope>button.on", "y", 0);
     document.querySelectorAll(".ptabs").forEach(c => pastilla(c, "ptabs", ":scope>.t.on"));
     document.querySelectorAll("#subnav .seg").forEach(c => pastilla(c, "seg", ":scope>.t.on"));
     document.querySelectorAll("#nav").forEach(c => pastilla(c, "gnav", ":scope>.t.on"));
