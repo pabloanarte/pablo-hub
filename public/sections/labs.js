@@ -30,6 +30,13 @@
   const dia = d => d ? new Date(d + "T12:00:00").toLocaleDateString("ca-ES", { day: "numeric", month: "short" }).replace(/\.$/, "") : "";
   const ordre = (a, b) => NIV.indexOf(niv(a)) - NIV.indexOf(niv(b)) || (a.limite || "9").localeCompare(b.limite || "9") || (a.titulo || "").localeCompare(b.titulo || "");
 
+  // tipus de convocatòria (camp `classe`), surt a baix del cartell automàtic
+  const CLS = ["Laboratori", "Residència", "Subvenció", "Beca", "Pitching"];
+  // cartell automàtic (sense cartell pujat): el comú del hub (H.cartellGen), amb el tipus a baix
+  const gen = d => H.cartellGen(d.titulo, d.classe);
+  const imgOGen = d => d.poster && d.poster[0] ? `<img src="${src(d.poster[0])}" alt="" loading="lazy" data-gen="${E(gen(d))}" onerror="this.outerHTML=this.dataset.gen;H.ajustaCartells()">` : gen(d);
+  const ajusta = () => H.ajustaCartells(el);
+  new ResizeObserver(() => ajusta()).observe(el);
   let obert = null, ver = 0;
   const labs = async pid => (await H.col("convocatoria")).filter(d => d.tipo === LAB && d.proyecto === pid);
 
@@ -44,10 +51,11 @@
     const l = (await labs(pid)).sort(ordre); if (v !== ver) return;
     const viu = l.filter(d => niv(d) !== NIV[3]), fora = l.filter(d => niv(d) === NIV[3]);
     const targeta = d => { const n = niv(d), q = (d.carpeta || []).length, sub = [n === NIV[0] && d.limite && "Límit " + dia(d.limite), n === NIV[1] && d.evento && "Resolució " + dia(d.evento), (d.demanen || []).length && n !== NIV[3] ? `${llestos(d)}/${d.demanen.length} llestos` : q ? q + (q > 1 ? " arxius" : " arxiu") : "Carpeta buida"].filter(Boolean).join(" · ");
-      return `<div class="pcar lbc lb-${n.k}" data-k="lbo" data-id="${E(d.id)}"><div class="pcim">${d.poster && d.poster[0] ? `<img src="${src(d.poster[0])}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:this.closest('.pcar').querySelector('.g b').textContent}))">` : `<span>${E(d.titulo || "Sense títol")}</span>`}</div>
+      return `<div class="pcar lbc lb-${n.k}" data-k="lbo" data-id="${E(d.id)}"><div class="pcim">${imgOGen(d)}</div>
         <div class="g"><b>${E(d.titulo || "Sense títol")}</b><small>${E(sub)}</small><div class="pcbt"><div class="pbar"><i style="width:${Math.round(n.f * 100)}%;background:var(--lbc)"></i></div><small class="pcfase">${E(nomNiv(d))}</small></div></div></div>` };
     el.innerHTML = `<div class="bar"><span class="em">Una carpeta per a cada laboratori o residència on presentes aquest projecte.</span><span style="flex:1"></span><button class="b" data-k="lbnou">+ Laboratori o residència</button></div>
       <div class="hl hlc">${l.length ? viu.map(targeta).join("") + (fora.length ? `<h2>Rebutjades <span>${fora.length}</span></h2>` + fora.map(targeta).join("") : "") : `<p class="em">Encara no n'hi ha cap. Prem «+ Laboratori o residència» per crear-ne la carpeta.</p>`}</div>`;
+    ajusta();
   }
 
   // ---------- Dins d'una carpeta ----------
@@ -96,10 +104,11 @@
     const d = obert, n = niv(d), ps = d.poster && d.poster[0];
     el.innerHTML = `<div class="bar tb"><button class="b2" data-k="lbtorna">← Laboratoris i residències</button><span style="flex:1"></span><button class="del" data-k="lbdel">Eliminar la carpeta</button></div>
       <div class="lbf">
-        <div class="lbpw"><label class="pcim lbpos lb-${n.k}" title="${ps ? "Canviar el cartell" : "Pujar el cartell"}">${ps ? `<img src="${src(ps)}" alt="">` : `<span>+ Cartell de la convocatòria</span>`}<input type="file" accept="image/*" data-k="lbpost" hidden></label>
-          ${ps ? `<button class="b2" data-k="lbqpost" style="margin-top:8px">Treure el cartell</button>` : ""}</div>
+        <div class="lbpw"><label class="pcim lbpos lb-${n.k}" title="${ps ? "Canviar el cartell" : "Pujar el cartell"}">${imgOGen(d)}<input type="file" accept="image/*" data-k="lbpost" hidden></label>
+          ${ps ? `<button class="b2" data-k="lbqpost" style="margin-top:8px">Treure el cartell</button>` : `<label class="b2 lbpup" style="margin-top:8px;cursor:pointer">Pujar el cartell<input type="file" accept="image/*" data-k="lbpost" hidden></label>`}</div>
         <div class="lbd">
           <textarea class="big lbtit" rows="1" data-f="titulo" placeholder="Nom del laboratori o la residència">${E(d.titulo || "")}</textarea>
+          <div class="seg lbcl" role="radiogroup" aria-label="Tipus">${CLS.concat(d.classe && !CLS.includes(d.classe) ? [d.classe] : []).map(c => `<button class="t ${d.classe === c ? "on" : ""}" role="radio" aria-checked="${d.classe === c}" data-k="lbcls" data-v="${E(c)}">${E(c)}</button>`).join("")}<button class="t lbcla" data-k="lbcls" data-v="">+ Altres</button></div>
           <div class="lbst" role="radiogroup" aria-label="Estat">${NIV.map(x => `<button class="lbs lb-${x.k} ${x === n ? "on" : ""}" role="radio" aria-checked="${x === n}" data-k="lbest" data-v="${x.k}">${E(x === NIV[3] && d.estado === "Descartat" ? "Descartada" : x.l)}</button>`).join("")}</div>
           <div class="pbar big lbbar"><i class="lb-${n.k}" style="width:${Math.round(n.f * 100)}%;background:var(--lbc)"></i></div>
           <div class="lbcamps">
@@ -112,7 +121,7 @@
       </div>
       ${demanen(d)}
       ${arxius(d)}`;
-    const tt = el.querySelector(".lbtit"); tt && alca(tt);
+    const tt = el.querySelector(".lbtit"); tt && alca(tt); ajusta();
   }
 
   const alca = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + "px" };
@@ -146,6 +155,7 @@
     }
     if (!d) return;
     if (k === "lbtorna") { obert = null; return llista() }
+    if (k === "lbcls") { let v = b.dataset.v; if (!v) { v = await H.pregunta("Quin tipus de convocatòria és?", ""); if (v == null || !String(v).trim()) return; v = String(v).trim() } d.classe = d.classe === v ? "" : v; await H.put(d, 1); return pinta() }
     if (k === "lbest") { const x = NIV.find(x => x.k === b.dataset.v); if (niv(d) === x) return; d.estado = x.est; await H.put(d, 1); return pinta() }
     if (k === "lbqpost" && await H.confirma("Treure el cartell?", { ok: "Treure", perill: 1 })) { (d.poster || []).forEach(x => H.api("DELETE", "archivo/" + x.id).catch(() => { })); d.poster = []; await H.put(d, 1); return pinta() }
     if (k === "lbq") { const a = d.carpeta[+b.dataset.i]; if (!a || !await H.confirma(`Treure «${a.nombre}» de la carpeta? No es pot desfer.`, { ok: "Treure", perill: 1 })) return; H.api("DELETE", "archivo/" + a.id).catch(() => { }); d.carpeta = d.carpeta.filter(x => x !== a); (d.demanen || []).forEach(q => { if (q.arxiu === a.id) delete q.arxiu }); await H.put(d, 1); pintaDem(); return pintaArx() }
@@ -161,7 +171,7 @@
   el.addEventListener("input", e => {
     const t = e.target, f = t.dataset.f; if (!obert || !f) return;
     if (t.dataset.dq) { obert.demanen[+t.dataset.dq][f] = t.value; return H.put(obert) }
-    if (f === "titulo") { t.value = t.value.replace(/\n/g, " "); alca(t) }
+    if (f === "titulo") { t.value = t.value.replace(/\n/g, " "); alca(t); const g = el.querySelector(".lbpos .lbgt"); if (g) { g.textContent = t.value || "Sense títol"; ajusta() } }
     obert[f] = t.value; H.put(obert);
     if (f === "web") { const a = t.parentNode.querySelector("a"); a.href = H.url(t.value); a.hidden = !t.value }
   });
@@ -194,6 +204,6 @@
 
   window.addEventListener("hub-sec", e => { if (e.detail !== "labs") return; if (obert && obert.proyecto === H.pj()) return obre(obert.id); obert = null; llista() });
   H.onChange(() => { if (!el.hidden && !obert) llista() });
-  window.LABS = { obre };
+  window.LABS = { obre, ajusta };
   if (!el.hidden) llista();
 })();

@@ -28,7 +28,7 @@
   function resumAcabat(p) {
     const img = p.poster && p.poster[0] ? `/api/archivo/${p.poster[0].id}` : "", u = (p.pk || {}).trailer || (p.web || {}).video || "", vd = H.video(u), st = p.stills || [];
     el.innerHTML = `<div class="prcap">
-        <div class="prpos" data-k="edita" title="Editar la fitxa">${img ? `<img src="${img}" alt="">` : `<span>${E(p.titulo || "Sense títol")}</span>`}</div>
+        <div class="prpos" data-k="edita" title="Editar la fitxa">${img ? `<img src="${img}" alt="">` : H.cartellGen(p.titulo, H.etqProj(p))}</div>
         <div style="min-width:0;flex:1">
           ${p.logline ? `<p class="prlog">${E(p.logline)}</p>` : ""}
           <div class="ls" style="margin:10px 0 0">${[p.categoria, ...H.rols(p), p.estado, p.anio].filter(Boolean).map(x => `<span class="chip">${E(x)}</span>`).join("")}</div>
@@ -55,7 +55,7 @@
     const targ = (pt, t, n, s) => `<div class="card prs" data-pt="${pt}" style="cursor:pointer"><h3>${t}</h3><div class="pn">${n}</div><small class="em">${E(s || "")}</small></div>`;
     const img = p.poster && p.poster[0] ? `/api/archivo/${p.poster[0].id}` : "";
     el.innerHTML = `<div class="prcap">
-        <div class="prpos" data-k="edita" title="Editar la fitxa">${img ? `<img src="${img}" alt="">` : `<span>${E(p.titulo || "Sense títol")}</span>`}</div>
+        <div class="prpos" data-k="edita" title="Editar la fitxa">${img ? `<img src="${img}" alt="">` : H.cartellGen(p.titulo, H.etqProj(p))}</div>
         <div style="min-width:0;flex:1">
           ${p.logline ? `<p class="prlog">${E(p.logline)}</p>` : `<p class="em">Encara no té logline.</p>`}
           <div class="ls" style="margin:10px 0 0">${[p.categoria, ...H.rols(p), p.estado, p.anio].filter(Boolean).map(x => `<span class="chip">${E(x)}</span>`).join("")}</div>
