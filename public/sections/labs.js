@@ -13,7 +13,11 @@
     { k: "a", l: "Acceptada", est: "Seleccionat", f: 1 },
     { k: "r", l: "Rebutjada", est: "Rebutjat", f: 1 }
   ];
-  const niv = d => ["Seleccionat", "Premiat"].includes(d.estado) ? NIV[2] : ["Rebutjat", "Descartat"].includes(d.estado) ? NIV[3] : d.estado === "Presentat" ? NIV[1] : NIV[0];
+  // cap estat triat (5 des. 2026): convocatòries que encara no han obert i que Pablo ja va preparant. Valor «Sense obrir»:
+  // no és «Per presentar», així no surten com a terminis a Avui, al calendari ni al resum diari
+  const CAP = { k: "n", l: "Encara no oberta", est: "Sense obrir", f: 0 };
+  const ORDRE = [NIV[0], NIV[1], NIV[2], CAP, NIV[3]];
+  const niv = d => d.estado === CAP.est ? CAP : ["Seleccionat", "Premiat"].includes(d.estado) ? NIV[2] : ["Rebutjat", "Descartat"].includes(d.estado) ? NIV[3] : d.estado === "Presentat" ? NIV[1] : NIV[0];
   const nomNiv = d => d.estado === "Descartat" ? "Descartada" : niv(d).l;
   const src = a => "/api/archivo/" + a.id;
   const mida = n => !n ? "" : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1).replace(".", ",") + " MB";
@@ -28,7 +32,7 @@
   const tip = a => { const x = ext(a.nombre), t = TIP.find(([r]) => r.test(x)); return { e: t ? (t[1] || x.toUpperCase().slice(0, 4)) : (x.toUpperCase().slice(0, 4) || "ARX"), c: t ? t[2] : "#8e8e93" } };
   const visible = a => /^(image\/|application\/pdf|video\/|audio\/)/.test(a.tipo || "") || ["pdf", "jpg", "jpeg", "png", "gif", "webp", "mp4", "mov", "mp3", "wav"].includes(ext(a.nombre));
   const dia = d => d ? new Date(d + "T12:00:00").toLocaleDateString("ca-ES", { day: "numeric", month: "short" }).replace(/\.$/, "") : "";
-  const ordre = (a, b) => NIV.indexOf(niv(a)) - NIV.indexOf(niv(b)) || (a.limite || "9").localeCompare(b.limite || "9") || (a.titulo || "").localeCompare(b.titulo || "");
+  const ordre = (a, b) => ORDRE.indexOf(niv(a)) - ORDRE.indexOf(niv(b)) || (a.limite || "9").localeCompare(b.limite || "9") || (a.titulo || "").localeCompare(b.titulo || "");
 
   // tipus de convocatòria (camp `classe`), surt a baix del cartell automàtic
   const CLS = ["Laboratori", "Residència", "Subvenció", "Beca", "Pitching"];
@@ -110,6 +114,7 @@
           <textarea class="big lbtit" rows="1" data-f="titulo" placeholder="Nom del laboratori o la residència">${E(d.titulo || "")}</textarea>
           <div class="seg lbcl" role="radiogroup" aria-label="Tipus">${CLS.concat(d.classe && !CLS.includes(d.classe) ? [d.classe] : []).map(c => `<button class="t ${d.classe === c ? "on" : ""}" role="radio" aria-checked="${d.classe === c}" data-k="lbcls" data-v="${E(c)}">${E(c)}</button>`).join("")}<button class="t lbcla" data-k="lbcls" data-v="">+ Altres</button></div>
           <div class="lbst" role="radiogroup" aria-label="Estat">${NIV.map(x => `<button class="lbs lb-${x.k} ${x === n ? "on" : ""}" role="radio" aria-checked="${x === n}" data-k="lbest" data-v="${x.k}">${E(x === NIV[3] && d.estado === "Descartat" ? "Descartada" : x.l)}</button>`).join("")}</div>
+          <small class="em lbsth">${n === CAP ? "Cap estat triat: encara no és oberta. Tria'n un quan obri." : "Torna a clicar l'estat triat per desmarcar-lo si encara no és oberta."}</small>
           <div class="pbar big lbbar"><i class="lb-${n.k}" style="width:${Math.round(n.f * 100)}%;background:var(--lbc)"></i></div>
           <div class="lbcamps">
             <div><label>Data límit</label><input type="date" data-f="limite" value="${E(d.limite || "")}"></div>
@@ -156,7 +161,8 @@
     if (!d) return;
     if (k === "lbtorna") { obert = null; return llista() }
     if (k === "lbcls") { let v = b.dataset.v; if (!v) { v = await H.pregunta("Quin tipus de convocatòria és?", ""); if (v == null || !String(v).trim()) return; v = String(v).trim() } d.classe = d.classe === v ? "" : v; await H.put(d, 1); return pinta() }
-    if (k === "lbest") { const x = NIV.find(x => x.k === b.dataset.v); if (niv(d) === x) return; d.estado = x.est; await H.put(d, 1); return pinta() }
+    // tornar a clicar l'estat triat el desmarca (cap estat: encara no oberta)
+    if (k === "lbest") { const x = NIV.find(x => x.k === b.dataset.v); d.estado = niv(d) === x ? CAP.est : x.est; await H.put(d, 1); return pinta() }
     if (k === "lbqpost" && await H.confirma("Treure el cartell?", { ok: "Treure", perill: 1 })) { (d.poster || []).forEach(x => H.api("DELETE", "archivo/" + x.id).catch(() => { })); d.poster = []; await H.put(d, 1); return pinta() }
     if (k === "lbq") { const a = d.carpeta[+b.dataset.i]; if (!a || !await H.confirma(`Treure «${a.nombre}» de la carpeta? No es pot desfer.`, { ok: "Treure", perill: 1 })) return; H.api("DELETE", "archivo/" + a.id).catch(() => { }); d.carpeta = d.carpeta.filter(x => x !== a); (d.demanen || []).forEach(q => { if (q.arxiu === a.id) delete q.arxiu }); await H.put(d, 1); pintaDem(); return pintaArx() }
     if (k === "lbqs") { (d.demanen = d.demanen || []).push({ id: H.uid("q").split(":").pop(), nom: b.dataset.v, pag: "", fet: false }); H.put(d, 1); pintaDem(); const l = el.querySelectorAll(b.dataset.v ? ".lbqp" : ".lbqn"); l.length && l[l.length - 1].focus(); return }

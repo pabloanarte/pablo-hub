@@ -1,7 +1,7 @@
 // Festivals i convocatòries (labs i residències). Las fechas límite salen en el calendario de Tareas.
 (() => {
   const EST = ["Per presentar", "Presentat", "Seleccionat", "Premiat", "Rebutjat", "Descartat"];
-  const CE = { "Per presentar": "#ff9f0a", "Presentat": "#0a84ff", "Seleccionat": "#30b27a", "Premiat": "#c9a227", "Rebutjat": "#8e8e93", "Descartat": "#c7c7cc" };
+  const CE = { "Per presentar": "#ff9f0a", "Presentat": "#0a84ff", "Seleccionat": "#30b27a", "Premiat": "#c9a227", "Rebutjat": "#8e8e93", "Descartat": "#c7c7cc", "Sense obrir": "#aeaeb2" };
   let PS = {}, LL = new Set(); // LL: ids dels llargs (els seus labs s'obren a la pestanya «Laboratoris i residències») // id del projecte → títol, per mostrar-lo a cada festival
   const carregaPS = () => H.col("proyecto").then(l => { const n = {}; l.forEach(p => n[p.id] = p.titulo || ""); LL = new Set(l.filter(p => p.categoria === "Llarg").map(p => p.id)); const canvi = JSON.stringify(n) !== JSON.stringify(PS); PS = n; if (canvi && col) col.pintar() });
   const col = H.coleccion({
@@ -12,7 +12,7 @@
     campos: [
       { f: "titulo", tipo: "titulo", ph: "Nom" },
       { f: "tipo", l: "Tipus", tipo: "pills", op: ["Festival", "Lab / residència"] },
-      { f: "estado", l: "Estat", tipo: "pills", op: EST, col: CE },
+      { f: "estado", l: "Estat", tipo: "pills", op: EST, opsDoc: d => d.tipo === "Lab / residència" ? ["Sense obrir", ...EST] : EST, col: CE },
       { f: "limite", l: "Data límit", tipo: "date" },
       { f: "evento", l: "Data del festival o resolució", tipo: "date" },
       { f: "proyecto", l: "Projecte", tipo: "proyecto" },
@@ -32,8 +32,8 @@
       { f: "notas", l: "Notes", tipo: "textarea" }
     ],
     orden: (a, b) => (a.limite || a.evento || "9").localeCompare(b.limite || b.evento || "9") || (a.titulo || "").localeCompare(b.titulo || ""),
-    grupos: l => [["Per presentar", l.filter(d => !d.estado || d.estado === "Per presentar")], ["Sense decidir", l.filter(d => d.estado === "Presentat")], ["Premiats", l.filter(d => d.estado === "Premiat" || (d.estado === "Seleccionat" && d.premi))], ["Seleccionats", l.filter(d => d.estado === "Seleccionat" && !d.premi)], ["Rebutjats", l.filter(d => d.estado === "Rebutjat")], ["Descartats", l.filter(d => d.estado === "Descartat")]],
-    fila: d => { const nec = (d.necessitats || []).filter(x => !(d.enviat || []).includes(x)); return { t: d.titulo, s: [PS[d.proyecto], d.estado === "Per presentar" && d.limite && "Límit " + H.fecha(d.limite), d.premi || (d.estado !== "Per presentar" && d.estado), d.plataforma, [].concat(d.classe || []).join(", "), d.estado !== "Rebutjat" && d.estado !== "Descartat" && nec.length && "Falta: " + nec.join(", ")].filter(Boolean).join(" · "), c: CE[d.estado] } }
+    grupos: l => [["Per presentar", l.filter(d => !d.estado || d.estado === "Per presentar")], ["Encara no obertes", l.filter(d => d.estado === "Sense obrir")], ["Sense decidir", l.filter(d => d.estado === "Presentat")], ["Premiats", l.filter(d => d.estado === "Premiat" || (d.estado === "Seleccionat" && d.premi))], ["Seleccionats", l.filter(d => d.estado === "Seleccionat" && !d.premi)], ["Rebutjats", l.filter(d => d.estado === "Rebutjat")], ["Descartats", l.filter(d => d.estado === "Descartat")]],
+    fila: d => { const nec = (d.necessitats || []).filter(x => !(d.enviat || []).includes(x)); return { t: d.titulo, s: [PS[d.proyecto], d.estado === "Per presentar" && d.limite && "Límit " + H.fecha(d.limite), d.premi || (d.estado !== "Per presentar" && (d.estado === "Sense obrir" ? "Encara no oberta" : d.estado)), d.plataforma, [].concat(d.classe || []).join(", "), d.estado !== "Rebutjat" && d.estado !== "Descartat" && nec.length && "Falta: " + nec.join(", ")].filter(Boolean).join(" · "), c: CE[d.estado] } }
   });
 
   carregaPS(); H.onChange(carregaPS);
