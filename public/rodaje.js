@@ -87,7 +87,7 @@ window.R = (() => {
           c.alignment = { vertical: "middle", horizontal: (h.cols[i - 1] || {}).izq ? "left" : "center", wrapText: true }; c.font = { size: 9 }; c.border = borde;
           const col = (f.colores || {})[i - 1] || f.color; if (col) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: argb(col) } };
         });
-        r.height = f.img ? 64 : Math.max(20, 13 * Math.ceil(Math.max(...f.celdas.map((v, i) => String(v || "").length / Math.max(6, ((h.cols[i] || {}).w || 14) * 1.1)), 1)));
+        r.height = f.alt || (f.img ? 64 : Math.max(20, 13 * Math.ceil(Math.max(...f.celdas.map((v, i) => String(v || "").length / Math.max(6, ((h.cols[i] || {}).w || 14) * 1.1)), 1))));
         if (f.img) try {
           const rs = await fetch(imgUrl(f.img)), t = rs.headers.get("content-type") || "", b = await rs.arrayBuffer();
           const ext = /png/.test(t) ? "png" : /gif/.test(t) ? "gif" : "jpeg", id = wb.addImage({ buffer: b, extension: ext });
@@ -111,15 +111,15 @@ window.R = (() => {
   const L = {
     ca: { c_num: "Pl.", c_sujeto: "Subjecte", c_escala: "Escala", c_angulo: "Angulació vertical", c_posicion: "Angulació horitzontal", c_mov: "Moviment", c_soporte: "Suport", c_lente: "Òptica", c_sonido: "So", c_fps: "FPS", c_desc: "Descripció", c_accion: "Acció / diàleg", c_notas: "Notes", c_set: "Set", c_dur: "Min. rodatge", c_img: "Imatge",
       p_esc: "Esc.", p_mov: "Mov. càmera", p_personajes: "Personatges", p_vestuario: "Vestuari", p_notas: "FX / notes", p_dur: "Durada (min)", p_img: "Ref.", p_angulo: "Angulació vertical", horario: "Horari", hora: "Hora",
-      gt: "GUIÓ TÈCNIC", pdr: "PLA DE RODATGE", jornada: "JORNADA", set: "SET", proceso: "PROCÉS", comida: "DINAR", wrap: "WRAP", ready: "READY TO SHOOT", esc: "ESC", pags: "pàg.", ad: "AD",
+      gt: "GUIÓ TÈCNIC", pdr: "PLA DE RODATGE", pdrg: "Pla de rodatge general", jornada: "JORNADA", set: "SET", proceso: "PROCÉS", comida: "DINAR", wrap: "WRAP", ready: "READY TO SHOOT", esc: "ESC", pags: "pàg.", ad: "AD",
       t_tarea: "Tasca", t_dep: "Departament", t_ini: "Inici", t_fin: "Fi", t_dias: "Dies", t_estado: "Estat", t_resp: "Responsable", t_proy: "Projecte", sin_dep: "Sense departament", pre: "Calendari de preproducció", post: "Calendari de postproducció" },
     es: { c_num: "Pl.", c_sujeto: "Sujeto", c_escala: "Escala", c_angulo: "Angulación vertical", c_posicion: "Angulación horizontal", c_mov: "Movimiento", c_soporte: "Soporte", c_lente: "Lente", c_sonido: "Sonido", c_fps: "FPS", c_desc: "Descripción", c_accion: "Acción / diálogo", c_notas: "Notas", c_set: "Set", c_dur: "Min. rodaje", c_img: "Imagen",
       p_esc: "Esc.", p_mov: "Mov. cámara", p_personajes: "Personajes", p_vestuario: "Vestuario", p_notas: "FX / notas", p_dur: "Duración (min)", p_img: "Ref.", p_angulo: "Angulación vertical", horario: "Horario", hora: "Hora",
-      gt: "GUION TÉCNICO", pdr: "PLAN DE RODAJE", jornada: "JORNADA", set: "SET", proceso: "PROCESO", comida: "COMIDA", wrap: "WRAP", ready: "READY TO SHOOT", esc: "ESC", pags: "págs.", ad: "AD",
+      gt: "GUION TÉCNICO", pdr: "PLAN DE RODAJE", pdrg: "Plan de rodaje general", jornada: "JORNADA", set: "SET", proceso: "PROCESO", comida: "COMIDA", wrap: "WRAP", ready: "READY TO SHOOT", esc: "ESC", pags: "págs.", ad: "AD",
       t_tarea: "Tarea", t_dep: "Departamento", t_ini: "Inicio", t_fin: "Fin", t_dias: "Días", t_estado: "Estado", t_resp: "Responsable", t_proy: "Proyecto", sin_dep: "Sin departamento", pre: "Calendario de preproducción", post: "Calendario de postproducción" },
     en: { c_num: "Shot", c_sujeto: "Subject", c_escala: "Shot size", c_angulo: "Vertical angle", c_posicion: "Horizontal angle", c_mov: "Movement", c_soporte: "Equipment", c_lente: "Lens", c_sonido: "Sound", c_fps: "FPS", c_desc: "Description", c_accion: "Action / dialogue", c_notas: "Notes", c_set: "Set", c_dur: "Shooting min.", c_img: "Image",
       p_esc: "Sc.", p_mov: "Camera move", p_personajes: "Characters", p_vestuario: "Wardrobe", p_notas: "FX / notes", p_dur: "Duration (min)", p_img: "Ref.", p_angulo: "Vertical angle", horario: "Block", hora: "Time",
-      gt: "SHOT LIST", pdr: "SHOOTING SCHEDULE", jornada: "DAY", set: "SET", proceso: "PROCESS", comida: "LUNCH", wrap: "WRAP", ready: "READY TO SHOOT", esc: "SC", pags: "pp.", ad: "AD",
+      gt: "SHOT LIST", pdr: "SHOOTING SCHEDULE", pdrg: "General shooting schedule", jornada: "DAY", set: "SET", proceso: "PROCESS", comida: "LUNCH", wrap: "WRAP", ready: "READY TO SHOOT", esc: "SC", pags: "pp.", ad: "AD",
       t_tarea: "Task", t_dep: "Department", t_ini: "Start", t_fin: "End", t_dias: "Days", t_estado: "Status", t_resp: "Owner", t_proy: "Project", sin_dep: "No department", pre: "Pre-production schedule", post: "Post-production schedule" }
   };
   // valors (departaments, estats, moment del dia) en castellà i anglès

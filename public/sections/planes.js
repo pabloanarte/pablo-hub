@@ -93,7 +93,7 @@
     const d = D(), hs = horas(d), bl = bloques(d, hs), pl = d.filas.filter(f => f.tipo === "plano"), n = COLS.length + 3;
     const fin = hs.length ? hs.at(-1).fin : aMin(d.ready);
     el.innerHTML = `<div class="bar tb"><button class="b2" data-k="volver">← Plans de rodatge</button><input data-d="titulo" value="${E(doc.titulo || "")}" placeholder="Títol" style="max-width:300px;font-weight:700"><input data-d="ad" value="${E(doc.ad || "")}" placeholder="AD i telèfon" style="max-width:240px"><label class="hj" title="Hores de rodatge per jornada: el resum es posa en vermell si una jornada en passa"><input data-d="horas" type="number" min="1" step="0.5" value="${E(doc.horas || "")}" placeholder="10" style="width:72px">h per jornada</label></div>
-      <div class="bar tb"><button class="b" data-k="cit">Full de citació</button>${doc.gt ? `<button class="b2" data-k="regen">Regenerar des del guió</button>` : ""}<span style="flex:1"></span>${R.selLang()}<button class="b2" data-k="pdf">PDF</button><button class="b2" data-k="xls">Excel</button></div>
+      <div class="bar tb"><button class="b" data-k="cit">Full de citació</button><button class="b2" data-k="gral">Pla general</button>${doc.gt ? `<button class="b2" data-k="regen">Regenerar des del guió</button>` : ""}<span style="flex:1"></span>${R.selLang()}<button class="b2" data-k="pdf">PDF</button><button class="b2" data-k="xls">Excel</button></div>
       <div class="tabs">${doc.dias.map((x, i) => { const n = x.filas.filter(f => f.tipo === "plano").length; return `<button class="t ${i === dia ? "on" : ""}" data-k="dia" data-i="${i}">Jornada ${i + 1}<small>${x.fecha ? " " + H.fecha(x.fecha) : ""}</small><small class="n">${n} ${n === 1 ? "pla" : "plans"}${x.lugar ? " · " + E(x.lugar.split(",")[0]) : ""}</small></button>` }).join("")}<button class="t" data-k="adddia">+ Jornada</button></div>
       <div class="dhead2"><div><label>Data</label><input type="date" data-j="fecha" value="${E(d.fecha || "")}"></div><div><label>Ready to shoot</label><input type="time" data-j="ready" value="${E(d.ready || "09:00")}"></div>
       <div><label>Localització / adreça</label><input data-j="lugar" value="${E(d.lugar || "")}"></div><div><label>Citacions (una per línia)</label><textarea data-j="calls" rows="${Math.max(1, (d.calls || "").split("\n").length)}">${E(d.calls || "")}</textarea></div></div>
@@ -149,8 +149,9 @@
     if (k === "ver") window.open(b.src, "_blank");
     if (k === "pdf") exportarPDF();
     if (k === "cit") return CIT.obre(doc, dia, () => pintar());
+    if (k === "gral") return PGEN.obre(doc, () => pintar());
     if (k === "xls") exportarExcel();
-    if (k === "regen") { const g = (await H.col("gt")).find(x => x.id === doc.gt); if (!g) return H.toast("No trobo el guió tècnic"); if (await H.confirma("Es refarà tot el pla des del guió tècnic i perdràs els canvis fets a mà. Continuar?")) { generar(g.id); regenerando = doc } }
+    if (k === "regen") { const g = (await H.col("gt")).find(x => x.id === doc.gt); if (!g) return H.toast("No trobo el guió tècnic"); if (await H.confirma("Es refarà tot el pla des del guió tècnic i perdràs els canvis fets a mà (també els del pla general). Continuar?")) { generar(g.id); regenerando = doc } }
     if (k === "pend") {
       const g = (await H.col("gt")).find(x => x.id === doc.gt); if (!g) return;
       const ya = new Set(doc.dias.flatMap(d => d.filas.map(f => f.ref))), l = g.escenas.flatMap(e => e.planos.map(p => ({ p, e }))).filter(x => !ya.has(x.p.id));
