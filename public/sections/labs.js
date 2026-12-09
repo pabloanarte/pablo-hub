@@ -41,6 +41,8 @@
   const imgOGen = d => d.poster && d.poster[0] ? `<img src="${src(d.poster[0])}" alt="" loading="lazy" data-gen="${E(gen(d))}" onerror="this.outerHTML=this.dataset.gen;H.ajustaCartells()">` : gen(d);
   const ajusta = () => H.ajustaCartells(el);
   new ResizeObserver(() => ajusta()).observe(el);
+  // enllaços de la carpeta (10 des. 2026): web de la convocatòria, bases i inscripció
+  const ENLL = [["web", "Web"], ["bases", "Bases"], ["inscripcio", "Inscripció"]];
   let obert = null, ver = 0;
   const labs = async pid => (await H.col("convocatoria")).filter(d => d.tipo === LAB && d.proyecto === pid);
 
@@ -120,7 +122,7 @@
             <div><label>Data límit</label><input type="date" data-f="limite" value="${E(d.limite || "")}"></div>
             <div><label>Resolució</label><input type="date" data-f="evento" value="${E(d.evento || "")}"></div>
           </div>
-          <label>Web o bases</label><div class="row"><input data-f="web" value="${E(d.web || "")}" placeholder="https://"><a class="ln" target="_blank" rel="noopener" href="${E(H.url(d.web || ""))}" ${d.web ? "" : "hidden"}>Obrir</a></div>
+          ${ENLL.map(([f, l]) => `<label>${l}</label><div class="row"><input data-f="${f}" value="${E(d[f] || "")}" placeholder="https://"><a class="ln" target="_blank" rel="noopener" href="${E(H.url(d[f] || ""))}" ${d[f] ? "" : "hidden"}>Obrir</a></div>`).join("")}
           <label>Notes</label><textarea data-f="notas" rows="3" placeholder="Què demanen, contactes, com ha anat…">${E(d.notas || "")}</textarea>
         </div>
       </div>
@@ -179,7 +181,7 @@
     if (t.dataset.dq) { obert.demanen[+t.dataset.dq][f] = t.value; return H.put(obert) }
     if (f === "titulo") { t.value = t.value.replace(/\n/g, " "); alca(t); const g = el.querySelector(".lbpos .lbgt"); if (g) { g.textContent = t.value || "Sense títol"; ajusta() } }
     obert[f] = t.value; H.put(obert);
-    if (f === "web") { const a = t.parentNode.querySelector("a"); a.href = H.url(t.value); a.hidden = !t.value }
+    if (ENLL.some(x => x[0] === f)) { const a = t.parentNode.querySelector("a"); a.href = H.url(t.value); a.hidden = !t.value }
   });
   el.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.classList.contains("lbtit")) { e.preventDefault(); e.target.blur() } });
   window.addEventListener("resize", () => { const t = el.querySelector(".lbtit"); t && alca(t) });
