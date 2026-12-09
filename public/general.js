@@ -94,15 +94,16 @@ window.PGEN = (() => {
   const RNG = [["Barra de la jornada", [["capMida", "Mida del text", 9, 20, .2, "pt"]]],
     ["Quadrícula", [["gruix", "Gruix de les línies", 0, 4, .25, "px"], ["ampla", "Amplada de la taula", 50, 100, 1, "%"], ["colH", "Amplada de la columna d'hores", 8, 40, 1, "%"], ["alt", "Alçada de les files", 0, 24, 1, "px"], ["esp", "Espai entre línies d'una escena", 0, 30, 1, "px"]]],
     ["Textos", [["mida", "Mida del text", 8, 16, .5, "pt"]]]];
-  const vars = () => { const e = S(); return `--pgcb:${e.capBg || "transparent"};--pgct:${e.capTx};--pgcm:${e.capMida}pt;--pgv:${e.vora};--pgg:${e.gruix}px;--pga:${e.ampla}%;--pgch:${e.colH}%;--pgp:${e.alt}px;--pge:${e.esp}px;--pgm:${e.mida}pt;--pgh:${e.hora};--pgk:${e.cap};--pgl:${e.plans};--pgn:${e.nums};--pgr:${e.pers};--pgf:${e.franja};--pgfb:${e.franjaBg || "transparent"};--pgd:${e.dinar};--pgdb:${e.dinarBg || "transparent"}` };
+  const clar = c => { const m = String(c || "").match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); return !m || (.299 * parseInt(m[1], 16) + .587 * parseInt(m[2], 16) + .114 * parseInt(m[3], 16)) > 150 };
+  const vars = () => { const e = S(); return `--pgcs:${clar(e.capTx) ? "dark" : "light"};--pgcb:${e.capBg || "transparent"};--pgct:${e.capTx};--pgcm:${e.capMida}pt;--pgv:${e.vora};--pgg:${e.gruix}px;--pga:${e.ampla}%;--pgch:${e.colH}%;--pgp:${e.alt}px;--pge:${e.esp}px;--pgm:${e.mida}pt;--pgh:${e.hora};--pgk:${e.cap};--pgl:${e.plans};--pgn:${e.nums};--pgr:${e.pers};--pgf:${e.franja};--pgfb:${e.franjaBg || "transparent"};--pgd:${e.dinar};--pgdb:${e.dinarBg || "transparent"}` };
   const aplica = () => { const p = el.querySelector(".pgpap"); if (p) p.style.cssText = vars() };
   const panell = () => { const e = S(); return `<div class="card pgest"${obert ? "" : " hidden"}><div class="pgeg">
     ${COLS.map(([t, l]) => `<div><h4>${t}</h4>${l.map(([k, n, buit]) => `<div class="pger"><span>${n}</span><button class="pgsw${e[k] ? "" : " buit"}" data-g="col" data-k="${k}"${buit ? " data-buit=1" : ""} style="--c:${e[k] || "transparent"}" title="${n}"></button></div>`).join("")}
       ${(RNG.find(r => r[0] === t) || [0, []])[1].map(([k, n, a, b, st, u]) => `<div class="pger pgrn"><span>${n}</span><input type="range" data-ge="${k}" min="${a}" max="${b}" step="${st}" value="${e[k]}"><output>${String(e[k]).replace(".", ",")} ${u}</output></div>`).join("")}</div>`).join("")}
-    </div><div class="ls" style="margin-top:12px"><button class="b2" data-g="estdef">Fer-lo servir als plans nous</button><button class="b2" data-g="estorig">Tornar a l'estil original</button>${defecte ? `<button class="b2" data-g="estdesa">Posar el meu estil per defecte</button>` : ""}</div></div>` };
+    </div><div class="ls" style="margin-top:12px"><button class="b2" data-g="estdef">Fer-lo servir als plans nous</button><button class="b2" data-g="estorig">Tornar a l'estil original</button>${defecte ? `<button class="b2" data-g="estdesa">Aplicar el meu estil per defecte</button>` : ""}</div></div>` };
   function paleta(b) {
-    document.querySelector(".pgpal")?.remove();
-    const k = b.dataset.k, e = S(), p = document.createElement("div"); p.className = "pgpal";
+    const ja = document.querySelector(".pgpal"); if (ja) { const mat = ja.dataset.k === b.dataset.k; ja.remove(); if (mat) return }
+    const k = b.dataset.k, e = S(), p = document.createElement("div"); p.className = "pgpal"; p.dataset.k = k;
     p.innerHTML = `<div class="pgpg">${PAL.map(c => `<button data-pc="${c}" style="--c:${c}" class="${(e[k] || "").toLowerCase() === c ? "sel" : ""}" title="${c}"></button>`).join("")}</div>
       <div class="pgph">${b.dataset.buit ? `<button class="b2" data-pc="">Sense color</button>` : ""}<input value="${E(e[k] || "")}" placeholder="#000000" maxlength="7" spellcheck="false"></div>`;
     document.body.appendChild(p);
@@ -110,7 +111,11 @@ window.PGEN = (() => {
     const posa = v => { g.estil = { ...S(), [k]: v }; save(); aplica(); b.style.setProperty("--c", v || "transparent"); b.classList.toggle("buit", !v); p.querySelectorAll("[data-pc]").forEach(x => x.classList.toggle("sel", x.dataset.pc && x.dataset.pc === v)) };
     p.addEventListener("click", ev => { const c = ev.target.closest("[data-pc]"); if (c) { posa(c.dataset.pc); p.querySelector("input").value = c.dataset.pc; if (!c.dataset.pc) p.remove() } });
     p.querySelector("input").addEventListener("input", ev => { const v = ev.target.value.trim(); if (/^#?[0-9a-f]{6}$/i.test(v)) posa((v[0] === "#" ? v : "#" + v).toLowerCase()) });
-    setTimeout(() => { const fora = ev => { if (!p.contains(ev.target) && ev.target !== b) { p.remove(); document.removeEventListener("pointerdown", fora, true) } }; document.addEventListener("pointerdown", fora, true) });
+    setTimeout(() => {
+      const tanca = () => { p.remove(); document.removeEventListener("pointerdown", fora, true); document.removeEventListener("keydown", esc, true); window.removeEventListener("hashchange", tanca) };
+      const fora = ev => { if (!p.contains(ev.target) && !b.contains(ev.target)) tanca() }, esc = ev => { if (ev.key === "Escape") { ev.stopPropagation(); tanca() } };
+      document.addEventListener("pointerdown", fora, true); document.addEventListener("keydown", esc, true); window.addEventListener("hashchange", tanca);
+    });
   }
 
   // ---------- editor ----------
@@ -217,11 +222,11 @@ window.PGEN = (() => {
   .pgt td{border:var(--pgg) solid var(--pgv);padding:calc(var(--pgp) - 4px) 4px;vertical-align:middle;text-align:center}.pgt td.pgc{border:0;text-align:left;padding:0 0 0 6px;white-space:nowrap}
   .pgt .pgcap td{border:0;padding:0}.pgt .pgcap td:first-child{border-bottom:var(--pgg) solid var(--pgv)}.pgt .pgcap td:nth-child(2){background:var(--pgcb);color:var(--pgct);border:var(--pgg) solid var(--pgv);padding:4px 6px}
   .pgcd{font-weight:700;font-size:var(--pgcm);min-height:18px}.pgce{display:flex;gap:6px;justify-content:center;align-items:center;margin-top:4px;flex-wrap:wrap}.pgce span{font-size:12px;opacity:.8}
-  .pgce input{width:62px;background:color-mix(in srgb,currentColor 14%,transparent);border:0;color:inherit;border-radius:6px;padding:3px 6px;font-size:12px;text-align:center;min-height:0;height:24px;color-scheme:dark}.pgce input[type=date]{width:130px}.pgce input::placeholder{color:currentColor;opacity:.8}
+  .pgce input{width:62px;background:color-mix(in srgb,currentColor 14%,transparent);border:0;color:inherit;border-radius:6px;padding:3px 6px;font-size:12px;text-align:center;min-height:0;height:24px;color-scheme:var(--pgcs)}.pgce input[type=date]{width:130px}.pgce input::placeholder{color:currentColor;opacity:.8}
   .pgi{display:block;width:100%;resize:none;overflow:hidden;line-height:1.3;border:0;background:transparent;text-align:center;font:inherit;font-size:var(--pgm);color:#000;padding:3px 4px;border-radius:5px;min-height:0;box-shadow:none}.pgi:hover{background:#f2f2f7}.pgi:focus{background:#eef4ff;outline:none}
   .pgi::placeholder{color:#b0b0b5}.pgi.pgb{font-weight:700}.pgi.pgit{font-style:italic}.pge .pgx .pgi+.pgi{margin-top:max(0px,calc(var(--pge) - 6px))}.pgf .pgx .pgi{padding:9px 4px}.pgh .pgi{font-size:calc(var(--pgm) * .95);color:var(--pgh)}
   .pge .pgi[data-gf=cap]{color:var(--pgk)}.pge .pgi[data-gf=plans]{color:var(--pgl)}.pge .pgi[data-gf=nums]{color:var(--pgn)}.pge .pgi[data-gf=pers]{color:var(--pgr)}
-  .pgf td.pgx{background:var(--pgfb)}.pgf .pgi{color:var(--pgf)}.pgf:has(.pgi.pgb) td.pgx{background:var(--pgdb)}.pgf .pgi.pgb{color:var(--pgd)}
+  .pgf td.pgx{background:var(--pgfb)}.pgf .pgx .pgi{color:var(--pgf)}.pgf:has(.pgi.pgb) td.pgx{background:var(--pgdb)}.pgf .pgx .pgi.pgb{color:var(--pgd)}
   .pgest{margin:0 0 16px}.pgest[hidden]{display:none}.pgeg{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px 28px}.pgeg h4{margin:4px 0 8px;font-size:13px;font-weight:600;color:var(--ink2)}
   .pger{display:flex;align-items:center;gap:10px;min-height:34px;font-size:14px}.pger>span{flex:1}.pgrn{display:grid;grid-template-columns:1fr auto;gap:0 10px;min-height:0;margin:4px 0 6px}.pgrn input{grid-column:1/-1;grid-row:2;width:100%;accent-color:var(--tint,var(--ink));margin:2px 0 0}.pgrn output{font-size:12px;color:var(--ink2);text-align:right;font-variant-numeric:tabular-nums}
   .pgsw{width:30px;height:22px;border-radius:7px;border:1px solid var(--sep,var(--bd));background:var(--c);cursor:pointer;flex:none}.pgsw.buit{background:linear-gradient(135deg,transparent 46%,#ff3b30 46% 54%,transparent 54%),#fff}
@@ -230,7 +235,7 @@ window.PGEN = (() => {
   .pgph{display:flex;gap:8px;margin-top:10px}.pgph input{flex:1;min-width:0;font-family:ui-monospace,monospace;text-transform:lowercase}.pgph .b2{white-space:nowrap}
   .pgc button{border:0;background:none;color:#8e8e93;font-size:15px;width:24px;height:26px;cursor:pointer;border-radius:6px;opacity:0;transition:opacity .15s}.pgt tr:hover .pgc button,.pgc button:focus{opacity:1}.pgc button:hover{background:#f2f2f7;color:#000}
   @media(hover:none){.pgc button{opacity:1}}.pgad{margin:10px auto 0;width:var(--pga);max-width:calc(100% - 84px);box-sizing:border-box;padding-right:0;transform:translateX(-42px)}.pgad .b2{font-size:13px}
-  @media(max-width:700px){.pgpap{padding:14px 6px}.pgt{min-width:0;width:calc(var(--pga) + 38px)}.pgt .pgc1{width:max(58px,var(--pgch))}.pgt .pgc3{width:38px}.pgh .pgi{font-size:12px;padding:3px 1px;white-space:normal}.pgt td.pgc{padding-left:2px}.pgc button{display:block;width:36px;height:36px;font-size:17px}.pgce{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px}.pgce input{height:32px;width:100%;min-width:0;box-sizing:border-box}.pgce input[type=date],.pgce [data-gj=h]{grid-column:1/-1;width:auto!important}.pgad{flex-wrap:wrap;transform:translateX(-19px);max-width:calc(100% - 38px)}}`;
+  @media(max-width:700px){.pgpap{padding:14px 6px}.pgt{min-width:0;width:100%}.pgt .pgc1{width:min(var(--pgch),26%)}.pgt .pgc3{width:38px}.pgh .pgi{font-size:calc(var(--pgm) * .85);padding:3px 1px;white-space:normal}.pgt td.pgc{padding-left:2px}.pgc button{display:block;width:36px;height:36px;font-size:17px}.pgce{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px}.pgce input{height:32px;width:100%;min-width:0;box-sizing:border-box}.pgce input[type=date],.pgce [data-gj=h]{grid-column:1/-1;width:auto!important}.pgad{flex-wrap:wrap;transform:none;width:auto;max-width:none;margin-right:38px}}`;
   document.head.appendChild(st);
   return { obre };
 })();
