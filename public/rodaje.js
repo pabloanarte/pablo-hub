@@ -71,7 +71,7 @@ window.R = (() => {
     H.toast("Preparant l'Excel…");
     const X = await cargaExcel(), wb = new X.Workbook();
     for (const h of hojas) {
-      const ws = wb.addWorksheet((h.nombre || "Full").slice(0, 30), { pageSetup: { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+      const ws = wb.addWorksheet((h.nombre || "Full").slice(0, 30), { pageSetup: { orientation: h.vertical ? "portrait" : "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
       const n = h.cols.length; ws.columns = h.cols.map(c => ({ width: c.w || 14 }));
       const borde = { top: { style: "thin", color: { argb: "FFD0D0D0" } }, left: { style: "thin", color: { argb: "FFD0D0D0" } }, bottom: { style: "thin", color: { argb: "FFD0D0D0" } }, right: { style: "thin", color: { argb: "FFD0D0D0" } } };
       const banda = (txt, color, opts = {}) => { const r = ws.addRow([txt]); ws.mergeCells(r.number, 1, r.number, n); const c = r.getCell(1); c.alignment = { horizontal: "center", vertical: "middle", wrapText: true }; c.font = { bold: true, size: opts.size || 10, color: { argb: opts.blanco ? "FFFFFFFF" : "FF000000" } }; if (color) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: argb(color) } }; r.height = opts.alto || 18; return r };
@@ -81,7 +81,7 @@ window.R = (() => {
       if (!h.sinCab) capcal();
       for (const f of h.filas) {
         if (f.cab) { capcal(); continue }
-        if (f.banda != null) { banda(f.banda, f.color, { blanco: f.blanco }); continue }
+        if (f.banda != null) { banda(f.banda, f.color, { blanco: f.blanco }); if (f.fmt) f.fmt(ws.lastRow, ws); continue }
         const r = ws.addRow(f.celdas);
         r.eachCell({ includeEmpty: true }, (c, i) => {
           c.alignment = { vertical: "middle", horizontal: (h.cols[i - 1] || {}).izq ? "left" : "center", wrapText: true }; c.font = { size: 9 }; c.border = borde;
@@ -93,6 +93,7 @@ window.R = (() => {
           const ext = /png/.test(t) ? "png" : /gif/.test(t) ? "gif" : "jpeg", id = wb.addImage({ buffer: b, extension: ext });
           ws.addImage(id, { tl: { col: f.imgCol + 0.05, row: r.number - 1 + 0.05 }, ext: { width: 110, height: 80 } });
         } catch (e) { }
+        if (f.fmt) f.fmt(r, ws);
       }
     }
     const buf = await wb.xlsx.writeBuffer(), a = document.createElement("a");

@@ -37,7 +37,7 @@ window.PGEN = (() => {
     return { id: uid(), ref: d.id, fecha: d.fecha || "", ini: hh(calls.length ? Math.min(...calls, ready) : ready), fi: hh(wrap != null ? wrap : hs.length ? hs.at(-1).fin : ready), h: "", files };
   }
   async function gtDe() { return doc.gt ? (await H.col("gt")).find(x => x.id === doc.gt) : null }
-  async function nou() { const gt = await gtDe(); g = { dias: doc.dias.map(d => deJornada(d, gt)) } }
+  async function nou() { const gt = await gtDe(), est = g && g.estil; g = { dias: doc.dias.map(d => deJornada(d, gt)) }; if (est) g.estil = est }
   // jornades noves del pla → s'hi afegeixen; esborrades → fora; i en l'ordre del pla
   async function alDia() {
     const gt = await gtDe(), per = Object.fromEntries(g.dias.map(x => [x.ref, x]));
@@ -80,10 +80,44 @@ window.PGEN = (() => {
     return [d, j.ini || j.fi ? `${j.ini || ""} to ${j.fi || ""}` : ""].filter(Boolean).join(" – ") + (h ? ` (${h})` : "");
   };
 
+  // ---------- aspecte (colors, quadrícula i mides) ----------
+  // g.estil; si no n'hi ha, el per defecte de Pablo (ajust:plagen) o EST (el del seu PDF)
+  const EST = { capBg: "#595959", capTx: "#ffffff", capMida: 13.4, vora: "#000000", gruix: 1, ampla: 100, colH: 16, alt: 6, esp: 12, mida: 11,
+    hora: "#000000", cap: "#000000", plans: "#000000", nums: "#000000", pers: "#000000", franja: "#000000", franjaBg: "", dinar: "#000000", dinarBg: "" };
+  const S = () => ({ ...EST, ...(g && g.estil || {}) });
+  let defecte = null, obert = false;
+  async function carregaDefecte() { try { const a = (await H.col("ajust")).find(x => x.id === "ajust:plagen"); defecte = a && a.estil || null } catch (e) { defecte = null } }
+  const PAL = ["#000000", "#595959", "#8e8e93", "#d1d1d6", "#ffffff", "#1f3864", "#2f5597", "#0a84ff", "#5ac8fa", "#34c759", "#1e7b34", "#ffcc00", "#ff9500", "#ff3b30", "#c00000", "#af52de", "#f2f2f7", "#fde9d9", "#e2efda", "#ddebf7"];
+  const COLS = [["Barra de la jornada", [["capBg", "Fons", 1], ["capTx", "Text"]]], ["Quadrícula", [["vora", "Línies"]]],
+    ["Textos", [["hora", "Hores"], ["cap", "Capçalera d'escena"], ["plans", "Nombre de plans"], ["nums", "Números de pla"], ["pers", "Personatges"]]],
+    ["Franges", [["franja", "Trasllats i altres"], ["franjaBg", "Fons dels trasllats", 1], ["dinar", "Dinar"], ["dinarBg", "Fons del dinar", 1]]]];
+  const RNG = [["Barra de la jornada", [["capMida", "Mida del text", 9, 20, .2, "pt"]]],
+    ["Quadrícula", [["gruix", "Gruix de les línies", 0, 4, .25, "px"], ["ampla", "Amplada de la taula", 50, 100, 1, "%"], ["colH", "Amplada de la columna d'hores", 8, 40, 1, "%"], ["alt", "Alçada de les files", 0, 24, 1, "px"], ["esp", "Espai entre línies d'una escena", 0, 30, 1, "px"]]],
+    ["Textos", [["mida", "Mida del text", 8, 16, .5, "pt"]]]];
+  const vars = () => { const e = S(); return `--pgcb:${e.capBg || "transparent"};--pgct:${e.capTx};--pgcm:${e.capMida}pt;--pgv:${e.vora};--pgg:${e.gruix}px;--pga:${e.ampla}%;--pgch:${e.colH}%;--pgp:${e.alt}px;--pge:${e.esp}px;--pgm:${e.mida}pt;--pgh:${e.hora};--pgk:${e.cap};--pgl:${e.plans};--pgn:${e.nums};--pgr:${e.pers};--pgf:${e.franja};--pgfb:${e.franjaBg || "transparent"};--pgd:${e.dinar};--pgdb:${e.dinarBg || "transparent"}` };
+  const aplica = () => { const p = el.querySelector(".pgpap"); if (p) p.style.cssText = vars() };
+  const panell = () => { const e = S(); return `<div class="card pgest"${obert ? "" : " hidden"}><div class="pgeg">
+    ${COLS.map(([t, l]) => `<div><h4>${t}</h4>${l.map(([k, n, buit]) => `<div class="pger"><span>${n}</span><button class="pgsw${e[k] ? "" : " buit"}" data-g="col" data-k="${k}"${buit ? " data-buit=1" : ""} style="--c:${e[k] || "transparent"}" title="${n}"></button></div>`).join("")}
+      ${(RNG.find(r => r[0] === t) || [0, []])[1].map(([k, n, a, b, st, u]) => `<div class="pger pgrn"><span>${n}</span><input type="range" data-ge="${k}" min="${a}" max="${b}" step="${st}" value="${e[k]}"><output>${String(e[k]).replace(".", ",")} ${u}</output></div>`).join("")}</div>`).join("")}
+    </div><div class="ls" style="margin-top:12px"><button class="b2" data-g="estdef">Fer-lo servir als plans nous</button><button class="b2" data-g="estorig">Tornar a l'estil original</button>${defecte ? `<button class="b2" data-g="estdesa">Posar el meu estil per defecte</button>` : ""}</div></div>` };
+  function paleta(b) {
+    document.querySelector(".pgpal")?.remove();
+    const k = b.dataset.k, e = S(), p = document.createElement("div"); p.className = "pgpal";
+    p.innerHTML = `<div class="pgpg">${PAL.map(c => `<button data-pc="${c}" style="--c:${c}" class="${(e[k] || "").toLowerCase() === c ? "sel" : ""}" title="${c}"></button>`).join("")}</div>
+      <div class="pgph">${b.dataset.buit ? `<button class="b2" data-pc="">Sense color</button>` : ""}<input value="${E(e[k] || "")}" placeholder="#000000" maxlength="7" spellcheck="false"></div>`;
+    document.body.appendChild(p);
+    const r = b.getBoundingClientRect(), w = p.offsetWidth; p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px"; p.style.top = (r.bottom + 8 + scrollY) + "px";
+    const posa = v => { g.estil = { ...S(), [k]: v }; save(); aplica(); b.style.setProperty("--c", v || "transparent"); b.classList.toggle("buit", !v); p.querySelectorAll("[data-pc]").forEach(x => x.classList.toggle("sel", x.dataset.pc && x.dataset.pc === v)) };
+    p.addEventListener("click", ev => { const c = ev.target.closest("[data-pc]"); if (c) { posa(c.dataset.pc); p.querySelector("input").value = c.dataset.pc; if (!c.dataset.pc) p.remove() } });
+    p.querySelector("input").addEventListener("input", ev => { const v = ev.target.value.trim(); if (/^#?[0-9a-f]{6}$/i.test(v)) posa((v[0] === "#" ? v : "#" + v).toLowerCase()) });
+    setTimeout(() => { const fora = ev => { if (!p.contains(ev.target) && ev.target !== b) { p.remove(); document.removeEventListener("pointerdown", fora, true) } }; document.addEventListener("pointerdown", fora, true) });
+  }
+
   // ---------- editor ----------
   async function obre(d0, fn) {
     doc = d0; torna = fn; el = document.getElementById("s-planes");
-    if (doc.general && doc.general.dias) { g = doc.general; if (await alDia()) save() } else { await nou(); save() }
+    await carregaDefecte();
+    if (doc.general && doc.general.dias) { g = doc.general; if (await alDia()) save() } else { await nou(); if (defecte) g.estil = { ...defecte }; save() }
     pinta();
   }
   const fila = (f, di, ri) => {
@@ -94,9 +128,9 @@ window.PGEN = (() => {
     return `<tr class="${f.t === "e" ? "pge" : "pgf"}"><td class="pgh">${inp("hora", "00:00 to 00:00")}</td><td class="pgx">${cos}</td>${ctl}</tr>`;
   };
   function pinta() {
-    el.innerHTML = `<div class="bar" style="flex-wrap:wrap"><button class="b2" data-g="torna">← Pla de rodatge</button><b style="font-size:17px">Pla de rodatge general</b><span style="flex:1"></span>${R.selLang()}<button class="b2" data-g="pdf">PDF</button><button class="b2" data-g="xls">Excel</button></div>
-      <p class="em" style="margin:0 0 14px">Resum de les jornades fet a partir del pla de rodatge. Tot és editable i el que canviïs aquí no toca el pla. Es desa sol.</p>
-      <div class="pgpap">${g.dias.map((j, di) => `<div class="pgd"><table class="pgt"><colgroup><col style="width:120px"><col><col style="width:84px"></colgroup>
+    el.innerHTML = `<div class="bar" style="flex-wrap:wrap"><button class="b2" data-g="torna">← Pla de rodatge</button><b style="font-size:17px">Pla de rodatge general</b><span style="flex:1"></span><button class="b2${obert ? " on" : ""}" data-g="aspecte">Aspecte</button>${R.selLang()}<button class="b2" data-g="pdf">PDF</button><button class="b2" data-g="xls">Excel</button></div>
+      <p class="em" style="margin:0 0 14px">Resum de les jornades fet a partir del pla de rodatge. Tot és editable i el que canviïs aquí no toca el pla. Es desa sol.</p>${panell()}
+      <div class="pgpap" style="${vars()}">${g.dias.map((j, di) => `<div class="pgd"><table class="pgt"><colgroup><col class="pgc1"><col><col class="pgc3"></colgroup>
         <tr class="pgcap"><td></td><td><div class="pgcd"><span>${E(capDia(j))}</span></div>
           <div class="pgce"><input type="date" data-gd="${di}" data-gj="fecha" value="${E(j.fecha || "")}" title="Data"><input data-gd="${di}" data-gj="ini" value="${E(j.ini || "")}" placeholder="Inici" title="Hora d'inici de la jornada"><span>to</span><input data-gd="${di}" data-gj="fi" value="${E(j.fi || "")}" placeholder="Fi" title="Hora de final de la jornada"><input data-gd="${di}" data-gj="h" value="${E(j.h || "")}" placeholder="${E(hores({ ...j, h: "" }) || "hores")}" title="Hores (feina + dinar). Buit = es calculen soles" style="width:84px"></div></td><td></td></tr>
         ${j.files.map((f, ri) => fila(f, di, ri)).join("")}</table>
@@ -109,26 +143,45 @@ window.PGEN = (() => {
 
   // ---------- exportar ----------
   function pdfHTML() {
-    const b = "border:1px solid #000", tdh = `${b};text-align:center;vertical-align:middle;font-size:10.5pt;padding:7px 4px;white-space:nowrap;width:16%`, tdx = `${b};text-align:center;vertical-align:middle;font-size:11pt;padding:6px 8px`;
-    return `<style>@page{size:A4 portrait;margin:28mm 16mm 22mm}</style><div class="pgpz" style="font-family:Arial,Helvetica,sans-serif;color:#000;width:178mm;box-sizing:border-box">` + g.dias.map(j => `<table style="border-collapse:collapse;width:100%;margin:0 0 40px;table-layout:fixed">
-      <tr style="page-break-after:avoid"><td style="width:16%;border:0;border-bottom:1px solid #000"></td><td style="background:#595959;color:#fff;font-weight:700;text-align:center;font-size:13.4pt;padding:2px 6px;${b}">${E(capDia(j, 1))}</td></tr>` +
-      j.files.map(f => `<tr style="page-break-inside:avoid"><td style="${tdh}">${E(f.hora || "")}</td><td style="${tdx}">${f.t === "e"
-        ? [f.cap && `<div style="font-weight:700">${E(tr(f.cap))}</div>`, f.plans && `<div style="font-weight:700;font-style:italic;margin-top:12px">${E(tr(f.plans))}</div>`, f.nums && `<div style="margin-top:12px">${E(f.nums)}</div>`, f.pers && `<div style="font-style:italic;margin-top:12px">${E(f.pers)}</div>`].filter(Boolean).join("")
-        : `<div style="padding:8px 0;${DIN.test(f.text || "") ? "font-weight:700" : ""}">${E(tr(f.text))}</div>`}</td></tr>`).join("") + `</table>`).join("") + `</div>`;
+    const e = S(), b = `border:${e.gruix}px solid ${e.vora}`, pad = e.alt + 1, cw = `${e.colH}%`;
+    const tdh = `${b};text-align:center;vertical-align:middle;font-size:${e.mida * .95}pt;color:${e.hora};padding:${pad}px 4px;white-space:nowrap;width:${cw}`, tdx = `${b};text-align:center;vertical-align:middle;font-size:${e.mida}pt;padding:${pad}px 8px`;
+    const lin = (t, st, pri) => t && `<div style="${st}${pri ? "" : `;margin-top:${e.esp}px`}">${E(t)}</div>`;
+    return `<style>@page{size:A4 portrait;margin:28mm 16mm 22mm}</style><div class="pgpz" style="font-family:Arial,Helvetica,sans-serif;color:#000;width:178mm;box-sizing:border-box">` + g.dias.map(j => `<table style="border-collapse:collapse;width:${e.ampla}%;margin:0 auto 40px;table-layout:fixed">
+      <tr style="page-break-after:avoid"><td style="width:${cw};border:0;border-bottom:${e.gruix}px solid ${e.vora}"></td><td style="background:${e.capBg || "transparent"};color:${e.capTx};font-weight:700;text-align:center;font-size:${e.capMida}pt;padding:2px 6px;${b}">${E(capDia(j, 1))}</td></tr>` +
+      j.files.map(f => { const din = DIN.test(f.text || ""); return `<tr style="page-break-inside:avoid"><td style="${tdh}">${E(f.hora || "")}</td><td style="${tdx}${f.t === "e" ? "" : `;background:${(din ? e.dinarBg : e.franjaBg) || "transparent"}`}">${f.t === "e"
+        ? [lin(tr(f.cap), `font-weight:700;color:${e.cap}`, 1), lin(tr(f.plans), `font-weight:700;font-style:italic;color:${e.plans}`, !f.cap), lin(f.nums, `color:${e.nums}`, !f.cap && !f.plans), lin(f.pers, `font-style:italic;color:${e.pers}`, !f.cap && !f.plans && !f.nums)].filter(Boolean).join("")
+        : `<div style="padding:${Math.max(2, e.alt)}px 0;color:${din ? e.dinar : e.franja};${din ? "font-weight:700" : ""}">${E(tr(f.text))}</div>`}</td></tr>` }).join("") + `</table>`).join("") + `</div>`;
   }
   function excel() {
+    const e = S(), A = c => "FF" + String(c || "#ffffff").replace("#", "").toUpperCase();
+    const st = e.gruix <= 0 ? null : e.gruix <= 1 ? "thin" : e.gruix <= 2 ? "medium" : "thick";
+    const vora = st ? Object.fromEntries(["top", "left", "bottom", "right"].map(k => [k, { style: st, color: { argb: A(e.vora) } }])) : {};
+    const tot = 90 * e.ampla / 100, w1 = Math.max(6, tot * e.colH / 100);
     const filas = []; g.dias.forEach((j, i) => {
       if (i) filas.push({ banda: "", color: "#ffffff" });
-      filas.push({ banda: capDia(j, 1), color: "#595959", blanco: 1 });
-      j.files.forEach(f => { const t = f.t === "e" ? [tr(f.cap), tr(f.plans), f.nums, f.pers].filter(Boolean) : [tr(f.text)]; filas.push({ celdas: [f.hora || "", t.join("\n")], alt: Math.max(22, 15 * t.reduce((n, x) => n + Math.max(1, Math.ceil(String(x).length / 70)), 0) + 8) }) });
+      filas.push({ banda: capDia(j, 1), color: e.capBg || "#ffffff", fmt: r => { const c = r.getCell(1); c.font = { bold: true, size: e.capMida, color: { argb: A(e.capTx) } }; if (!e.capBg) c.fill = undefined; c.border = vora; r.height = e.capMida * 1.9 } });
+      j.files.forEach(f => {
+        const din = DIN.test(f.text || ""), parts = f.t === "e" ? [[tr(f.cap), { bold: true, color: e.cap }], [tr(f.plans), { bold: true, italic: true, color: e.plans }], [f.nums, { color: e.nums }], [f.pers, { italic: true, color: e.pers }]].filter(x => x[0]) : [[tr(f.text), { bold: din, color: din ? e.dinar : e.franja }]];
+        const linies = parts.reduce((n, [x]) => n + Math.max(1, Math.ceil(String(x).length / (tot - w1))), 0);
+        filas.push({ celdas: [f.hora || "", parts.map(x => x[0]).join("\n")], fmt: r => {
+          const h = r.getCell(1), c = r.getCell(2), bg = f.t === "e" ? "" : din ? e.dinarBg : e.franjaBg;
+          h.font = { size: e.mida * .95, color: { argb: A(e.hora) } };
+          c.value = { richText: parts.map(([t, o], n) => ({ text: (n ? "\n" : "") + t, font: { size: e.mida, bold: !!o.bold, italic: !!o.italic, color: { argb: A(o.color) } } })) };
+          [h, c].forEach(x => { x.border = vora; x.fill = undefined });
+          if (bg) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: A(bg) } };
+          r.height = Math.max(18, linies * e.mida * 1.45 + (parts.length - 1) * e.esp * .6 + e.alt * 1.5);
+        } });
+      });
     });
-    R.excel(R.t("pdrg") + " " + (doc.titulo || ""), [{ nombre: R.t("pdrg"), titulo: doc.titulo ? doc.titulo.toUpperCase() : "", sinCab: 1, cols: [{ l: "", w: 18 }, { l: "", w: 70 }], filas }]);
+    R.excel(R.t("pdrg") + " " + (doc.titulo || ""), [{ nombre: R.t("pdrg"), titulo: doc.titulo ? doc.titulo.toUpperCase() : "", sinCab: 1, vertical: 1, cols: [{ l: "", w: w1 }, { l: "", w: tot - w1 }], filas }]);
   }
 
   // ---------- esdeveniments (només quan és obert) ----------
   const viu = () => el && el.querySelector('[data-g="torna"]') && g;
   document.addEventListener("input", e => {
-    const t = e.target; if (!viu() || !el.contains(t) || t.dataset.gd == null) return;
+    const t = e.target; if (!viu() || !el.contains(t)) return;
+    if (t.dataset.ge) { const k = t.dataset.ge, u = RNG.flatMap(x => x[1]).find(x => x[0] === k)[5]; g.estil = { ...S(), [k]: +t.value }; save(); aplica(); t.nextElementSibling.textContent = `${String(+t.value).replace(".", ",")} ${u}`; requestAnimationFrame(() => el.querySelectorAll("textarea.pgi").forEach(alca)); return }
+    if (t.dataset.gd == null) return;
     const j = g.dias[+t.dataset.gd];
     if (t.dataset.gj) { j[t.dataset.gj] = t.value; save(); const c = t.closest(".pgd").querySelector(".pgcd span"); if (c) c.textContent = capDia(j); const hi = t.closest(".pgce").querySelector('[data-gj="h"]'); if (hi) hi.placeholder = hores({ ...j, h: "" }) || "hores"; return }
     if (t.dataset.gf) { const f = j.files[+t.dataset.gr]; f[t.dataset.gf] = t.value; save(); if (t.tagName === "TEXTAREA") alca(t); if (t.dataset.gf === "text") t.classList.toggle("pgb", DIN.test(t.value)); if (t.dataset.gf === "hora" || t.dataset.gf === "text") { const c = t.closest(".pgd").querySelector(".pgcd span"); if (c) c.textContent = capDia(j); const hi = t.closest(".pgd").querySelector('[data-gj="h"]'); if (hi) hi.placeholder = hores({ ...j, h: "" }) || "hores" } }
@@ -136,7 +189,12 @@ window.PGEN = (() => {
   document.addEventListener("click", async e => {
     const b = e.target.closest("[data-g]"); if (!b || !viu() || !el.contains(b)) return;
     const k = b.dataset.g, j = b.dataset.gd != null ? g.dias[+b.dataset.gd] : null, r = +b.dataset.gr;
-    if (k === "torna") { g = null; return torna() }
+    if (k === "torna") { document.querySelector(".pgpal")?.remove(); g = null; return torna() }
+    if (k === "aspecte") { obert = !obert; el.querySelector(".pgest").hidden = !obert; b.classList.toggle("on", obert); return }
+    if (k === "col") return paleta(b);
+    if (k === "estdef") { await H.put({ id: "ajust:plagen", estil: S() }, 1); defecte = S(); H.toast("Els plans generals nous sortiran amb aquest estil"); return refresca() }
+    if (k === "estorig") { g.estil = { ...EST }; save(); return refresca() }
+    if (k === "estdesa") { g.estil = { ...EST, ...defecte }; save(); return refresca() }
     if (k === "pdf") return R.pdf(pdfHTML(), false);
     if (k === "xls") return excel();
     if (k === "esc") { j.files.push({ id: uid(), t: "e", hora: "", cap: "", plans: "", nums: "", pers: "" }); save(); refresca(); el.querySelectorAll(`[data-gd="${b.dataset.gd}"][data-gf="hora"]`).forEach((x, i, a) => i === a.length - 1 && x.focus()) }
@@ -154,16 +212,25 @@ window.PGEN = (() => {
   // estils (el full es queda en clar, com la resta de documents)
   const st = document.createElement("style");
   st.textContent = `.pgpap{background:#fff;color:#000;border-radius:14px;padding:28px 22px;box-shadow:var(--sh);overflow-x:auto;color-scheme:light}
-  .pgd{max-width:760px;margin:0 auto 34px}.pgt{border-collapse:collapse;width:100%;table-layout:fixed;font-family:Arial,Helvetica,sans-serif;min-width:480px}
-  .pgt td{border:1px solid #000;padding:2px 4px;vertical-align:middle;text-align:center}.pgt td.pgc{border:0;text-align:left;padding-left:6px;white-space:nowrap}
-  .pgt .pgcap td{border:0}.pgt .pgcap td:first-child{border-bottom:1px solid #000}.pgt .pgcap td:nth-child(2){background:#595959;color:#fff;border:1px solid #000;padding:4px 6px}
-  .pgcd{font-weight:700;font-size:14px;min-height:18px}.pgce{display:flex;gap:6px;justify-content:center;align-items:center;margin-top:4px;flex-wrap:wrap}.pgce span{font-size:12px;opacity:.8}
-  .pgce input{width:62px;background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:6px;padding:3px 6px;font-size:12px;text-align:center;min-height:0;height:24px;color-scheme:dark}.pgce input[type=date]{width:130px}.pgce input::placeholder{color:rgba(255,255,255,.85)}
-  .pgi{display:block;width:100%;resize:none;overflow:hidden;line-height:1.3;border:0;background:transparent;text-align:center;font:inherit;font-size:14px;color:#000;padding:3px 4px;border-radius:5px;min-height:0;box-shadow:none}.pgi:hover{background:#f2f2f7}.pgi:focus{background:#eef4ff;outline:none}
-  .pgi::placeholder{color:#b0b0b5}.pgi.pgb{font-weight:700}.pgi.pgit{font-style:italic}.pge .pgx .pgi+.pgi{margin-top:6px}.pgf .pgx .pgi{padding:9px 4px}.pgh .pgi{font-size:13px}
+  .pgd{max-width:840px;margin:0 auto 34px}.pgt{border-collapse:collapse;width:calc(var(--pga) + 84px);max-width:100%;margin:0 auto;table-layout:fixed;font-family:Arial,Helvetica,sans-serif;min-width:480px}
+  .pgc1{width:var(--pgch)}.pgc3{width:84px}
+  .pgt td{border:var(--pgg) solid var(--pgv);padding:calc(var(--pgp) - 4px) 4px;vertical-align:middle;text-align:center}.pgt td.pgc{border:0;text-align:left;padding:0 0 0 6px;white-space:nowrap}
+  .pgt .pgcap td{border:0;padding:0}.pgt .pgcap td:first-child{border-bottom:var(--pgg) solid var(--pgv)}.pgt .pgcap td:nth-child(2){background:var(--pgcb);color:var(--pgct);border:var(--pgg) solid var(--pgv);padding:4px 6px}
+  .pgcd{font-weight:700;font-size:var(--pgcm);min-height:18px}.pgce{display:flex;gap:6px;justify-content:center;align-items:center;margin-top:4px;flex-wrap:wrap}.pgce span{font-size:12px;opacity:.8}
+  .pgce input{width:62px;background:color-mix(in srgb,currentColor 14%,transparent);border:0;color:inherit;border-radius:6px;padding:3px 6px;font-size:12px;text-align:center;min-height:0;height:24px;color-scheme:dark}.pgce input[type=date]{width:130px}.pgce input::placeholder{color:currentColor;opacity:.8}
+  .pgi{display:block;width:100%;resize:none;overflow:hidden;line-height:1.3;border:0;background:transparent;text-align:center;font:inherit;font-size:var(--pgm);color:#000;padding:3px 4px;border-radius:5px;min-height:0;box-shadow:none}.pgi:hover{background:#f2f2f7}.pgi:focus{background:#eef4ff;outline:none}
+  .pgi::placeholder{color:#b0b0b5}.pgi.pgb{font-weight:700}.pgi.pgit{font-style:italic}.pge .pgx .pgi+.pgi{margin-top:max(0px,calc(var(--pge) - 6px))}.pgf .pgx .pgi{padding:9px 4px}.pgh .pgi{font-size:calc(var(--pgm) * .95);color:var(--pgh)}
+  .pge .pgi[data-gf=cap]{color:var(--pgk)}.pge .pgi[data-gf=plans]{color:var(--pgl)}.pge .pgi[data-gf=nums]{color:var(--pgn)}.pge .pgi[data-gf=pers]{color:var(--pgr)}
+  .pgf td.pgx{background:var(--pgfb)}.pgf .pgi{color:var(--pgf)}.pgf:has(.pgi.pgb) td.pgx{background:var(--pgdb)}.pgf .pgi.pgb{color:var(--pgd)}
+  .pgest{margin:0 0 16px}.pgest[hidden]{display:none}.pgeg{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px 28px}.pgeg h4{margin:4px 0 8px;font-size:13px;font-weight:600;color:var(--ink2)}
+  .pger{display:flex;align-items:center;gap:10px;min-height:34px;font-size:14px}.pger>span{flex:1}.pgrn{display:grid;grid-template-columns:1fr auto;gap:0 10px;min-height:0;margin:4px 0 6px}.pgrn input{grid-column:1/-1;grid-row:2;width:100%;accent-color:var(--tint,var(--ink));margin:2px 0 0}.pgrn output{font-size:12px;color:var(--ink2);text-align:right;font-variant-numeric:tabular-nums}
+  .pgsw{width:30px;height:22px;border-radius:7px;border:1px solid var(--sep,var(--bd));background:var(--c);cursor:pointer;flex:none}.pgsw.buit{background:linear-gradient(135deg,transparent 46%,#ff3b30 46% 54%,transparent 54%),#fff}
+  .pgpal{position:absolute;z-index:9999;background:var(--card);color:var(--ink);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.22);padding:12px;width:228px}
+  .pgpg{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.pgpg button{aspect-ratio:1;border-radius:50%;border:1px solid var(--sep,var(--bd));background:var(--c);cursor:pointer}.pgpg button.sel{outline:2px solid var(--tint,var(--ink));outline-offset:2px}
+  .pgph{display:flex;gap:8px;margin-top:10px}.pgph input{flex:1;min-width:0;font-family:ui-monospace,monospace;text-transform:lowercase}.pgph .b2{white-space:nowrap}
   .pgc button{border:0;background:none;color:#8e8e93;font-size:15px;width:24px;height:26px;cursor:pointer;border-radius:6px;opacity:0;transition:opacity .15s}.pgt tr:hover .pgc button,.pgc button:focus{opacity:1}.pgc button:hover{background:#f2f2f7;color:#000}
-  @media(hover:none){.pgc button{opacity:1}}.pgad{margin:10px 84px 0 0}.pgad .b2{font-size:13px}
-  @media(max-width:700px){.pgpap{padding:14px 6px}.pgt{min-width:0}.pgt col:first-child{width:62px!important}.pgt col:last-child{width:38px!important}.pgh .pgi{font-size:12px;padding:3px 1px;white-space:normal}.pgt td.pgc{padding-left:2px}.pgc button{display:block;width:36px;height:36px;font-size:17px}.pgce{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px}.pgce input{height:32px;width:100%;min-width:0;box-sizing:border-box}.pgce input[type=date],.pgce [data-gj=h]{grid-column:1/-1;width:auto!important}.pgad{flex-wrap:wrap;margin-right:38px}}`;
+  @media(hover:none){.pgc button{opacity:1}}.pgad{margin:10px auto 0;width:var(--pga);max-width:calc(100% - 84px);box-sizing:border-box;padding-right:0;transform:translateX(-42px)}.pgad .b2{font-size:13px}
+  @media(max-width:700px){.pgpap{padding:14px 6px}.pgt{min-width:0;width:calc(var(--pga) + 38px)}.pgt .pgc1{width:max(58px,var(--pgch))}.pgt .pgc3{width:38px}.pgh .pgi{font-size:12px;padding:3px 1px;white-space:normal}.pgt td.pgc{padding-left:2px}.pgc button{display:block;width:36px;height:36px;font-size:17px}.pgce{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px}.pgce input{height:32px;width:100%;min-width:0;box-sizing:border-box}.pgce input[type=date],.pgce [data-gj=h]{grid-column:1/-1;width:auto!important}.pgad{flex-wrap:wrap;transform:translateX(-19px);max-width:calc(100% - 38px)}}`;
   document.head.appendChild(st);
   return { obre };
 })();
