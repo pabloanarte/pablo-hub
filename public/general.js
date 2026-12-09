@@ -27,7 +27,7 @@ window.PGEN = (() => {
       if (f.tipo === "plano") { const esc = String(f.esc || "").trim(); if (bloc && (bloc.esc !== esc || (!esc && bloc.set !== set))) tanca(); if (!bloc) bloc = { esc, set, ini: h.ini, fs: [] }; bloc.fs.push(f); bloc.fin = h.fin; return }
       if (f.tipo === "set") { set = String(f.texto || "").replace(/\s*\(continuació\)\s*$/, "").trim(); return }
       tanca();
-      if (f.tipo === "wrap") { if (wrap == null) wrap = h.ini; return }
+      if (f.tipo === "wrap") { tanca(); if (wrap == null) wrap = h.ini; files.push({ id: uid(), t: "b", hora: hh(h.ini), text: "WRAP." }); return }
       if (f.tipo === "comida") files.push({ id: uid(), t: "b", hora: rang(h.ini, h.fin), text: "PAUSA DINAR." });
       else if (f.tipo === "proceso") files.push({ id: uid(), t: "b", hora: rang(h.ini, h.fin), text: (String(f.texto || "").trim() || "Procés").replace(/^\S+/, m => m.toUpperCase()).replace(/\.?$/, ".") });
     });
