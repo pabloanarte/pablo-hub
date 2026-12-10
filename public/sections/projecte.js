@@ -305,7 +305,9 @@
     if (t.dataset.rol) { const x = (p.equip || []).find(y => y.id === t.dataset.rol); if (x) { x.rol = t.value.trim(); await H.put(p, 1); if (!p.credits) pintar() } }
     if (t.id === "prln") { p.enlaces = t.value; await H.put(p, 1); pintar() }
   });
-  H.onChange(() => { if (!el.hidden && !el.contains(document.activeElement)) pintar() });
+  // mentre es toca el reproductor de la cançó, el repintat s'ajorna (no es perd)
+  let tRep = 0; const rep = () => { clearTimeout(tRep); if (el.hidden || el.contains(document.activeElement)) return; if (window.CAN && CAN.ocupat && CAN.ocupat()) { tRep = setTimeout(rep, 800); return } pintar() };
+  H.onChange(rep);
   if (window.NOTES) NOTES.connecta(el, () => H.pj(), () => pintar());
   if (window.PK) PK.connecta(el, () => H.pj(), () => pintar());
   if (window.FWEB) FWEB.connecta(el, () => H.pj(), () => pintar());
