@@ -60,6 +60,7 @@ window.H = (() => {
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !ov.hidden) cerrar() });
 
   // ---------- editor de un documento ----------
+  // Opció `si: d => bool`: el camp només surt quan torna cert.
   // Tipos de campo: titulo, text, textarea, date, time, number, url, check, pills (opciones), contactos, proyecto, links
   let ed = null; // {campos, doc, extra}
   async function editar(campos, doc, opt = {}) {
@@ -75,6 +76,7 @@ window.H = (() => {
     sheet(h, opt.alCerrar);
   }
   function campo(c, d, cs, ps) {
+    if (c.si && !c.si(d)) return ""; // camp només per a alguns documents (p. ex. només videoclips)
     const v = d[c.f] ?? "", lb = c.l ? `<label>${E(c.l)}</label>` : "";
     switch (c.tipo) {
       case "titulo": return `<input class="big" data-f="${c.f}" value="${E(v)}" placeholder="${E(c.ph || "Títol")}">`;

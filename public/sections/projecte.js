@@ -27,6 +27,10 @@
   const veuTot = id => { try { return sessionStorage.getItem("pr-tot:" + id) === "1" } catch (e) { return false } };
   // Curts (4 des. 2026): a dalt el curt sencer (`p.pk.curt`, enllaç que es posa aquí mateix), al costat els stills i a sota el tràiler.
   const vidHTML = (u, buit) => { const vd = H.video(u); return vd ? `<div class="prvid"><iframe src="${E(vd.embed.replace("autoplay=1", "autoplay=0"))}" allow="fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : u ? `<a class="ln" href="${E(u)}" target="_blank" rel="noopener">Obrir el vídeo ↗</a>` : `<p class="em" style="margin:0">${buit}</p>` };
+  // sota el títol: als videoclips, l'àlbum (no tenen logline); a la resta, la logline
+  const capLog = (p, buit) => p.categoria === "Videoclip"
+    ? ((p.album || "").trim() ? `<p class="prlog"><span class="em">Àlbum</span> ${E(p.album.trim())}</p>` : buit ? `<p class="em">Encara no té àlbum.</p>` : "")
+    : p.logline ? `<p class="prlog">${E(p.logline)}</p>` : buit ? `<p class="em">Encara no té logline.</p>` : "";
   let editaCurt = ""; // id del projecte on s'està canviant l'enllaç
   function resumAcabat(p) {
     const img = p.poster && p.poster[0] ? `/api/archivo/${p.poster[0].id}` : "", pk = p.pk || {}, u = pk.trailer || (p.web || {}).video || "", st = p.stills || [], curt = p.categoria === "Curt", uc = (pk.curt || "").trim();
@@ -39,7 +43,7 @@
     el.innerHTML = `<div class="prcap">
         <div class="prpos" data-k="edita" title="Editar la fitxa">${img ? `<img src="${img}" alt="">` : H.cartellGen(p.titulo, H.etqProj(p))}</div>
         <div style="min-width:0;flex:1">
-          ${p.logline ? `<p class="prlog">${E(p.logline)}</p>` : ""}
+          ${capLog(p, 0)}
           <div class="ls" style="margin:10px 0 0">${[p.categoria, ...H.rols(p), p.estado, p.anio].filter(Boolean).map(x => `<span class="chip">${E(x)}</span>`).join("")}</div>
           <div class="ls" style="margin-top:14px"><button class="b" data-k="edita">Editar la fitxa</button><button class="b2" data-k="veutot">Calendari i la resta</button></div>
         </div></div>
@@ -67,7 +71,7 @@
     el.innerHTML = `<div class="prcap">
         <div class="prpos" data-k="edita" title="Editar la fitxa">${img ? `<img src="${img}" alt="">` : H.cartellGen(p.titulo, H.etqProj(p))}</div>
         <div style="min-width:0;flex:1">
-          ${p.logline ? `<p class="prlog">${E(p.logline)}</p>` : `<p class="em">Encara no té logline.</p>`}
+          ${capLog(p, 1)}
           <div class="ls" style="margin:10px 0 0">${[p.categoria, ...H.rols(p), p.estado, p.anio].filter(Boolean).map(x => `<span class="chip">${E(x)}</span>`).join("")}</div>
           <div class="ls" style="margin-top:14px"><button class="b" data-k="edita">Editar la fitxa</button>${acabat(p) ? `<button class="b2" data-k="veupoc">Només teaser i stills</button>` : ""}${(p.altres || "").trim() ? `<span class="em">També: ${E(p.altres)}</span>` : ""}</div>
         </div></div>

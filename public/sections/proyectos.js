@@ -20,7 +20,8 @@
       { f: "rol", l: "El meu rol", tipo: "pills", multi: 1, op: ["Direcció", "Guió", "Ajudant de direcció", "Script"], col: { "Direcció": "#000", "Guió": "#000", "Ajudant de direcció": "#0a84ff", "Script": "#af52de" }, ajuda: "Si només hi ets d'ajudant de direcció o script, va a «Com a equip» i no surt als dossiers, festivals ni a la resta del hub." },
       { f: "estado", l: "Estat", tipo: "pills", op: EST, opsDoc: d => d.categoria === "Llarg" ? EST_LL : EST, col: CE },
       { f: "anio", l: "Any", tipo: "number" },
-      { f: "logline", l: "Logline", tipo: "textarea", rows: 2 },
+      { f: "logline", l: "Logline", tipo: "textarea", rows: 2, si: d => d.categoria !== "Videoclip" },
+      { f: "album", l: "Àlbum", tipo: "text", ph: "Nom de l'àlbum o EP", si: d => d.categoria === "Videoclip" },
       { f: "archivos", l: "Arxius (cançó, referències, guió, fotos…)", tipo: "archivos" },
       { f: "enlaces", l: "Enllaços (guió, carpeta, Vimeo…)", tipo: "links" }
     ],
