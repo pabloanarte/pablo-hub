@@ -53,6 +53,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
     if (p === "calendari" ) return calCfg(m, request, db, j);
     if (p === "drecera" && (m === "GET" || m === "POST")) return dreceraCfg(m, request, db, j);
     if (p.startsWith("drecera/")) return drecera(decodeURIComponent(p.slice(8)), request, db);
+    if (p === "album" || p.startsWith("album/")) return album(p.slice(6), m, request, db, j);
     if (p.startsWith("instagram/")) return instagram(p.slice(10), m, request, env, db, j);
     if (p.startsWith("drive/")) return drive(p.slice(6), m, request, db, j);
     if (p === "pontdrive" && m === "POST") return pontDrive(request, env, db, j);
@@ -113,7 +114,7 @@ async function paginaMeta(u, j) {
   const net = t => String(t || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim().slice(0, 200);
   let titol = "", thumb = drv ? `https://drive.google.com/thumbnail?id=${drv}&sz=w1600` : "";
   try {
-    const r = await fetch(u.href, { redirect: "follow", headers: { "user-agent": "Mozilla/5.0 (compatible; pablo-hub)", "accept-language": "ca,es;q=0.9,en;q=0.8" } });
+    const r = await fetch(u.href, { redirect: "follow", headers: { "user-agent": /(instagram|tiktok|facebook)\.com$/.test(h) ? "facebookexternalhit/1.1" : "Mozilla/5.0 (compatible; pablo-hub)", "accept-language": "ca,es;q=0.9,en;q=0.8" } });
     const ct = r.headers.get("content-type") || "";
     if (r.ok && /^image\//i.test(ct)) return j({ titol: "", thumb: u.href, imatge: 1, plat: drv ? "Drive" : "" });
     if (r.ok && /html/i.test(ct)) {
@@ -123,6 +124,7 @@ async function paginaMeta(u, j) {
       if (!thumb && im) try { thumb = new URL(im, r.url).href } catch (e) { }
     }
   } catch (e) { }
+  if (/^(instagram|tiktok|log ?in\b.*|iniciar sesi[oó]n.*|inicia la sessi[oó].*)$/i.test(titol.replace(/\s*[•·|-]\s*(instagram|tiktok)$/i, ""))) titol = "";
   if (drv) titol = titol.replace(/\s*[-–]\s*Google (Drive|Docs|Sheets|Slides)$/i, "");
   return j({ titol, thumb: /^https:\/\//.test(thumb) ? thumb : "", plat: drv ? "Drive" : "" });
 }
@@ -397,6 +399,22 @@ async function drecera(t, request, db) {
     const id = (idea ? "idea:" : "tarea:") + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     await db.prepare("INSERT INTO docs(id,data,updated) VALUES(?1,?2,?3)").bind(id, JSON.stringify(idea ? { titulo: x, fecha: avuiM, texto: "" } : { titulo: x, fecha: avuiM, hecha: false, proyecto: "" }), Date.now()).run();
     return txt(idea ? `✓ Idea apuntada: ${x}` : `✓ Tasca per avui: ${x}`);
+  }
+  // «Al Brainstorm» (des d'Instagram, TikTok, YouTube o qualsevol app: Compartir): ?b=enllaç (o text amb l'enllaç) [&t=etiqueta]
+  if (q.get("b") !== null) {
+    let v = String(q.get("b") || u || ""); try { v = decodeURIComponent(v) } catch (e) { }
+    const mu = v.match(/https?:\/\/[^\s]+/); if (!mu) return txt("No ha arribat cap enllaç." + (v ? " He rebut: " + v.slice(0, 160) : ""), 400);
+    const url = mu[0].replace(/[).,;»”']+$/, ""), nota = v.replace(mu[0], "").trim().slice(0, 500);
+    const { results: is } = await db.prepare("SELECT data FROM docs WHERE id LIKE 'idea:%'").all();
+    const clau = x => String(x || "").replace(/^https?:\/\/(www\.|m\.)?/i, "").replace(/[?#].*$/, "").replace(/\/$/, "");
+    if (is.some(r => { try { const d = JSON.parse(r.data); return String(d.enlaces || "").split("\n").some(l => clau(l) === clau(url)) } catch (e) { return false } })) return txt("Aquest enllaç ja és al Brainstorm.");
+    let meta = {}; try { meta = await paginaMeta(new URL(url), o => o) } catch (e) { }
+    const h = new URL(url).hostname.replace(/^(www|m)\./, ""), plat = /instagram\.com$/.test(h) ? "Instagram" : /tiktok\.com$/.test(h) ? "TikTok" : /youtu/.test(h) ? "YouTube" : /vimeo\.com$/.test(h) ? "Vimeo" : "";
+    const titol = String(meta.titol || "").slice(0, 140) || (plat ? "Enllaç d'" + plat : h);
+    const d = { titulo: titol, fecha: avuiM, texto: [nota, url].filter(Boolean).join("\n"), enlaces: url, thumb: meta.thumb || "", plat, etiqueta: String(q.get("t") || "").slice(0, 40) };
+    const id = "idea:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await db.prepare("INSERT INTO docs(id,data,updated) VALUES(?1,?2,?3)").bind(id, JSON.stringify(d), Date.now()).run();
+    return txt("✓ Al Brainstorm: " + titol);
   }
   // «Guardar visionat» (des de YouTube o Vimeo): ?v=enllaç
   if (q.get("v") !== null) {
@@ -878,4 +896,53 @@ async function recceConserva(db, id, b) {
     }));
     return canvi ? JSON.stringify(nou) : b;
   } catch (e) { return b }
+}
+
+// Àlbum compartit d'iCloud (Brainstorm, 10 des. 2026): Pablo afegeix gravacions i fotos a un àlbum compartit amb «Lloc web públic»
+// i el hub en crea una idea per a cada element nou (`idea:alb-<guid>`, camp `album` {guid, video}). Els vídeos no es copien:
+// es veuen des d'iCloud amb un enllaç que es demana cada cop (caduca). Via no oficial (la que fa servir la web dels àlbums).
+// ajust:album {url, vistos:[guid], ultim, error}. GET /api/album?guid=… → {src, poster, video}; POST /api/album/sync → {nous}.
+const B62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+const albumTok = url => (String(url || "").match(/#([A-Za-z0-9]{10,})/) || [])[1] || (/^[A-Za-z0-9]{10,}$/.test(String(url || "").trim()) ? String(url).trim() : "");
+async function icloudAlbum(tok) {
+  const b62 = x => [...x].reduce((n, c) => n * 62 + B62.indexOf(c), 0);
+  let host = "p" + String(tok[0] === "A" ? b62(tok[1]) : b62(tok.slice(1, 3))).padStart(2, "0") + "-sharedstreams.icloud.com";
+  const post = (path, body) => fetch(`https://${host}/${tok}/sharedstreams/${path}`, { method: "POST", headers: { "content-type": "text/plain", origin: "https://www.icloud.com", "user-agent": "Mozilla/5.0" }, body: JSON.stringify(body) });
+  let r = await post("webstream", { streamCtag: null });
+  if (r.status === 330) { const o = await r.json().catch(() => ({})); if (o["X-Apple-MMe-Host"]) host = o["X-Apple-MMe-Host"]; r = await post("webstream", { streamCtag: null }) }
+  if (!r.ok) throw new Error(r.status === 404 ? "No trobo l'àlbum: revisa que tingui «Lloc web públic» activat i l'enllaç" : "iCloud ha respost " + r.status);
+  const s = await r.json();
+  const urls = async guids => { if (!guids.length) return {}; const a = await post("webasseturls", { photoGuids: guids }); if (!a.ok) return {}; const o = await a.json(); const m = {}; Object.entries(o.items || {}).forEach(([k, v]) => { m[k] = "https://" + v.url_location + v.url_path }); return m };
+  return { nom: s.streamName || "", fotos: s.photos || [], urls };
+}
+function derivades(p) {
+  const d = p.derivatives || {}, video = p.mediaAssetType === "video", l = Object.entries(d).filter(([k]) => k !== "PosterFrame").map(([k, v]) => ({ k, ...v }));
+  l.sort((a, b) => (+b.fileSize || 0) - (+a.fileSize || 0));
+  const gran = video ? (l.find(x => /720/.test(x.k)) || l[0]) : l[0];
+  const petit = video ? d.PosterFrame : l.slice().reverse().find(x => (+x.width || 0) >= 600) || l[l.length - 1];
+  return { video, gran, petit };
+}
+async function album(p, m, request, db, j) {
+  const r = await db.prepare("SELECT data FROM docs WHERE id='ajust:album'").first(), cfg = r ? JSON.parse(r.data) : {};
+  const tok = albumTok(cfg.url); if (!tok) return j({ error: "Falta l'enllaç de l'àlbum" }, 400);
+  const desa = () => db.prepare("INSERT INTO docs(id,data,updated) VALUES('ajust:album',?1,?2) ON CONFLICT(id) DO UPDATE SET data=?1,updated=?2").bind(JSON.stringify(cfg), Date.now()).run();
+  let A; try { A = await icloudAlbum(tok) } catch (e) { cfg.error = String(e.message || e); await desa(); return j({ error: cfg.error }, 502) }
+  if (p === "" && m === "GET") { // un element: enllaç fresc al vídeo o a la foto
+    const g = new URL(request.url).searchParams.get("guid"), f = A.fotos.find(x => x.photoGuid === g); if (!f) return j({ error: "Ja no és a l'àlbum" }, 404);
+    const { video, gran, petit } = derivades(f), u = await A.urls([g]);
+    return j({ video, src: gran && u[gran.checksum] || "", poster: petit && u[petit.checksum] || "", w: gran && +gran.width || 0, h: gran && +gran.height || 0 });
+  }
+  if (p === "/sync" && m === "POST") {
+    const vistos = new Set(cfg.vistos || []), nous = A.fotos.filter(f => f.photoGuid && !vistos.has(f.photoGuid));
+    for (const f of nous) {
+      const { video } = derivades(f), dt = f.dateCreated ? new Date(f.dateCreated) : new Date(), dia = diaMadrid(dt);
+      const hora = dt.toLocaleTimeString("ca-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit" });
+      const d = { titulo: String(f.caption || "").trim().slice(0, 140) || (video ? "Gravació" : "Foto") + " · " + dia.split("-").reverse().slice(0, 2).join("/") + " " + hora, fecha: dia, texto: "", etiqueta: "", album: { guid: f.photoGuid, video: video ? 1 : 0 } };
+      await db.prepare("INSERT OR IGNORE INTO docs(id,data,updated) VALUES(?1,?2,?3)").bind("idea:alb-" + f.photoGuid.replace(/[^\w-]/g, ""), JSON.stringify(d), Date.now()).run();
+      vistos.add(f.photoGuid);
+    }
+    cfg.vistos = [...vistos].slice(-3000); cfg.ultim = Date.now(); cfg.nom = A.nom; delete cfg.error; await desa();
+    return j({ nous: nous.length, nom: A.nom });
+  }
+  return j({ error: "not found" }, 404);
 }

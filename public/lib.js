@@ -198,7 +198,7 @@ window.H = (() => {
   function coleccion(cfg) {
     const el = document.getElementById("s-" + cfg.sec); let VIS = [], tab = "", tab2 = cfg.tabs2 && cfg.tabs2.sense ? cfg.tabs2.op[0] : "", q = "";
     const en2 = (d, v) => !v || (cfg.tabs2.fn ? cfg.tabs2.fn(d, v) : d[cfg.tabs2.f] === v);
-    const opt = d => ({ acciones: cfg.acciones, extra: cfg.extra, alCerrar: () => { if (!d.titulo && !d.texto && !d.apuntes) del(d); pintar() } });
+    const opt = d => ({ acciones: cfg.acciones, extra: cfg.extra, cap: cfg.cap, alCerrar: () => { if (!d.titulo && !d.texto && !d.apuntes) del(d); pintar() } });
     async function pintar() {
       const pj = cfg.perProj && window.HUBP ? window.HUBP() : "";
       const l = (await col(cfg.tipo)).filter(d => !pj || (pj === "-" ? !d.proyecto : d.proyecto === pj));

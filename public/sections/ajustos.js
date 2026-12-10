@@ -18,11 +18,12 @@
         ${cor.connectat ? `<p class="em">El pont de Google desa una còpia a la carpeta «Còpies PABLO hub» del teu Drive cada dilluns a les 7 i guarda les 12 últimes.</p><div class="ls"><button class="b2" data-k="drive">Fer-ne una ara al Drive</button><span id="drv" class="em"></span></div>` : `<p class="em">Quan connectis el correu (secció Correu), també es farà una còpia setmanal al teu Drive.</p>`}
       </div>
       <div class="card"><h3>Dreceres de l'iPhone</h3>
-        <p class="em" style="margin-top:0">Quatre dreceres per a l'app <b>Atajos</b>. Totes fan servir el mateix enllaç secret, amb un final diferent:</p>
+        <p class="em" style="margin-top:0">Cinc dreceres per a l'app <b>Atajos</b>. Totes fan servir el mateix enllaç secret, amb un final diferent:</p>
         <div class="m"><b>Contactat al hub</b> (Instagram): acaba en <code>?u=</code> <button class="b2" data-k="drcpu" style="margin-left:6px">Copiar</button></div>
         <div class="m"><b>Ha respost al hub</b> (Instagram): acaba en <code>?r=1&amp;u=</code> <button class="b2" data-k="drcpr" style="margin-left:6px">Copiar</button></div>
         <div class="m"><b>Apunta al hub</b> (Siri): acaba en <code>?x=</code> <button class="b2" data-k="drcpx" style="margin-left:6px">Copiar</button></div>
         <div class="m"><b>Guardar visionat</b> (YouTube o Vimeo): acaba en <code>?v=</code> <button class="b2" data-k="drcpv" style="margin-left:6px">Copiar</button></div>
+        <div class="m"><b>Al Brainstorm</b> (Instagram, TikTok, qualsevol enllaç): acaba en <code>?b=</code> <button class="b2" data-k="drcpb" style="margin-left:6px">Copiar</button></div>
         <details style="margin-top:10px"><summary class="em" style="cursor:pointer">«Apunta al hub» amb Siri</summary><ol class="pasos">
           <li>Atajos → <b>+</b> → nom <b>Apunta al hub</b> (és el que diràs a Siri: «Oye Siri, apunta al hub»).</li>
           <li>Acció <b>«Dictar texto»</b>.</li>
@@ -38,6 +39,10 @@
           <li>Fes un duplicat de «Contactat al hub» (mantén-la premuda → «Duplicar») i posa-li de nom <b>Guardar visionat</b>.</li>
           <li>On hi ha l'enllaç (el bloc <b>«Texto»</b>, o «Abrir URL» si el vas posar allà), canvia el final <b>?u=</b> per <b>?v=</b>. La burbuja «Direcciones URL» es queda darrere.</li>
           <li>A YouTube o Vimeo: Compartir → «Guardar visionat». Queda a Docència → Visionats amb títol i miniatura; després hi tries l'exercici.</li></ol></details>
+        <details style="margin-top:8px"><summary class="em" style="cursor:pointer">«Al Brainstorm» des d'Instagram o qualsevol app</summary><ol class="pasos">
+          <li>Fes un duplicat de «Contactat al hub» (mantén-la premuda → «Duplicar») i posa-li de nom <b>Al Brainstorm</b>.</li>
+          <li>On hi ha l'enllaç, canvia el final <b>?u=</b> per <b>?b=</b>. La burbuja «Direcciones URL» es queda darrere.</li>
+          <li>A un reel o post: Compartir (avió de paper) → «Compartir en…» / «Más» → «Al Brainstorm». Queda com a nota amb l'enllaç i, si Instagram ho deixa, el títol i la imatge.</li></ol></details>
         <h3 style="margin-top:18px">Drecera d'Instagram</h3>
         <p class="em">Quan escriguis a algú per Instagram per feina: al seu perfil, ⋯ → «Compartir este perfil» → «Contactat al hub». Si ja és a Contactes, queda marcat com a contactat avui; si no, s'hi afegeix.</p>
         <input readonly value="${E(dr.url || "")}" id="dru" style="font-size:13px">
@@ -277,7 +282,7 @@
     const b = e.target.closest("[data-k]"); if (!b) return; const k = b.dataset.k;
     const cp = async (fi, txt) => { try { await navigator.clipboard.writeText(txt); H.toast("Copiat") } catch (er) { await H.pregunta("Copia l'enllaç:", txt) } };
     if (k === "drcpr") { const u = (document.getElementById("dru") || {}).value || ""; return cp(0, u.replace(/\?u=$/, "?r=1&u=")) }
-    if (k === "drcpx" || k === "drcpv" || k === "drcpu") { const u = (document.getElementById("dru") || {}).value || ""; return cp(0, k === "drcpu" ? u : u.replace(/\?u=$/, k === "drcpx" ? "?x=" : "?v=")) }
+    if (k === "drcpx" || k === "drcpv" || k === "drcpu" || k === "drcpb") { const u = (document.getElementById("dru") || {}).value || ""; return cp(0, k === "drcpu" ? u : u.replace(/\?u=$/, k === "drcpx" ? "?x=" : k === "drcpb" ? "?b=" : "?v=")) }
     if (k === "diari" || k === "vigila") {
       const st = document.getElementById(k === "diari" ? "diaris" : "vgs"); st.textContent = "Un moment…"; b.disabled = true;
       try { const r = await H.api("POST", "correu/" + k, {}); st.textContent = k === "diari" ? (r.buit ? "Avui no hi ha res, no s'ha enviat." : "Enviat. Mira el correu.") : `Fet: ${r.revisades || 0} pàgines revisades.`; if (k === "vigila") setTimeout(pintar, 800) }
