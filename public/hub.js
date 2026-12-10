@@ -145,7 +145,7 @@ document.body.addEventListener("click", e => { if (document.body.classList.conta
 // Barra inferior (mòbil; aspecte a apple.css §13) i botó + per apuntar ràpid (.fab a escriptori, #hplus a la capçalera en mòbil)
 {
  const bb = document.createElement("nav"); bb.className = "bbar";
- bb.innerHTML = [["avui", "inicio", "Avui"], ["projectes", "proyectos", "Projectes"], ["gent", "contactos", "Gent"], ["correu", "correu", "Correu"]].map(([g, ic, l]) => `<button data-g="${g}"><svg viewBox="0 0 24 24"><path d="${I[ic]}"/></svg><span>${l}</span></button>`).join("") + `<button data-g="mes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h.01 M12 12h.01 M16 12h.01"/></svg><span>Més</span></button>`;
+ bb.innerHTML = [["avui", "inicio", "Avui"], ["projectes", "proyectos", "Projectes"], ["gent", "contactos", "Gent"], ["brainstorm", "brainstorm", "Brainstorm"]].map(([g, ic, l]) => `<button data-g="${g}"><svg viewBox="0 0 24 24"><path d="${I[ic]}"/></svg><span>${l}</span></button>`).join("") + `<button data-g="mes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h.01 M12 12h.01 M16 12h.01"/></svg><span>Més</span></button>`;
  document.body.appendChild(bb);
  bb.onclick = e => { const b = e.target.closest("[data-g]"); if (!b) return; if (b.dataset.g === "mes") return document.body.classList.toggle("menu"); const g = GRUPS.find(x => x.id === b.dataset.g); P = ""; show(g.tabs[0][0]) };
  const fab = document.createElement("button"); fab.className = "fab"; fab.title = "Apuntar ràpid"; fab.textContent = "+"; document.body.appendChild(fab);
