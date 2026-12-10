@@ -218,8 +218,8 @@
 
   window.addEventListener("hub-sec", e => { if (e.detail === "guiones" && (!doc || !H.dePj(doc))) lista() });
   // Crea un guió tècnic nou a partir d'unes escenes (p. ex. des del Desglossament)
-  async function nou(escenas, titulo, proyecto, desg) {
-    const d = { id: H.uid("gt"), titulo: titulo || "Guió tècnic", escenas: escenas.map(e => ({ ...e, sinopsis: e.sinopsis || e.notas || "" })), proyecto: proyecto || "", desg: desg || "" };
+  async function nou(escenas, titulo, proyecto, desg, extra) {
+    const d = { id: H.uid("gt"), titulo: titulo || "Guió tècnic", escenas: escenas.map(e => ({ ...e, sinopsis: e.sinopsis || e.notas || "" })), proyecto: proyecto || "", desg: desg || "", ...(extra || {}) };
     await perDefecte(d); await H.put(d, 1); hubShow("guiones"); doc = d; ++ver; pintar(); H.toast(escenas.length + " escenes passades al guió tècnic");
   }
   window.GT = { abrir, nou };

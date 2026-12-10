@@ -558,6 +558,33 @@ select.hselon{outline:2px solid var(--ink);outline-offset:-1px}
 .cncmes{position:relative;flex:none}.cncmes summary{list-style:none;cursor:pointer;color:var(--mut);font-size:18px;padding:6px 10px;border-radius:8px;letter-spacing:1px}.cncmes summary::-webkit-details-marker{display:none}.cncmes summary:hover{background:var(--hov)}
 .cncmes>div{position:absolute;right:0;top:calc(100% + 4px);z-index:20;background:var(--card);border-radius:12px;padding:5px;display:flex;flex-direction:column;min-width:200px;box-shadow:0 0 0 1px var(--bd),0 12px 32px rgba(0,0,0,.14)}
 .cncmes>div [data-cnc=treu]{border-top:1px solid var(--bd)!important;border-radius:0 0 8px 8px}.cncmes>div .t{text-align:left;border:0;background:none;padding:9px 12px;border-radius:8px;font-size:14px;color:var(--ink);text-decoration:none;cursor:pointer;margin:0}.cncmes>div .t:hover{background:var(--hov)}
+/* marques i desglossament de la cançó (canco.js) */
+.cncmk{position:absolute;inset:-7px 0;pointer-events:none}
+.cncm{position:absolute;top:0;bottom:0;width:20px;margin-left:-10px;pointer-events:auto;cursor:pointer;z-index:1}
+.cncm::before{content:"";position:absolute;left:9px;top:4px;bottom:0;width:2px;border-radius:1px;background:var(--tint,#0071e3);opacity:.85}
+.cncm::after{content:"";position:absolute;left:6px;top:0;width:8px;height:8px;border-radius:50%;background:var(--tint,#0071e3)}
+@media(hover:hover){.cncm:hover{z-index:2}.cncm:hover::after{transform:scale(1.3)}}
+.cncmb{flex:none;display:inline-flex;align-items:center;gap:6px;margin:0}.cncmb svg{flex:none;width:13px;height:13px;fill:currentColor}
+.cncl{margin-top:12px}.cncl0{margin:0;font-size:13px}
+.cnclh{display:flex;align-items:baseline;gap:10px;margin-bottom:2px}.cnclh small{font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}.cnclh .em{font-size:12px;margin:0}
+.cnclr{display:flex;flex-direction:column;margin:0 -6px}
+.cncrw{position:relative;display:grid;grid-template-columns:30px 54px 96px 1fr 30px;align-items:center;gap:8px;padding:4px 6px;border-radius:10px;transition:background .2s}
+.cncrw+.cncrw::before{content:"";position:absolute;top:0;left:44px;right:6px;height:1px;background:var(--bd)}
+.cncrw.ara::before,.cncrw.ara+.cncrw::before{display:none}.cncrw.ara{background:color-mix(in srgb,var(--tint,#0071e3) 9%,transparent)}
+.cncrw.nova{animation:cncnova 1.2s ease-out}@keyframes cncnova{from{background:color-mix(in srgb,var(--tint,#0071e3) 22%,transparent)}to{background:transparent}}
+.cncrp{position:relative;width:28px;height:28px;border-radius:50%;border:0;background:var(--fill,var(--soft));color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer}.cncrp svg{width:11px;height:11px;fill:currentColor;transform:translateX(1px)}
+.cncrp::after,.cncrw .x::after{content:"";position:absolute;inset:-8px}
+.cncti{font-variant-numeric:tabular-nums;font-size:14px;font-weight:600;width:100%;border:0;background:transparent;padding:6px 4px;border-radius:6px;color:var(--ink)}span.cncti{padding-left:4px;font-weight:500;color:var(--mut)}
+.cncrw input{margin:0;min-height:0;height:32px;box-shadow:none!important}.cncb{overflow:hidden}
+input.cncti:focus,input.cnctx:focus{background:var(--soft);outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--tint,#0071e3) 35%,transparent)!important}
+.cncdu{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}.cncdu i{font-style:normal;margin-left:6px;opacity:.7}
+.cnctx{width:100%;min-width:0;border:0;background:transparent;padding:6px;border-radius:6px;font-size:14px;color:var(--ink);text-overflow:ellipsis}span.cnctx{font-size:13px;margin:0;color:var(--mut)}
+.cncrw .x{position:relative;border:0;background:none;font-size:18px;color:var(--mut);cursor:pointer;width:30px;height:30px;opacity:.5}@media(hover:hover){.cncrw .x{opacity:0}.cncrw:hover .x,.cncrw .x:focus{opacity:.6}}
+.cncex{margin-top:10px;align-items:center}.cncex>*{height:34px;margin:0}.cncex select.lang{max-width:190px;border-radius:999px;padding-top:0;padding-bottom:0}
+@media(max-width:600px){.cncrw{grid-template-columns:30px 50px 1fr 30px;row-gap:0;align-items:start}.cncrw>*{align-self:center}.cncrw .cncdu{grid-column:3}.cncrw .cnctx{grid-column:2/4;grid-row:2;padding-top:0;height:28px}.cncrw .x{grid-row:1;grid-column:4;opacity:.5}
+  .cnc .cncmb,.cnc .cncp{width:44px;height:44px}.cnc .cncmb{padding:0;justify-content:center;border-radius:50%;gap:0}.cncmb span{display:none}.cncmb svg{width:16px;height:16px}
+  .cncrw input{font-size:16px}.cncex>*{height:44px}.cncm{width:28px;margin-left:-14px}.cncm::before{left:13px}.cncm::after{left:10px}
+  .cnch{align-items:center}.cnch .cncd{padding-bottom:0}}
 @media(max-width:600px){.cnc .cncr{gap:12px}.cncp{width:40px;height:40px}.cncw{height:28px}.cncb i:nth-child(2n){display:none}.cnct b{font-size:17px}}
 
 /* revisió 27 nov.: fosc, mòbil i tàctil */
