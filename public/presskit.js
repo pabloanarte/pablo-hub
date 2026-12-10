@@ -4,6 +4,9 @@
 // Títol original = p.titulo. Crèdits: de la pestanya Equip (p.equip + persona:), per departaments; si no hi ha ningú a direcció o
 // guió i el teu rol ho és, hi surts tu (nom del perfil). Biofilmografia del director: la del perfil (PERFIL) mentre no es canviï aquí.
 // Exportar: copiar el text o PDF (imprimir), en castellà, anglès o català.
+// Festivals i premis (10 des. 2026): les seleccions i premis del projecte a Festivals (LLOR.de) surten soles a la targeta i a
+// l'exportació; la filmografia del director (LLOR.filmografia, sense aquest projecte) va darrere la biofilmografia si no es
+// desmarca (p.pk.nofilmo).
 window.PK = (() => {
   const E = H.E;
   const L = { es: "Castellano", en: "English", ca: "Català" };
@@ -49,7 +52,7 @@ window.PK = (() => {
   async function bioDe(p, l) { const o = (p.pk || {}).bio || {}; if (o[l] != null) return { t: o[l], propia: 1 }; if (!dir(p)) return { t: "", propia: 0 }; const pf = await PERFIL.get(); return { t: (pf.bio || {})[l] || "", propia: 0 } }
 
   async function pinta(el, p, v, viu) {
-    const pk = p.pk || {}, [cg, bio] = await Promise.all([creditsGen(p), bioDe(p, lbio)]); if (!viu()) return;
+    const pk = p.pk || {}, [cg, bio, fs, fm] = await Promise.all([creditsGen(p), bioDe(p, lbio), LLOR.de(p.id), dir(p) ? LLOR.filmografia(lbio, p.id) : ""]); if (!viu()) return;
     const st = p.stills || [], cr = pk.credits != null && pk.credits !== "" ? pk.credits : cg;
     const inp = (k, l, ph = "") => `<div style="flex:1;min-width:200px"><label>${l}</label><input data-pk="${k}" value="${E(val(p, k))}" placeholder="${ph ? "p. ex. " + E(ph) : ""}"></div>`;
     el.innerHTML = `<div class="pkd">
@@ -74,7 +77,11 @@ window.PK = (() => {
       <div class="card"><h3>Biofilmografia del director</h3>
         <div class="seg" style="margin:0 0 10px">${LLS.map(([k, l]) => `<button class="t ${lbio === k ? "on" : ""}" data-pkbl="${k}">${l}</button>`).join("")}</div>
         <textarea data-pkbio="${lbio}" rows="7" placeholder="${dir(p) ? "Escriu-la a El meu perfil i sortirà aquí" : "Biofilmografia del director"}">${E(bio.t)}</textarea>
+        ${dir(p) ? `<label class="ck" style="margin:10px 0 4px"><input type="checkbox" data-pkk="filmo" ${pk.nofilmo ? "" : "checked"}> Afegir-hi la filmografia</label><small class="em" style="display:block;margin:0 0 6px">Es fa sola amb els teus projectes i festivals (El meu perfil → Filmografia).</small>${!pk.nofilmo ? (fm ? `<pre class="pkfm">${E(fm)}</pre>` : `<p class="em" style="margin:0 0 8px">Encara no hi ha cap altre projecte teu per posar a la filmografia.</p>`) : ""}` : ""}
         <small class="em">${bio.propia ? `Canviada només en aquest projecte · <a href="#" data-pkk="biotorna" style="color:inherit">Tornar a la del perfil</a>` : dir(p) ? `És la del teu perfil: si la canvies aquí, només canviarà en aquest projecte. <a href="#" data-pkk="perfil" style="color:inherit">Editar-la a El meu perfil</a>` : "No hi consta que en siguis el director: escriu-hi la del director."}</small></div>
+      <div class="card"><h3>Festivals i premis <span class="em" style="font-weight:400">${fs.length || ""}</span></h3>
+        ${fs.length ? fs.map(d => `<div class="r" data-pkk="fest" data-id="${E(d.id)}"><i class="dot" style="background:${LLOR.premiat(d) ? "#c9a227" : "#30b27a"}"></i><div class="g"><b>${E(d.titulo || "")}</b><small>${E([String(d.premi || "").trim() || String(d.seccio || "").trim() || (d.estado === "Premiat" ? "Premi" : "Selecció oficial"), LLOR.ANY(d)].filter(Boolean).join(" · "))}</small></div></div>`).join("") : `<p class="em" style="margin:0">Quan un festival d'aquest projecte passi a Seleccionat o Premiat (a Festivals o des dels avisos del correu), sortirà aquí sol.</p>`}
+        <small class="em" style="display:block;margin-top:8px">Surten de Festivals i van soles al PDF i al text del presskit, a la filmografia i als llorers dels dossiers.</small></div>
       <div class="card"><h3>Crèdits</h3>
         <textarea data-pkcr="1" rows="8">${E(cr)}</textarea>
         <small class="em">${pk.credits ? `Retocats a mà · <a href="#" data-pkk="crtorna" style="color:inherit">Tornar a treure'ls de l'equip</a>` : `Surten de la pestanya Equip (per departaments). Si els retoques aquí, es queden així.`}</small></div>
@@ -88,12 +95,15 @@ window.PK = (() => {
     const pk = p.pk || {}, i = { ca: 1, es: 2, en: 3 }[l], lab = k => (CAMPS.find(c => c[0] === k) || [])[i];
     const cr = pk.credits != null && pk.credits !== "" ? pk.credits : await creditsGen(p), bio = (await bioDe(p, l)).t;
     const fila = (k, v) => String(v || "").trim() ? `${lab(k)}: ${String(v).trim()}` : "";
+    const fs = LLOR.linies(await LLOR.de(p.id), l), fm = dir(p) && !pk.nofilmo ? await LLOR.filmografia(l, p.id) : "";
     return [fila("titol", p.titulo), fila("titolEn", pk.titolEn), fila("trailer", pk.trailer), fila("anyPais", pk.anyPais), fila("durada", pk.durada), fila("camera", pk.camera), fila("fps", pk.fps), fila("pantalla", pk.pantalla), fila("so", pk.so), fila("rodatge", pk.rodatge), fila("genere", pk.genere), fila("idioma", pk.idioma), fila("subtitols", pk.subtitols), fila("pressupost", pk.pressupost), fila("exhib", (pk.exhib || []).join(", "))].filter(Boolean).join("\n")
-      + (cr.trim() ? `\n\n${lab("credits")}\n${cr.trim()}` : "") + (((pk.sin || {})[l] || "").trim() ? `\n\n${lab("sin")}\n${pk.sin[l].trim()}` : "") + (bio.trim() ? `\n\n${lab("bio")}\n${bio.trim()}` : "");
+      + (((pk.sin || {})[l] || "").trim() ? `\n\n${lab("sin")}\n${pk.sin[l].trim()}` : "") + (fs.length ? `\n\n${LLOR.T.fest[l]}\n${fs.join("\n")}` : "")
+      + (cr.trim() ? `\n\n${lab("credits")}\n${cr.trim()}` : "") + (bio.trim() ? `\n\n${lab("bio")}\n${bio.trim()}` : "") + (fm ? `\n\n${LLOR.T.filmo[l]}\n${fm}` : "");
   }
   async function pdf(p, l) {
     const pk = p.pk || {}, i = { ca: 1, es: 2, en: 3 }[l], lab = k => (CAMPS.find(c => c[0] === k) || [])[i];
     const cr = pk.credits != null && pk.credits !== "" ? pk.credits : await creditsGen(p), bio = (await bioDe(p, l)).t, st = p.stills || [], pos = p.poster && p.poster[0];
+    const fl = LLOR.linies(await LLOR.de(p.id), l), fm = dir(p) && !pk.nofilmo ? await LLOR.filmografia(l, p.id) : "";
     const fs = [["titol", p.titulo], ["titolEn", pk.titolEn], ["anyPais", pk.anyPais], ["durada", pk.durada], ["genere", pk.genere], ["idioma", pk.idioma], ["subtitols", pk.subtitols], ["camera", pk.camera], ["fps", pk.fps], ["pantalla", pk.pantalla], ["so", pk.so], ["rodatge", pk.rodatge], ["pressupost", pk.pressupost], ["exhib", (pk.exhib || []).join(", ")], ["trailer", pk.trailer]].filter(x => String(x[1] || "").trim());
     const w = window.open("", "_blank"); if (!w) return H.toast("Permet les finestres emergents per fer el PDF");
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${E(p.titulo || "Presskit")} · Presskit</title><style>
@@ -102,9 +112,11 @@ window.PK = (() => {
       .st{display:grid;grid-template-columns:1fr 1fr;gap:6pt}.st img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:2pt}p{margin:0;white-space:pre-wrap}a{color:#111}</style></head><body>
       <div class="cap">${pos ? `<img src="${location.origin}/api/archivo/${E(pos.id)}">` : ""}<div style="flex:1"><h1>${E(p.titulo || "")}</h1>${pk.titolEn ? `<p class="sub">${E(pk.titolEn)}</p>` : ""}<table>${fs.map(([k, v]) => `<tr><td>${E(lab(k))}</td><td>${k === "trailer" ? `<a href="${E(v)}">${E(v)}</a>` : E(v)}</td></tr>`).join("")}</table></div></div>
       ${((pk.sin || {})[l] || "").trim() ? `<h2>${E(lab("sin"))}</h2><p>${E(pk.sin[l].trim())}</p>` : ""}
+      ${fl.length ? `<h2>${E(LLOR.T.fest[l])}</h2><p>${E(fl.join("\n"))}</p>` : ""}
       ${st.length ? `<h2>Stills</h2><div class="st">${st.slice(0, 6).map(a => `<img src="${location.origin}/api/archivo/${E(a.id)}">`).join("")}</div>` : ""}
       ${cr.trim() ? `<h2>${E(lab("credits"))}</h2><p>${E(cr.trim())}</p>` : ""}
       ${bio.trim() ? `<h2>${E(lab("bio"))}</h2><p>${E(bio.trim())}</p>` : ""}
+      ${fm ? `<h2>${E(LLOR.T.filmo[l])}</h2><p>${E(fm)}</p>` : ""}
       <script>Promise.all([...document.images].map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r}))).then(()=>setTimeout(()=>print(),200))<\/script></body></html>`);
     w.document.close();
   }
@@ -124,6 +136,7 @@ window.PK = (() => {
     el.addEventListener("click", async e => {
       const t = e.target; if (!dins(t)) return;
       const b = t.closest("[data-pkx],[data-pksl],[data-pkbl],[data-pkex],[data-pkk],[data-pkst]"); if (!b) return; if (b.tagName === "A") e.preventDefault();
+      if (b.dataset.pkk === "fest") return H.abrir("convocatoria", b.dataset.id);
       const p = await doc(pid()); if (!p) return; const pk = p.pk = p.pk || {};
       if (b.dataset.pkx) { lexp = b.dataset.pkx; return repinta() }
       if (b.dataset.pksl) { lsin = b.dataset.pksl; return repinta() }
@@ -133,6 +146,7 @@ window.PK = (() => {
       const k = b.dataset.pkk;
       if (k === "biotorna") { const o = { ...(pk.bio || {}) }; delete o[lbio]; pk.bio = o; await H.put(p, 1); return repinta() }
       if (k === "crtorna") { delete pk.credits; await H.put(p, 1); return repinta() }
+      if (k === "filmo") { if (b.checked) delete pk.nofilmo; else pk.nofilmo = true; await H.put(p, 1); return repinta() }
       if (k === "perfil") return hubShow("perfil");
       if (k === "copia") { const tx = await text(p, lexp); try { await navigator.clipboard.writeText(tx); H.toast("Copiat") } catch (er) { await H.pregunta("Copia el text:", tx) } return }
       if (k === "pdf") return pdf(p, lexp);

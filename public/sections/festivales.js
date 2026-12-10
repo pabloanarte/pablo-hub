@@ -99,7 +99,7 @@
   let vista = "llista";
   const ANY = d => (d.evento || d.limite || "").slice(0, 4);
   const linia = d => `${d.titulo}${ANY(d) ? " " + ANY(d) : ""} — ${d.premi || d.seccio || "selecció oficial"}`;
-  const seleccions = l => l.filter(d => ["Seleccionat", "Premiat"].includes(d.estado) || d.premi);
+  const seleccions = l => l.filter(d => d.tipo !== "Lab / residència" && ["Seleccionat", "Premiat"].includes(d.estado)); // igual que LLOR.SEL
   async function recorregut() {
     const [cs, ps] = await Promise.all([H.col("convocatoria"), H.col("proyecto")]);
     const fs = cs.filter(d => d.tipo !== "Lab / residència" && d.proyecto), box = document.getElementById("frec");
@@ -132,16 +132,9 @@
     if (k === "fcopia" || k === "fdeck") {
       const sel = seleccions((await H.col("convocatoria")).filter(d => d.proyecto === b.dataset.p && d.tipo !== "Lab / residència")), txt = sel.map(linia).join("\n");
       if (k === "fcopia") { try { await navigator.clipboard.writeText(txt); H.toast("Copiat") } catch (er) { H.toast("No s'ha pogut copiar") } return }
-      const ds = (await H.col("deck")).filter(d => d.proyecto === b.dataset.p);
-      if (!ds.length) return H.toast("Aquest projecte encara no té cap dossier");
-      const items = sel.map(d => ({ nom: d.titulo || "", premi: !!d.premi, text: [d.premi || d.seccio || "selecció oficial", ANY(d)].filter(Boolean).join(" · ") }));
-      ds.forEach(d => {
-        d.dades = d.dades || {}; d.dades.festivals = Object.assign({}, d.dades.festivals, { text: txt });
-        const s = (d.slides || []).find(x => x.tipus === "laurels" || (x.tipus === "llista" && /festivals/i.test(x.titol || "")));
-        if (s) Object.assign(s, { tipus: "laurels", titol: s.titol || "festivals i premis", items }); else (d.slides = d.slides || []).splice(Math.max(1, d.slides.length - 1), 0, { id: "s" + Date.now().toString(36), tipus: "laurels", titol: "festivals i premis", items });
-        H.put(d);
-      });
-      H.toast(ds.length === 1 ? "Llorers posats al dossier" : `Llorers posats a ${ds.length} dossiers`);
+      const n = await LLOR.posaDossiers(b.dataset.p);
+      if (!n) return H.toast("Aquest projecte encara no té cap dossier");
+      H.toast(n === 1 ? "Llorers posats al dossier. A partir d'ara es posen al dia sols." : `Llorers posats a ${n} dossiers. A partir d'ara es posen al dia sols.`);
     }
   });
   H.onChange(() => { if (vista === "rec" && !el.hidden) recorregut() });

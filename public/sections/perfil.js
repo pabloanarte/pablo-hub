@@ -1,15 +1,16 @@
 // El meu perfil: dades, xarxes, biofilmografia (es/en/ca), formació, foto i CV (doc ajust:perfil, perfil.js).
 // Es desa mentre s'escriu. La biofilmografia surt al Presskit dels projectes on ets director.
+// Filmografia (10 des. 2026, LLOR a llorers.js): es fa sola; aquí es pot treure un projecte o canviar-ne el nom del tipus (d.filmo).
 (() => {
   const el = document.getElementById("s-perfil"), E = H.E;
   const LL = [["es", "Castellà"], ["en", "Anglès"], ["ca", "Català"]];
-  let lang = "es";
+  let lang = "es", flang = "es";
   const inp = (d, k, l, ph = "", t = "text") => `<div style="flex:1;min-width:200px"><label>${l}</label><input data-pf="${k}" type="${t}" value="${E(d[k] || "")}" placeholder="${ph ? "p. ex. " + E(ph) : ""}"></div>`;
   const arx = (d, k, l, acc, ajuda) => { const a = (d[k] || [])[0];
     return `<div class="pfarx"><div style="flex:1;min-width:0"><b>${l}</b><small class="em" style="display:block">${a ? `<a href="/api/archivo/${E(a.id)}" target="_blank" style="color:inherit">${E(a.nombre || "Arxiu")}</a>` : E(ajuda)}</small></div>
       <label class="b2" style="cursor:pointer">${a ? "Canviar" : "Pujar"}<input type="file" accept="${acc}" data-pfa="${k}" hidden></label>${a ? `<button class="x" data-pfx="${k}" title="Treure">×</button>` : ""}</div>` };
   async function pintar() {
-    const d = await PERFIL.get(), b = d.bio || {}, foto = (d.foto || [])[0];
+    const [d, fl] = await Promise.all([PERFIL.get(), LLOR.projectes()]), b = d.bio || {}, foto = (d.foto || [])[0], cfg = d.filmo || {};
     el.innerHTML = `<div class="dash pfd">
       <div class="card"><h3>Dades</h3>
         <div class="pfcap">${foto ? `<img src="/api/archivo/${E(foto.id)}" alt="">` : `<span>PA</span>`}<div style="flex:1;min-width:0">${arx(d, "foto", "Foto", "image/*", "Una foto teva per als presskits i dossiers")}</div></div>
@@ -28,6 +29,12 @@
         <div class="seg" style="margin:0 0 10px">${LL.map(([k, l]) => `<button class="t ${lang === k ? "on" : ""}" data-pfl="${k}">${l}</button>`).join("")}</div>
         <textarea data-pfb="${lang}" rows="9" placeholder="${lang === "en" ? "Pablo Anarte (Terrassa, 1998) is a film director…" : lang === "ca" ? "Pablo Anarte (Terrassa, 1998) és director de cinema…" : "Pablo Anarte (Terrassa, 1998) es director de cine…"}">${E(b[lang] || "")}</textarea>
       </div>
+      <div class="card" style="grid-column:1/-1"><h3>Filmografia</h3>
+        <p class="em" style="margin-top:0">Es fa sola amb els teus llargs i curts (a partir de Desenvolupament) i els videoclips acabats on fas direcció o guió, amb les seleccions i premis de Festivals. Surt al Presskit, darrere la biofilmografia. Desmarca el que no hi vulguis, o canvia com s'anomena en cada idioma (p. ex. «largometraje no calificado»).</p>
+        <div class="seg" style="margin:0 0 10px">${LL.map(([k, l]) => `<button class="t ${flang === k ? "on" : ""}" data-pffl="${k}">${l}</button>`).join("")}</div>
+        ${fl.length ? fl.map(x => { const c = cfg[x.p.id] || {}; return `<div class="pffr${c.off ? " off" : ""}"><input type="checkbox" data-pff="${E(x.p.id)}" ${c.off ? "" : "checked"} title="Posar-lo a la filmografia"><div class="g"><b>${E(x.p.titulo || "Sense títol")}</b><small class="em">${E(LLOR.linia(x, flang, cfg).replace(/^.*? — /, ""))}</small></div><input data-pffn="${E(x.p.id)}" title="Com s'anomena a la filmografia en aquest idioma (si ho deixes buit, el tipus de projecte)" value="${E((c.nl || {})[flang] ?? c.nota ?? "")}" placeholder="${E(LLOR.tr(LLOR.T.cat[x.p.categoria], flang))}"></div>` }).join("") : `<p class="em">Encara no hi ha cap projecte teu per posar-hi.</p>`}
+        ${fl.length ? `<div class="ls" style="margin-top:10px"><button class="b2" data-pfk="copiafilmo">Copiar la filmografia</button></div>` : ""}
+      </div>
       <div class="card"><h3>Formació</h3><textarea data-pf="formacio" rows="5" placeholder="ESCAC — Grau en Cinematografia, màster en Direcció…">${E(d.formacio || "")}</textarea></div>
       <div class="card"><h3>CV</h3>${arx(d, "cv", "Currículum", ".pdf,application/pdf,.doc,.docx", "Puja el teu CV en PDF")}</div>
     </div>`;
@@ -36,6 +43,7 @@
   const creix = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px" };
   el.addEventListener("input", async e => {
     const t = e.target; if (t.tagName === "TEXTAREA") creix(t);
+    if (t.dataset.pffn) { const d = await PERFIL.get(), f = d.filmo = { ...(d.filmo || {}) }; const o = f[t.dataset.pffn] = { ...(f[t.dataset.pffn] || {}) }; if (o.nota != null && !o.nl) o.nl = { es: o.nota, en: o.nota, ca: o.nota }; delete o.nota; o.nl = { ...(o.nl || {}), [flang]: t.value }; H.put(d); const s = t.closest(".pffr").querySelector("small"), x = (await LLOR.projectes()).find(y => y.p.id === t.dataset.pffn); if (s && x) s.textContent = LLOR.linia(x, flang, f).replace(/^.*? — /, ""); return }
     if (!t.dataset.pf && !t.dataset.pfb) return;
     const d = await PERFIL.get();
     if (t.dataset.pf) d[t.dataset.pf] = t.value; else d.bio = { ...(d.bio || {}), [t.dataset.pfb]: t.value };
@@ -43,6 +51,9 @@
   });
   el.addEventListener("click", async e => {
     const l = e.target.closest("[data-pfl]"); if (l) { lang = l.dataset.pfl; return pintar() }
+    const fl = e.target.closest("[data-pffl]"); if (fl) { flang = fl.dataset.pffl; return pintar() }
+    const ff = e.target.closest("[data-pff]"); if (ff) { const d = await PERFIL.get(), f = d.filmo = { ...(d.filmo || {}) }; f[ff.dataset.pff] = { ...(f[ff.dataset.pff] || {}), off: !ff.checked }; await H.put(d, 1); return pintar() }
+    if (e.target.closest('[data-pfk="copiafilmo"]')) { const t = await LLOR.filmografia(flang); try { await navigator.clipboard.writeText(t); H.toast("Copiada") } catch (er) { await H.pregunta("Copia la filmografia:", t) } return }
     const x = e.target.closest("[data-pfx]"); if (x) { if (!await H.confirma("Treure aquest arxiu?", { ok: "Treure" })) return; const d = await PERFIL.get(); (d[x.dataset.pfx] || []).forEach(a => H.api("DELETE", "archivo/" + a.id).catch(() => { })); d[x.dataset.pfx] = []; await H.put(d, 1); pintar() }
   });
   el.addEventListener("change", async e => {

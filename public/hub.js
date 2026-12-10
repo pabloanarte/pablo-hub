@@ -41,6 +41,7 @@ const SECTIONS = [
  {id:"guiones",label:"Guions tècnics",desc:"Plans per escena, amb escales en color i imatges",src:"sections/guiones.js"},
  {id:"storyboard",label:"Storyboard",desc:"Vinyetes dibuixades, fotos i vídeos, i l'animàtic amb el guió",src:"sections/storyboard.js"},
  {id:"planes",label:"Plans de rodatge",desc:"Generats des del guió tècnic, ordenats i amb hores",src:"sections/planes.js"},
+ {id:"script",label:"Part de script",desc:"Preses, clips, TC i raccord de cada pla, jornada a jornada (també sense connexió)",src:"sections/script.js"},
  {id:"postproduccion",label:"Postproducció",desc:"Calendari per setmanes, dies o mesos",src:"sections/postproduccion.js"},
  {id:"labs",label:"Laboratoris i residències",desc:"Una carpeta per convocatòria, amb el cartell, l'estat i els arxius que hi presentes",src:"sections/labs.js"},
  {id:"festivales",label:"Festivals",desc:"Festivals, labs i residències",src:"sections/festivales.js"},
@@ -75,7 +76,7 @@ const ptabsDe = (p, P) => { const vc = !!(window.BRIEF && BRIEF.es(p)), fic = !!
  return PTABS.filter(t => !vc || !["desenvolupament", "festivales"].includes(t[0])).filter(t => t[0] !== "presskit" || fic).filter(t => t[0] !== "labs" || (!!p && p.categoria === "Llarg")).filter(t => !(p && p.categoria === "Llarg" && ["passos", "notes"].includes(t[0])))
   .filter(t => P !== "-" || !["resum", "notes", "passos", "equip", "arxius", "desenvolupament", "labs", "pressupost", "recce", "referencies", "presskit", "fweb"].includes(t[0]))
   .map(t => vc && t[0] === "decks" ? ["decks", "Dossier"] : t) };
-const GUIO = [["desglossament","Desglossament"],["guiones","Guió tècnic"],["storyboard","Storyboard"],["planes","Pla de rodatge"]];
+const GUIO = [["desglossament","Desglossament"],["guiones","Guió tècnic"],["storyboard","Storyboard"],["planes","Pla de rodatge"],["script","Part de script"]];
 const nav = document.getElementById("hubnav"), wrap = document.querySelector(".w"), sub = document.getElementById("subnav");
 SECTIONS.forEach(s => { if (!document.getElementById("s-" + s.id)) { const e = document.createElement("section"); e.id = "s-" + s.id; e.hidden = true; wrap.appendChild(e) } });
 nav.innerHTML = GRUPS.map(g => g.sep ? "<hr>" : `<button data-g="${g.id}"><svg viewBox="0 0 24 24"><path d="${I[g.ic] || I.inicio}"/></svg>${g.label}<span class="n" id="n-${g.id}" hidden></span></button>`).join("") + `<hr><button class="out" onclick="location.href='/salir'">Tancar la sessió</button>`;

@@ -195,6 +195,6 @@
   });
   // en entrar: dins un projecte s'obre el seu desglossament (i es torna a llegir per si s'ha pujat un guió nou)
   window.addEventListener("hub-sec", e => { if (e.detail !== "desglossament") return; if (doc && H.dePj(doc)) return obre(doc.id); lista(true) });
-  window.DESG = { obre, desdePDF, firma, diferencies };
+  window.DESG = { obre, desdePDF, firma, diferencies, llegeix: llegeixG, desglossa }; // llegeix + desglossa: comparar versions (desenvolupament.js)
   if (!el.hidden) lista(true);
 })();
