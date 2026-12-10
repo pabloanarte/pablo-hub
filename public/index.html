@@ -178,8 +178,6 @@ table.gt tr.ch th{position:static;background:#e3edf7;border-bottom:1px solid #c9
 table.gt td{border-bottom:1px solid #ececf0;border-right:1px solid #f2f2f5;padding:0;vertical-align:top}
 .cel{width:100%;border:0!important;border-radius:0!important;margin:0!important;padding:7px 8px!important;font-size:13px!important;background:transparent!important;resize:none;min-height:34px;overflow:hidden;line-height:1.35;display:block}
 .cel:focus{outline:2px solid #000!important;outline-offset:-2px;background:var(--card)!important}
-/* Safari: dins les taules amb scroll i capçalera fixa (.shw) el text no es repintava mentre s'escrivia; el camp actiu va a la seva capa */
-.shw :is(input,textarea):focus{-webkit-transform:translateZ(0);transform:translateZ(0)}.cel{transition:none!important}
 input.esc{font-weight:700;text-align:center;text-transform:uppercase}
 .hdc{white-space:nowrap;padding:6px 4px!important;vertical-align:middle!important}.hdc input{width:16px!important;height:16px!important;vertical-align:middle}
 .hd{cursor:grab;color:#b0b0b8;padding:0 4px;user-select:none;font-size:13px;letter-spacing:-2px}
@@ -189,7 +187,7 @@ input.esc{font-weight:700;text-align:center;text-transform:uppercase}
 tr.eh td{background:var(--c);color:#fff;padding:6px 8px}.ehd{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .ehd{position:sticky;left:8px;max-width:calc(100vw - 360px)}@media(max-width:900px){.ehd{max-width:calc(100vw - 60px)}}
 .ehd input,.ehd select{width:auto;margin:0;background-color:rgba(255,255,255,.14);border:0;color:#fff;padding:5px 8px;font-size:13px;border-radius:6px;height:30px!important}
-.ehd select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;padding-right:26px!important}.ehd input::placeholder{color:rgba(255,255,255,.6)}.ehd select option{color:var(--ink)}
+.ehd select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;padding-right:26px!important}.ehd input::placeholder{color:rgba(255,255,255,.6)}.ehd input:focus,.ehd select:focus{background-color:rgba(255,255,255,.26)!important;color:#fff!important;box-shadow:0 0 0 2px rgba(255,255,255,.6)!important}.ehd select option{color:var(--ink)}
 .ehd small{color:rgba(255,255,255,.75)}.ehd .hd{color:rgba(255,255,255,.6)}.ehd .x{border:0;background:none;color:#fff;font-size:18px;cursor:pointer;opacity:.7}
 .sw{display:inline-flex;gap:3px}.sw i{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.7);cursor:pointer}
 .addrow{border:0;background:none;color:#8e8e93;font-size:13px;padding:6px 8px;cursor:pointer}.addrow:hover{color:var(--ink)}
