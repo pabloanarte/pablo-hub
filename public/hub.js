@@ -49,7 +49,7 @@ const SECTIONS = [
  {id:"feines",label:"Diners",desc:"Feines, factures i cobraments",src:"sections/feines.js"},
  {id:"comptes",label:"Diners",desc:"Despeses, ingressos, despeses fixes i límits",src:"sections/comptes.js"},
  {id:"pressupost",label:"Pressupost",desc:"Partides, despesa real i finançament del projecte",src:"sections/pressupost.js"},
- {id:"brainstorm",label:"Idees",desc:"Idees soltes",src:"sections/brainstorm.js"},
+ {id:"brainstorm",label:"Brainstorm",desc:"Idees, notes i enllaços",src:"sections/brainstorm.js"},
  {id:"perfil",label:"El meu perfil",desc:"Dades, xarxes, biofilmografia i CV",src:"sections/perfil.js"},
  {id:"web",label:"pabloanarte.com",desc:"La meva web",src:"sections/web.js"},
  {id:"ajustos",label:"Configuració",desc:"Connexions, avisos, factures, iPhone i còpies",src:"sections/ajustos.js"}
@@ -58,7 +58,8 @@ const SECTIONS = [
 const GRUPS = [
  {id:"avui",label:"Avui",ic:"inicio",tabs:[["inicio","Avui"]],amag:["tareas"]},
  {id:"gent",label:"Gent",ic:"contactos",tabs:[["contactos","Contactes"],["persones","Equip i repartiment"],["reuniones","Reunions"]]},
- {id:"projectes",label:"Projectes",ic:"proyectos",tabs:[["proyectos","Projectes"],["festivales","Festivals"],["decks","Dossiers"],["referencies","Referències"],["brainstorm","Idees"]]},
+ {id:"projectes",label:"Projectes",ic:"proyectos",tabs:[["proyectos","Projectes"],["festivales","Festivals"],["decks","Dossiers"],["referencies","Referències"]]},
+ {id:"brainstorm",label:"Brainstorm",ic:"brainstorm",tabs:[["brainstorm","Brainstorm"]]},
  {id:"correu",label:"Correu",ic:"correu",tabs:[["correu","Correu"]]},
  {id:"docencia",label:"Docència",ic:"docencia",tabs:[["docencia","Docència"]]},
  {id:"diners",label:"Diners",ic:"feines",tabs:[["feines","Feines i factures"],["comptes","Comptes personals"]]},
@@ -196,7 +197,7 @@ async function contar() {
 document.getElementById("gq").addEventListener("keydown", async e => {
  if (e.key !== "Enter" || !e.target.value.trim()) return;
  const q = e.target.value.trim().toLowerCase(), E = H.E, txt = d => H.valors(d).toLowerCase();
- const T = [["proyecto", "Projectes"], ["reunion", "Reunions"], ["tarea", "Tasques"], ["convocatoria", "Festivals"], ["idea", "Idees"], ["pre", "Preproducció"], ["post", "Postproducció"], ["gt", "Guions tècnics", "guiones"], ["sb", "Storyboards", "storyboard"], ["pdr", "Plans de rodatge", "planes"], ["persona", "Equip i repartiment"], ["ref", "Referències"], ["feina", "Diners"], ["desg", "Desglossament", "desglossament"], ["curs", "Cursos"], ["visionat", "Visionats"]];
+ const T = [["proyecto", "Projectes"], ["reunion", "Reunions"], ["tarea", "Tasques"], ["convocatoria", "Festivals"], ["idea", "Brainstorm"], ["pre", "Preproducció"], ["post", "Postproducció"], ["gt", "Guions tècnics", "guiones"], ["sb", "Storyboards", "storyboard"], ["pdr", "Plans de rodatge", "planes"], ["persona", "Equip i repartiment"], ["ref", "Referències"], ["feina", "Diners"], ["desg", "Desglossament", "desglossament"], ["curs", "Cursos"], ["visionat", "Visionats"]];
  const ls = await Promise.all(T.map(([t]) => H.col(t))), cs = await H.contactos();
  const data = (t, d) => t === "convocatoria" ? (d.limite ? "Límit " + H.fecha(d.limite) : "") : t === "pre" || t === "post" ? H.fecha(d.ini) : t === "pdr" ? (d.dias && d.dias[0] && d.dias[0].fecha ? H.fecha(d.dias[0].fecha) : "") : d.fecha ? H.fecha(d.fecha) : "";
  let h = `<h2 style="margin-top:0">Resultats de «${E(q)}»</h2>`, n = 0;

@@ -81,6 +81,7 @@ window.H = (() => {
     switch (c.tipo) {
       case "titulo": return `<input class="big" data-f="${c.f}" value="${E(v)}" placeholder="${E(c.ph || "Títol")}">`;
       case "textarea": return lb + `<textarea data-f="${c.f}" rows="${c.rows || 5}" placeholder="${E(c.ph || "")}">${E(v)}</textarea>`;
+      case "nota": return lb + NOTA.html(c.f, v, c.ph); // editor amb llistes com Notes de l'iPhone (nota.js)
       case "check": return `<label class="ck"><input type="checkbox" data-f="${c.f}" ${v ? "checked" : ""}> ${E(c.l)}</label>`;
       case "pills": {
         if (c.opsDoc && !c.opsDoc(d).length) return c.buit ? lb + `<small style="display:block">${E(c.buit)}</small>` : "";
@@ -113,7 +114,7 @@ window.H = (() => {
   const box = () => document.getElementById("hshc");
   ov.addEventListener("input", e => {
     const t = e.target, f = t.dataset.f; if (!ed || !f || t.dataset.k) return;
-    ed.doc[f] = t.type === "checkbox" ? t.checked : t.value;
+    ed.doc[f] = t.type === "checkbox" ? t.checked : t.classList.contains("hne") ? NOTA.text(t) : t.value;
     if (t.type === "url" || t.closest(".row")) { const a = t.parentNode.querySelector("a"); if (a) { a.href = url(t.value); a.hidden = !t.value } }
     put(ed.doc); ed.opt.cambio && ed.opt.cambio();
   });
