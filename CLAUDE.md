@@ -3,9 +3,9 @@ Hub personal de Pablo Anarte. Cloudflare Pages (proyecto pablo-hub, carpeta de s
 
 ## Com treballar amb Pablo
 - Pablo escriu en castellà i se li respon en castellà; la interfície del hub és en català. Dir «videoclip», mai «clip».
-- Publicar directament a `main` (commit + push) quan el canvi està provat en local; Pablo ho veu en 1–2 minuts. Excepció: si demana «propuesta» o «no publiques», fer-ho només en local (artefacte o arxiu) sense tocar el repo.
+- Publicar directament a `main` (commit + push); Pablo ho veu en 1–2 minuts. Estalviar esforç (10 des. 2026, ho va demanar Pablo): treballar només sobre el que toca; NO engegar el hub en local, ni fer captures, ni proves amb navegador, ni llançar revisors per a canvis petits. Només `node --check` dels arxius tocats. Proves en local i revisors només per a canvis grans o si Pablo ho demana. Excepció: si demana «propuesta» o «no publiques», fer-ho només en local (artefacte o arxiu) sense tocar el repo.
 - Provar sempre amb els arxius reals que envia (PDF de guions i GT, captures) i, als importadors, comprovar que els formats antics donen el mateix resultat.
-- Després de cada bloc de canvis, la skill /revision-en-paralelo (completitud, coherència, estètica). A Pablo només el resultat i una llista curta del que s'ha trobat.
+- La skill /revision-en-paralelo només per a blocs grans o si Pablo la demana. A Pablo només el resultat i una llista curta del que s'ha trobat.
 - Respostes curtes i directes: què ha canviat i què ha de fer ell, si cal. No contrasenyes ni claus al xat (les posa ell).
 - Mantenir aquest arxiu al dia amb cada canvi d'estructura.
 
