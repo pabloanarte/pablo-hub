@@ -43,6 +43,8 @@
   new ResizeObserver(() => ajusta()).observe(el);
   // enllaços de la carpeta (10 des. 2026): web de la convocatòria, bases i inscripció
   const ENLL = [["web", "Web"], ["bases", "Bases"], ["inscripcio", "Inscripció"]];
+  // resolució en text lliure (10 des. 2026: no sol haver-hi data); les antigues amb data (`evento`) es mostren com a text
+  const resol = d => d.resol != null ? d.resol : d.evento ? dia(d.evento) : "";
   let obert = null, ver = 0;
   const labs = async pid => (await H.col("convocatoria")).filter(d => d.tipo === LAB && d.proyecto === pid);
 
@@ -56,7 +58,7 @@
     }
     const l = (await labs(pid)).sort(ordre); if (v !== ver) return;
     const viu = l.filter(d => niv(d) !== NIV[3]), fora = l.filter(d => niv(d) === NIV[3]);
-    const targeta = d => { const n = niv(d), q = (d.carpeta || []).length, sub = [n === NIV[0] && d.limite && "Límit " + dia(d.limite), n === NIV[1] && d.evento && "Resolució " + dia(d.evento), (d.demanen || []).length && n !== NIV[3] ? `${llestos(d)}/${d.demanen.length} llestos` : q ? q + (q > 1 ? " arxius" : " arxiu") : "Carpeta buida"].filter(Boolean).join(" · ");
+    const targeta = d => { const n = niv(d), q = (d.carpeta || []).length, sub = [n === NIV[0] && d.limite && "Límit " + dia(d.limite), n === NIV[1] && resol(d) && "Resolució " + resol(d), (d.demanen || []).length && n !== NIV[3] ? `${llestos(d)}/${d.demanen.length} llestos` : q ? q + (q > 1 ? " arxius" : " arxiu") : "Carpeta buida"].filter(Boolean).join(" · ");
       return `<div class="pcar lbc lb-${n.k}" data-k="lbo" data-id="${E(d.id)}"><div class="pcim">${imgOGen(d)}</div>
         <div class="g"><b>${E(d.titulo || "Sense títol")}</b><small>${E(sub)}</small><div class="pcbt"><div class="pbar"><i style="width:${Math.round(n.f * 100)}%;background:var(--lbc)"></i></div><small class="pcfase">${E(nomNiv(d))}</small></div></div></div>` };
     el.innerHTML = `<div class="bar"><span class="em">Una carpeta per a cada laboratori o residència on presentes aquest projecte.</span><span style="flex:1"></span><button class="b" data-k="lbnou">+ Laboratori o residència</button></div>
@@ -120,7 +122,7 @@
           <div class="pbar big lbbar"><i class="lb-${n.k}" style="width:${Math.round(n.f * 100)}%;background:var(--lbc)"></i></div>
           <div class="lbcamps">
             <div><label>Data límit</label><input type="date" data-f="limite" value="${E(d.limite || "")}"></div>
-            <div><label>Resolució</label><input type="date" data-f="evento" value="${E(d.evento || "")}"></div>
+            <div><label>Resolució</label><input data-f="resol" value="${E(resol(d))}" placeholder="p. ex. mitjans - finals de gener"></div>
           </div>
           ${ENLL.map(([f, l]) => `<label>${l}</label><div class="row"><input data-f="${f}" value="${E(d[f] || "")}" placeholder="https://"><a class="ln" target="_blank" rel="noopener" href="${E(H.url(d[f] || ""))}" ${d[f] ? "" : "hidden"}>Obrir</a></div>`).join("")}
           <label>Notes</label><textarea data-f="notas" rows="3" placeholder="Què demanen, contactes, com ha anat…">${E(d.notas || "")}</textarea>
@@ -180,6 +182,7 @@
     const t = e.target, f = t.dataset.f; if (!obert || !f) return;
     if (t.dataset.dq) { obert.demanen[+t.dataset.dq][f] = t.value; return H.put(obert) }
     if (f === "titulo") { t.value = t.value.replace(/\n/g, " "); alca(t); const g = el.querySelector(".lbpos .lbgt"); if (g) { g.textContent = t.value || "Sense títol"; ajusta() } }
+    if (f === "resol") delete obert.evento; // en escriure-la, la data antiga deixa d'existir (no surt al calendari)
     obert[f] = t.value; H.put(obert);
     if (ENLL.some(x => x[0] === f)) { const a = t.parentNode.querySelector("a"); a.href = H.url(t.value); a.hidden = !t.value }
   });
