@@ -75,7 +75,7 @@ window.CAN = (() => {
           <span class="cncdu cncfr"><input data-cncf="a" value="${mr(x.t)}" aria-label="Inici del fragment">–<input data-cncf="b" value="${mr(x.fi)}" aria-label="Final del fragment"><i>${dura(x.t, x.fi)}</i></span>
           <button class="cncrp" data-cnc="des" data-t="${x.t}" aria-label="Escoltar el fragment">${ICP}</button>
           <button class="x" data-cnc="esf" aria-label="Treure el fragment">×</button></div>` + x.marks.map(m => fila(m, 1)).join("") : fila(x)).join("")}</div>
-      <div class="ls cncex">${R.selLang()}<button class="t" data-cnc="copia">Copiar</button><button class="t" data-cnc="pdf">PDF</button><button class="t" data-cnc="xls">Excel</button><button class="t" data-cnc="gt">Al guió tècnic</button></div>`;
+      <div class="ls cncex">${R.selLang()}<button class="t" data-cnc="copia">Copiar</button><button class="t" data-cnc="pdf">PDF</button><button class="t" data-cnc="xls">Excel</button><button class="t" data-cnc="gt">Obrir el guió tècnic</button><span class="em cncgt">Es passa sol al guió tècnic: fragment = escena, marca = pla</span></div>`;
   }
   const TX = { ca: { tit: "Desglossament de la cançó", de: "Des de", fi: "Fins a", du: "Durada", fr: "Fragment", nota: "Què passa", ini: "Inici" }, es: { tit: "Desglose de la canción", de: "Desde", fi: "Hasta", du: "Duración", fr: "Fragmento", nota: "Qué pasa", ini: "Inicio" }, en: { tit: "Song breakdown", de: "From", fi: "To", du: "Length", fr: "Section", nota: "What happens", ini: "Intro" } };
   const tx = () => TX[R.lang()] || TX.ca;
@@ -113,24 +113,60 @@ window.CAN = (() => {
       <table style="width:100%;border-collapse:collapse"><thead><tr>${cap.map((h, i) => `<th style="text-align:${i < 4 ? "center" : "left"};background:#cfe2f3;border:1px solid #bbb;padding:5px 6px;font-size:10px">${E(h)}</th>`).join("")}</tr></thead><tbody>
       ${F.map(r => `<tr style="${r.fr ? `background:${clar(r.color, .62)};font-weight:700` : r.dins ? `background:${clar(r.color, .88)}` : ""}">${cel(r).map((v, i) => `<td style="text-align:${i < 4 ? "center" : "left"};border:1px solid #ccc;padding:6px;${i < 4 ? "white-space:nowrap;font-variant-numeric:tabular-nums" : ""}${i === cap.length - 1 ? ";width:50%" : ""}">${E(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`, false);
     if (k === "xls") return R.excel(T.tit + (tit ? " " + tit : ""), [{ nombre: T.tit, titulo: (T.tit + (tit ? " · " + tit : "")).toUpperCase(), sub: [cn + " · " + mm(durDe(c))], vertical: 1, cols: [{ l: "#", w: 6 }, { l: T.de, w: 10 }, { l: T.fi, w: 10 }, { l: T.du, w: 10 }].concat(amb ? [{ l: T.fr, w: 18, izq: 1 }] : [], [{ l: T.nota, w: amb ? 48 : 60, izq: 1 }]), filas: F.map(r => ({ celdas: cel(r), color: r.fr ? clar(r.color, .62) : r.dins ? clar(r.color, .88) : "" })) }]);
-    if (k === "gt") return alGT(p, c);
+    if (k === "gt") { clearTimeout(tGT[p.id]); delete tGT[p.id]; return filaGT = filaGT.then(() => alGT(p, c)).catch(() => { }) }
   }
 
   // Al guió tècnic. Un fragment = una escena (lloc i set = nom del fragment) i les seves marques = plans; una marca solta = una escena.
   // Si ja n'hi ha un de fet des de la cançó: s'afegeix el que és nou al seu lloc, es posa al dia el que no s'ha retocat a mà
   // i es treu el que ja no hi és només si no s'hi ha escrit res.
-  const BASEP = ["id", "num", "set", "desc", "mrc", "mrcTxt", "mrcSet"];
+  const BASEP = ["id", "num", "set", "desc", "mrc", "mrcTxt", "mrcSet", "x_tci", "x_tcf", "x_tdur", "mrcTm"];
+  // columnes de temps de la cançó (Inici, Final, Durada) al guió tècnic, just després del número de pla; un sol cop (després Pablo les pot amagar o moure)
+  const TCOL = [["x_tci", "Inici"], ["x_tcf", "Final"], ["x_tdur", "Durada"]];
+  function colsTemps(g) {
+    if (g.colsCanco) return false;
+    g.custom = g.custom || {}; g.customW = g.customW || {}; g.cols = (g.cols || []).filter(k => !TCOL.some(([x]) => x === k));
+    const i = Math.max(0, g.cols.indexOf("num") + 1); g.cols.splice(i, 0, ...TCOL.map(([k]) => k));
+    TCOL.forEach(([k, l]) => { g.custom[k] = g.custom[k] || l; g.customW[k] = 64 }); g.ocultas = (g.ocultas || []).filter(k => !TCOL.some(([x]) => x === k)); g.colsCanco = 1; return true;
+  }
+  // temps d'un pla: només es canvien si no s'han retocat a mà
+  function setTm(pl, tm) {
+    const cur = [pl.x_tci || "", pl.x_tcf || "", pl.x_tdur || ""], nou = JSON.stringify(tm);
+    if (pl.mrcTm === nou && JSON.stringify(cur) === nou) return false;
+    if (pl.mrcTm && JSON.stringify(cur) !== pl.mrcTm && cur.some(Boolean)) return false;
+    [pl.x_tci, pl.x_tcf, pl.x_tdur] = tm; pl.mrcTm = nou; return true;
+  }
   const plBuit = pl => Object.keys(pl).every(k => BASEP.includes(k) || !pl[k]) && (pl.desc || "") === (pl.mrcTxt || "");
   const escBuida = e => (e.sinopsis || "") === (e.mrcTxt || "") && (e.lugar || "") === (e.mrcLug || "") && !["intext", "momento", "paginas"].some(k => e[k]) && e.planos.every(plBuit);
-  async function alGT(p, c) {
+  // sol: cada canvi de marques o fragments es passa al guió tècnic del videoclip (1,5 s després, en fila), sense obrir-lo.
+  // Es crea la primera vegada; si Pablo l'esborra (c.gt apunta a un GT que ja no hi és), ja no es torna a fer sol (sí amb el botó).
+  const tGT = {}; let filaGT = Promise.resolve();
+  const desa = p => { H.put(p); programaGT(p) };
+  // un temporitzador per projecte; si el guió tècnic encara no s'ha carregat, es torna a provar
+  function programaGT(p, n = 0) { clearTimeout(tGT[p.id]); tGT[p.id] = setTimeout(() => { delete tGT[p.id]; if (!window.GT) return n < 20 && programaGT(p, n + 1); filaGT = filaGT.then(() => { const c = cc(p); return c && alGT(p, c, 1) }).catch(() => { }) }, 1500) }
+  const vist = g => { g.mrcVist = [...new Set(g.escenas.flatMap(e => [e.mrc].concat(e.planos.map(x => x.mrc))).filter(Boolean))] };
+  async function alGT(p, c, auto) {
     if (!window.GT) return;
     const unis = seq(c).map(x => x.k === "f"
-      ? { id: x.id, lugar: (x.f.nom || "").toUpperCase(), sin: `${mr(x.t)}–${mr(x.fi)}`, plans: x.marks.map(m => ({ id: m.id, desc: mr(m.t) + (m.text ? " · " + m.text : "") })) }
-      : { id: x.id, lugar: "", sin: `${mr(x.t)}–${mr(x.fi)}${x.ini ? " · Inici" : x.text ? " · " + x.text : ""}`, plans: [] }); // al guió tècnic, sempre en català (no depèn de l'idioma d'exportar)
-    const pla = (u, x, i) => ({ id: R.uid(), num: String(i + 1), set: u.lugar, desc: x.desc, mrc: x.id, mrcTxt: x.desc, mrcSet: u.lugar });
-    const esc = u => ({ id: R.uid(), num: "", intext: "", lugar: u.lugar, sinopsis: u.sin, mrc: u.id, mrcTxt: u.sin, mrcLug: u.lugar, planos: u.plans.length ? u.plans.map((x, i) => pla(u, x, i)) : [{ id: R.uid(), num: "1", set: u.lugar }] });
-    const g = (await H.col("gt")).find(x => x.canco === p.id);
-    if (!g) { if (!unis.length) return; const l = unis.map(esc); l.forEach((e, i) => e.num = String(i + 1)); return GT.nou(l, "Guió tècnic · " + (p.titulo || net(c.nom)), p.id, "", { canco: p.id }) }
+      ? { id: x.id, lugar: (x.f.nom || "").toUpperCase(), sin: `${mr(x.t)}–${mr(x.fi)} (${dura(x.t, x.fi)})`, tm: [mr(x.t), mr(x.fi), dura(x.t, x.fi)], plans: (x.marks.length && x.marks[0].t - x.t >= 1 ? [{ id: x.id + ":ini", desc: "", tm: [mr(x.t), mr(x.marks[0].t), dura(x.t, x.marks[0].t)] }] : []).concat(x.marks.map(m => ({ id: m.id, desc: mr(m.t) + (m.text ? " · " + m.text : ""), tm: [mr(m.t), mr(m.fi), dura(m.t, m.fi)] }))) } // si la primera marca no és a l'inici del fragment, un pla per al tros d'abans
+      : { id: x.id, lugar: "", sin: `${mr(x.t)}–${mr(x.fi)} (${dura(x.t, x.fi)})${x.ini ? " · Inici" : x.text ? " · " + x.text : ""}`, tm: [mr(x.t), mr(x.fi), dura(x.t, x.fi)], plans: [] }); // al guió tècnic, sempre en català (no depèn de l'idioma d'exportar)
+    const pla = (u, x, i) => { const o = { id: R.uid(), num: String(i + 1), set: u.lugar, desc: x.desc, mrc: x.id, mrcTxt: x.desc, mrcSet: u.lugar }; setTm(o, x.tm); return o };
+    const buit = u => { const o = { id: R.uid(), num: "1", set: u.lugar }; setTm(o, u.tm); return o }; // el pla d'una escena sense marques porta el temps de tota l'escena
+    const esc = u => ({ id: R.uid(), num: "", intext: "", lugar: u.lugar, sinopsis: u.sin, mrc: u.id, mrcTxt: u.sin, mrcLug: u.lugar, planos: u.plans.length ? u.plans.map((x, i) => pla(u, x, i)) : [buit(u)] });
+    const gts = await H.col("gt"), g = gts.find(x => x.canco === p.id);
+    if (!g) {
+      if (!unis.length || auto && c.gt) return; // esborrat a mà: no es refà sol
+      const l = unis.map(esc); l.forEach((e, i) => e.num = String(i + 1));
+      const d = await GT.nou(l, "Guió tècnic · " + (p.titulo || net(c.nom)), p.id, "", { canco: p.id }, 1, colsTemps); if (!d) return;
+      vist(d); await H.put(d, 1); if (c.gt !== d.id) { c.gt = d.id; H.put(p) }
+      if (auto) return H.toast("Guió tècnic creat amb els fragments i les marques");
+      hubShow("guiones"); await GT.abrir(d.id); return H.toast(l.length + " escenes passades al guió tècnic");
+    }
+    if (c.gt !== g.id) { c.gt = g.id; H.put(p) }
+    const abans = JSON.stringify(g.escenas), nouCols = colsTemps(g);
+    // el que Pablo ha esborrat a mà al GT (hi era a l'últim pas i ja no hi és) no es torna a posar
+    const ara = new Set(g.escenas.flatMap(e => [e.mrc].concat(e.planos.map(x => x.mrc))).filter(Boolean)), totsU = new Set(unis.flatMap(u => [u.id].concat(u.plans.map(x => x.id))));
+    g.mrcFora = (g.mrcFora || []).filter(id => totsU.has(id)).concat((g.mrcVist || []).filter(id => !ara.has(id) && totsU.has(id) && !(g.mrcFora || []).includes(id)));
+    const foraU = new Set(g.mrcFora);
     let nous = 0, act = 0, fora = 0;
     const segE = g.escenas.every((e, i) => String(e.num) === String(i + 1)), segP = new Set(g.escenas.filter(e => e.planos.every((x, i) => String(x.num) === String(i + 1))).map(e => e.id));
     const ids = new Set(unis.map(u => u.id)), mids = new Set(unis.flatMap(u => u.plans.map(x => x.id)));
@@ -141,38 +177,45 @@ window.CAN = (() => {
     unis.forEach((u, i) => {
       let e = g.escenas.find(y => y.mrc === u.id);
       if (!e) {
+        if (foraU.has(u.id)) return; // esborrada a mà
         if (!u.plans.length && g.escenas.some(s => s.planos.some(y => y.mrc === u.id))) return; // la marca ja és un pla retocat en una altra escena: no es duplica
         let pos = -1; for (let q = i - 1; q >= 0 && pos < 0; q--) pos = g.escenas.findIndex(y => y.mrc === unis[q].id);
         if (pos < 0) { let nx = -1; for (let q = i + 1; q < unis.length && nx < 0; q++) nx = g.escenas.findIndex(y => y.mrc === unis[q].id); pos = (nx >= 0 ? nx : g.escenas.length) - 1 } // sense cap escena de la cançó abans: just davant de la primera que vingui després (o al final)
-        e = esc(u); e.num = String((pos >= 0 ? +g.escenas[pos].num || pos + 1 : 0) + 1); g.escenas.splice(pos + 1, 0, e); segP.add(e.id); nous++; return;
+        e = esc(u); e.planos = e.planos.filter(x => !foraU.has(x.mrc)); if (!e.planos.length) e.planos.push(buit(u)); e.num = String(segE ? (pos >= 0 ? +g.escenas[pos].num || pos + 1 : 0) + 1 : Math.max(0, ...g.escenas.map(y => +y.num || 0)) + 1); g.escenas.splice(pos + 1, 0, e); segP.add(e.id); nous++; return;
       }
       if ((e.sinopsis || "") === (e.mrcTxt || "") && e.sinopsis !== u.sin) { e.sinopsis = u.sin; act++ } e.mrcTxt = u.sin;
       if ((e.lugar || "") === (e.mrcLug || "") && (e.lugar || "") !== u.lugar) { e.planos.forEach(pl => { if ((pl.set || "") === (e.lugar || "")) { pl.set = u.lugar; if (pl.mrc) pl.mrcSet = u.lugar } }); e.lugar = u.lugar; act++ } e.mrcLug = u.lugar;
+      if (!u.plans.length) { const p0 = e.planos.find(y => !y.mrc && y.mrcTm) || (e.planos.length === 1 && !e.planos[0].mrc ? e.planos[0] : null); if (p0 && setTm(p0, u.tm)) act++ }
       u.plans.forEach((x, j) => {
         const pl = e.planos.find(y => y.mrc === x.id);
-        if (pl) { if ((pl.desc || "") === (pl.mrcTxt || "") && pl.desc !== x.desc) { pl.desc = x.desc; act++ } pl.mrcTxt = x.desc; return }
+        if (!pl && foraU.has(x.id)) return; // esborrat a mà
+        if (pl) { if ((pl.desc || "") === (pl.mrcTxt || "") && pl.desc !== x.desc) { pl.desc = x.desc; act++ } pl.mrcTxt = x.desc; if (setTm(pl, x.tm)) act++; return }
         // el pla buit que hi posa una escena nova es fa servir per a la primera marca
-        const bu = e.planos.length === 1 && !e.planos[0].mrc && Object.keys(e.planos[0]).every(k => ["id", "num", "set"].includes(k) || !e.planos[0][k]) ? e.planos[0] : null;
-        if (bu) { Object.assign(bu, { desc: x.desc, mrc: x.id, mrcTxt: x.desc, set: bu.set || u.lugar, mrcSet: u.lugar }); nous++; return }
+        const bu = e.planos.length === 1 && !e.planos[0].mrc && Object.keys(e.planos[0]).every(k => ["id", "num", "set", "x_tci", "x_tcf", "x_tdur", "mrcTm"].includes(k) || !e.planos[0][k]) && (!e.planos[0].mrcTm || JSON.stringify([e.planos[0].x_tci || "", e.planos[0].x_tcf || "", e.planos[0].x_tdur || ""]) === e.planos[0].mrcTm) ? e.planos[0] : null;
+        if (bu) { Object.assign(bu, { desc: x.desc, mrc: x.id, mrcTxt: x.desc, set: bu.set || u.lugar, mrcSet: u.lugar }); delete bu.mrcTm; setTm(bu, x.tm); nous++; return }
         if (g.escenas.some(s => s.planos.some(y => y.mrc === x.id))) return; // retocat a mà en una altra escena: no es duplica
         let pos = -1; for (let q = j - 1; q >= 0 && pos < 0; q--) pos = e.planos.findIndex(y => y.mrc === u.plans[q].id);
         e.planos.splice(pos + 1, 0, pla(u, x, Math.max(0, ...e.planos.map(y => +y.num || 0)))); nous++;
       });
     });
     // les escenes de la cançó, per ordre de temps (als mateixos llocs; les altres escenes no es mouen)
+    const ordS = JSON.stringify(unis.map(u => [u.id, u.plans.map(x => x.id)])), reord = g.mrcOrd !== ordS; g.mrcOrd = ordS; // només si l'ordre de la cançó ha canviat (així un ordre fet a mà es respecta)
     const ord = unis.map(u => u.id), llocs = g.escenas.map((e, i) => ord.includes(e.mrc) ? i : -1).filter(i => i >= 0), cs = llocs.map(i => g.escenas[i]).sort((x, y) => ord.indexOf(x.mrc) - ord.indexOf(y.mrc));
-    llocs.forEach((i, j) => g.escenas[i] = cs[j]);
-    unis.forEach(u => { const e = g.escenas.find(y => y.mrc === u.id); if (!e || !u.plans.length) return; const o = u.plans.map(x => x.id), ll = e.planos.map((x, i) => o.includes(x.mrc) ? i : -1).filter(i => i >= 0), ps = ll.map(i => e.planos[i]).sort((x, y) => o.indexOf(x.mrc) - o.indexOf(y.mrc)); ll.forEach((i, j) => e.planos[i] = ps[j]) });
+    if (reord) llocs.forEach((i, j) => g.escenas[i] = cs[j]);
+    if (reord) unis.forEach(u => { const e = g.escenas.find(y => y.mrc === u.id); if (!e || !u.plans.length) return; const o = u.plans.map(x => x.id), ll = e.planos.map((x, i) => o.includes(x.mrc) ? i : -1).filter(i => i >= 0), ps = ll.map(i => e.planos[i]).sort((x, y) => o.indexOf(x.mrc) - o.indexOf(y.mrc)); ll.forEach((i, j) => e.planos[i] = ps[j]) });
     if (segE) g.escenas.forEach((e, i) => e.num = String(i + 1));
     g.escenas.forEach(e => { if (segP.has(e.id)) e.planos.forEach((x, i) => x.num = String(i + 1)) });
+    const vAbans = JSON.stringify([g.mrcVist, g.mrcFora]); vist(g); const vCanvi = JSON.stringify([g.mrcVist, g.mrcFora]) !== vAbans;
+    if (auto) { if (JSON.stringify(g.escenas) !== abans || nouCols || vCanvi) { await H.put(g, 1); GT.repinta && GT.repinta(g.id); pintaGTEstat(p) } return }
     await H.put(g, 1); hubShow("guiones"); await GT.abrir(g.id);
     H.toast(nous || act || fora ? [nous && nous + (nous === 1 ? " nou" : " nous"), act && act + (act === 1 ? " posat al dia" : " posats al dia"), fora && fora + (fora === 1 ? " tret perquè ja no hi és" : " trets perquè ja no hi són")].filter(Boolean).join(" · ") : "El guió tècnic ja estava al dia");
   }
+  function pintaGTEstat() { const s = box() && box().querySelector(".cncgt"); if (s) { s.textContent = "Guió tècnic al dia"; clearTimeout(s._t); s._t = setTimeout(() => s.textContent = "Es passa sol al guió tècnic: fragment = escena, marca = pla", 2500) } }
   async function marca(p, focus) {
     const c = cc(p); if (!c) return; carrega(p); toca();
     const t = Math.round((au.currentTime || 0) * 10) / 10, ja = (c.marques || []).find(m => Math.abs(m.t - t) < .5), b = box();
     const m = ja || { id: R.uid(), t, text: "" }; if (!ja) c.marques = (c.marques || []).concat(m);
-    pintaMarques(b, p); H.put(p);
+    pintaMarques(b, p); desa(p);
     const r = b && b.querySelector(`.cncrw[data-m="${CSS.escape(m.id)}"]`); if (r) { r.classList.remove("nova"); void r.offsetWidth; r.classList.add("nova"); if (focus) { const i = r.querySelector('[data-cncm="text"]'); i.focus(); if (ja) i.select() } }
     if (!focus) H.toast(ja ? "Ja hi ha una marca a " + mr(ja.t) : "Marca a " + mr(t));
   }
@@ -243,6 +286,7 @@ window.CAN = (() => {
   function ajusta(el, p) {
     if (!es(p) || !cc(p)) { if (pid === (p && p.id)) { au.pause(); au.removeAttribute("src"); pid = "" } return }
     if (pid !== p.id) { au.pause(); pid = p.id; au.src = "/api/archivo/" + p.canco.id }
+    const c = cc(p); if ((c.marques || []).length || (c.frags || []).length) programaGT(p); // en obrir-lo, el guió tècnic es posa al dia (o es crea) sol
     pintaEstat(); estrets(el.querySelector(`.cnc[data-pid="${CSS.escape(p.id)}"]`));
   }
   document.addEventListener("click", e => {
@@ -260,21 +304,21 @@ window.CAN = (() => {
       if (k === "play") { carrega(p); return commuta() }
       if (k === "marca") return marca(p, au.paused || pid !== p.id); // sonant, no s'entra a la nota (així la tecla M continua marcant)
       if (k === "des") { carrega(p); const go = () => { au.currentTime = +b.dataset.t; sona(); pintaEstat() }; au.readyState >= 1 ? go() : au.addEventListener("loadedmetadata", go, { once: true }); return }
-      if (k === "esm") { const id = b.closest(".cncrw").dataset.m; p.canco.marques = (p.canco.marques || []).filter(m => m.id !== id); pintaMarques(box(), p); H.put(p); return }
+      if (k === "esm") { const id = b.closest(".cncrw").dataset.m; p.canco.marques = (p.canco.marques || []).filter(m => m.id !== id); pintaMarques(box(), p); desa(p); return }
       if (k === "esf") {
         const id = b.closest(".cncfh").dataset.fh, f = (p.canco.frags || []).find(x => x.id === id); if (!f) return;
         if ((f.nom || "").trim() && !await H.confirma(`Treure el fragment «${f.nom}»? Les marques de dins es queden.`, { ok: "Treure", perill: 1 })) return;
-        p.canco.frags = p.canco.frags.filter(x => x.id !== id); pintaMarques(box(), p); H.put(p); return;
+        p.canco.frags = p.canco.frags.filter(x => x.id !== id); pintaMarques(box(), p); desa(p); return;
       }
       if (k === "fcol") {
         const fh = b.closest(".cncfh"), ja = fh.querySelector(".cncpal"); document.querySelectorAll(".cncpal").forEach(x => x.remove()); if (ja) return;
         const f = (p.canco.frags || []).find(x => x.id === fh.dataset.fh); if (!f) return;
         fh.insertAdjacentHTML("beforeend", `<div class="cncpal" role="listbox" aria-label="Color del fragment">${COL.map(x => `<button data-cnc="fsw" data-c="${x}" style="--fc:${x}" class="${x === f.color ? "on" : ""}" aria-label="${COLN[COL.indexOf(x)]}" title="${COLN[COL.indexOf(x)]}"></button>`).join("")}</div>`); return;
       }
-      if (k === "fsw") { const fh = b.closest(".cncfh"), f = (p.canco.frags || []).find(x => x.id === fh.dataset.fh); if (!f) return; f.color = b.dataset.c; pintaMarques(box(), p); H.put(p); return }
+      if (k === "fsw") { const fh = b.closest(".cncfh"), f = (p.canco.frags || []).find(x => x.id === fh.dataset.fh); if (!f) return; f.color = b.dataset.c; pintaMarques(box(), p); desa(p); return }
       if (["copia", "pdf", "xls", "gt"].includes(k)) return exporta(k, p);
-      const guarda = o => ({ ...(o && o.marques ? { marques: o.marques } : {}), ...(o && o.frags ? { frags: o.frags } : {}) }); // marques i fragments es queden en canviar la cançó (p. ex. un màster nou)
-      if (k === "usa") { const a = (p.archivos || []).find(x => x.id === b.dataset.id); if (!a) return; H.toast("Llegint la cançó…"); let w = { ones: [], dur: 0 }; try { w = await ones(await (await fetch("/api/archivo/" + a.id)).arrayBuffer()) } catch (er) { } p.canco = { id: a.id, nom: a.nombre, tipo: a.tipo, size: a.size, dur: w.dur, ones: w.ones, deArxius: 1, ...guarda(p.canco) }; retalla(p.canco, w.dur); await H.put(p, 1); return repinta() }
+      const guarda = o => ({ ...(o && o.marques ? { marques: o.marques } : {}), ...(o && o.frags ? { frags: o.frags } : {}), ...(o && o.gt ? { gt: o.gt } : {}) }); // marques i fragments es queden en canviar la cançó (p. ex. un màster nou)
+      if (k === "usa") { const a = (p.archivos || []).find(x => x.id === b.dataset.id); if (!a) return; H.toast("Llegint la cançó…"); let w = { ones: [], dur: 0 }; try { w = await ones(await (await fetch("/api/archivo/" + a.id)).arrayBuffer()) } catch (er) { } p.canco = { id: a.id, nom: a.nombre, tipo: a.tipo, size: a.size, dur: w.dur, ones: w.ones, deArxius: 1, ...guarda(p.canco) }; retalla(p.canco, w.dur); await H.put(p, 1); programaGT(p); return repinta() }
       if (k === "treu") {
         const n = (p.canco.marques || []).length + (p.canco.frags || []).length;
         if (!await H.confirma("Treure la cançó d'aquest videoclip?" + (n ? " També se n'aniran les marques i els fragments del desglossament." : ""), { ok: "Treure", perill: 1 })) return;
@@ -287,22 +331,22 @@ window.CAN = (() => {
       const t = e.target;
       if (t.dataset.cncf === "nom") {
         const p = await doc(), f = p && cc(p) && (p.canco.frags || []).find(x => x.id === t.closest(".cncfh").dataset.fh); if (!f) return;
-        f.nom = t.value; H.put(p); const g = box() && box().querySelector(`.cncfg[data-f="${CSS.escape(f.id)}"]`); if (g) { g.querySelector("span").textContent = f.nom; g.title = (f.nom || "Fragment") + " · " + mr(f.a) + "–" + mr(f.b) } return;
+        f.nom = t.value; desa(p); const g = box() && box().querySelector(`.cncfg[data-f="${CSS.escape(f.id)}"]`); if (g) { g.querySelector("span").textContent = f.nom; g.title = (f.nom || "Fragment") + " · " + mr(f.a) + "–" + mr(f.b) } return;
       }
       if (t.dataset.cncm !== "text") return; const p = await doc(), m = p && cc(p) && (p.canco.marques || []).find(x => x.id === t.closest(".cncrw").dataset.m); if (!m) return;
-      m.text = t.value; H.put(p); const k = box() && box().querySelector(`.cncm[data-m="${CSS.escape(m.id)}"]`); k && (k.title = ttl(m));
+      m.text = t.value; desa(p); const k = box() && box().querySelector(`.cncm[data-m="${CSS.escape(m.id)}"]`); k && (k.title = ttl(m));
     });
     el.addEventListener("focusin", e => { const d = e.target.dataset; if (d && (d.cncm === "t" || d.cncf === "a" || d.cncf === "b")) d.v = e.target.value });
     el.addEventListener("keydown", e => { const t = e.target; if (t.dataset && (t.dataset.cncm || t.dataset.cncf) && (e.key === "Enter" || e.key === "Escape")) { e.preventDefault(); if (e.key === "Escape" && (t.dataset.cncm === "t" || t.dataset.cncf === "a" || t.dataset.cncf === "b") && t.dataset.v != null) t.value = t.dataset.v; t.blur() } });
     el.addEventListener("change", async e => {
       const t = e.target;
-      if (t.dataset.cncm === "t") { const p = await doc(), c = p && cc(p), m = c && (c.marques || []).find(x => x.id === t.closest(".cncrw").dataset.m); if (!m) return; const v = llegeixT(t.value), D = durDe(c); if (isNaN(v) || v < 0 || (D && v >= D)) { t.value = mr(m.t); return H.toast("Escriu el moment com 1:10 o 1.10") } const nv = Math.round(v * 10) / 10, ja = c.marques.find(x => x !== m && Math.abs(x.t - nv) < .5); if (ja) { t.value = mr(m.t); return H.toast("Ja hi ha una marca a " + mr(ja.t)) } m.t = nv; H.put(p); return repintaLlista(p) }
+      if (t.dataset.cncm === "t") { const p = await doc(), c = p && cc(p), m = c && (c.marques || []).find(x => x.id === t.closest(".cncrw").dataset.m); if (!m) return; const v = llegeixT(t.value), D = durDe(c); if (isNaN(v) || v < 0 || (D && v >= D)) { t.value = mr(m.t); return H.toast("Escriu el moment com 1:10 o 1.10") } const nv = Math.round(v * 10) / 10, ja = c.marques.find(x => x !== m && Math.abs(x.t - nv) < .5); if (ja) { t.value = mr(m.t); return H.toast("Ja hi ha una marca a " + mr(ja.t)) } m.t = nv; desa(p); return repintaLlista(p) }
       if (t.dataset.cncf === "a" || t.dataset.cncf === "b") {
         const p = await doc(), c = p && cc(p), f = c && (c.frags || []).find(x => x.id === t.closest(".cncfh").dataset.fh); if (!f) return;
         const v = llegeixT(t.value), D = durDe(c), [lo, hi] = veins(c, f, f.a), k = t.dataset.cncf, nv = Math.round(v * 10) / 10;
         const mal = isNaN(v) || (k === "a" ? nv < lo || nv > f.b - .5 : nv > (hi || D) || nv < f.a + .5);
         if (mal) { t.value = mr(f[k]); return H.toast(isNaN(v) ? "Escriu el moment com 1:10 o 1.10" : k === "a" ? `L'inici ha de ser entre ${mr(lo)} i ${mr(f.b - .5)}` : `El final ha de ser entre ${mr(f.a + .5)} i ${mr(hi || D)}`) }
-        f[k] = nv; H.put(p); return repintaLlista(p);
+        f[k] = nv; desa(p); return repintaLlista(p);
       }
       if (t.dataset.cnc !== "puja" || !t.files.length) return;
       const f = t.files[0], p = await doc(); if (!p) return;
@@ -313,8 +357,8 @@ window.CAN = (() => {
         const [a, w] = await Promise.all([H.api("POST", "archivo?nombre=" + encodeURIComponent(f.name), f), f.arrayBuffer().then(ones)]);
         const vella = p.canco; if (vella && !vella.deArxius && !(p.archivos || []).some(x => x.id === vella.id)) H.api("DELETE", "archivo/" + vella.id).catch(() => { });
         if (pid === p.id) { au.pause(); pid = "" }
-        p.canco = { id: a.id, nom: a.nombre || f.name, tipo: a.tipo || f.type, size: a.size || f.size, dur: w.dur, ones: w.ones, ...(vella && vella.marques ? { marques: vella.marques } : {}), ...(vella && vella.frags ? { frags: vella.frags } : {}) };
-        H.toast("Cançó pujada"); retalla(p.canco, w.dur); await H.put(p, 1); repinta();
+        p.canco = { id: a.id, nom: a.nombre || f.name, tipo: a.tipo || f.type, size: a.size || f.size, dur: w.dur, ones: w.ones, ...(vella && vella.marques ? { marques: vella.marques } : {}), ...(vella && vella.frags ? { frags: vella.frags } : {}), ...(vella && vella.gt ? { gt: vella.gt } : {}) };
+        H.toast("Cançó pujada"); retalla(p.canco, w.dur); await H.put(p, 1); programaGT(p); repinta();
       } catch (er) { H.toast(er && er.error === "sin-archivos" ? "Falta el magatzem d'arxius" : er && er.offline ? "Sense connexió: puja-la quan tornis a tenir xarxa" : "No s'ha pogut pujar") }
     });
 
@@ -387,7 +431,7 @@ window.CAN = (() => {
       if (a.mode === "mk") { const ja = (c.marques || []).find(x => x !== a.m && Math.abs(x.t - a.m.t) < .5); if (ja) { a.m.t = a.orig; H.toast("Ja hi ha una marca a " + mr(ja.t)) } }
       let nou = null;
       if (a.mode === "nou") { if (!a.f || a.f.b - a.f.a < .5) return pintaMarques(box(), p); c.frags = (c.frags || []).concat(a.f); nou = a.f }
-      pintaMarques(box(), p); H.put(p);
+      pintaMarques(box(), p); desa(p);
       if (nou) { const i = box() && box().querySelector(`.cncfh[data-fh="${CSS.escape(nou.id)}"] .cncfn`); if (i && !PH()) i.focus(); else H.toast("Fragment fet: posa-li nom a sota") }
     }
     el.addEventListener("pointerup", deixa); el.addEventListener("pointercancel", deixa);

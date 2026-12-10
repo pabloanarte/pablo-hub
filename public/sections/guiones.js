@@ -11,7 +11,7 @@
   ];
   const AMB_MIN = ["Videoclip", "Publicitat"]; // tipus de projecte que mostren "Min. rodatge" per defecte
   let doc = null;
-  const totes = () => { const o = (doc.cols || []).filter(k => BASE.some(c => c.k === k) || (doc.custom || {})[k]); BASE.forEach(c => { if (!o.includes(c.k)) o.push(c.k) }); Object.keys(doc.custom || {}).forEach(k => { if (!o.includes(k)) o.push(k) }); return o.map(k => BASE.find(c => c.k === k) || { k, l: doc.custom[k], w: 150 }) };
+  const totes = () => { const o = (doc.cols || []).filter(k => BASE.some(c => c.k === k) || (doc.custom || {})[k]); BASE.forEach(c => { if (!o.includes(c.k)) o.push(c.k) }); Object.keys(doc.custom || {}).forEach(k => { if (!o.includes(k)) o.push(k) }); return o.map(k => BASE.find(c => c.k === k) || { k, l: doc.custom[k], w: (doc.customW || {})[k] || 150 }) };
   const vis = () => totes().filter(c => !(doc.ocultas || []).includes(c.k));
   // Columnes per defecte: les desades com a predeterminades o, si no, totes menys FPS (i Min. rodatge si el projecte no és videoclip ni publicitat)
   async function perDefecte(d) {
@@ -216,12 +216,17 @@
     }]);
   }
 
-  window.addEventListener("hub-sec", e => { if (e.detail === "guiones" && (!doc || !H.dePj(doc))) lista() });
+  // en tornar a la secció, el guió obert es torna a pintar (pot haver canviat des d'una altra part del hub, p. ex. la cançó del videoclip)
+  window.addEventListener("hub-sec", e => { if (e.detail !== "guiones") return; if (!doc || !H.dePj(doc)) lista(); else pintar() });
   // Crea un guió tècnic nou a partir d'unes escenes (p. ex. des del Desglossament)
-  async function nou(escenas, titulo, proyecto, desg, extra) {
+  // silenci: es crea sense obrir-lo ni avisar (p. ex. el que fa sol la cançó d'un videoclip); torna el document
+  async function nou(escenas, titulo, proyecto, desg, extra, silenci, prep) {
     const d = { id: H.uid("gt"), titulo: titulo || "Guió tècnic", escenas: escenas.map(e => ({ ...e, sinopsis: e.sinopsis || e.notas || "" })), proyecto: proyecto || "", desg: desg || "", ...(extra || {}) };
-    await perDefecte(d); await H.put(d, 1); hubShow("guiones"); doc = d; ++ver; pintar(); H.toast(escenas.length + " escenes passades al guió tècnic");
+    await perDefecte(d); if (prep) prep(d); if (silenci) return d; await H.put(d, 1);
+    hubShow("guiones"); doc = d; ++ver; pintar(); H.toast(escenas.length + " escenes passades al guió tècnic"); return d;
   }
-  window.GT = { abrir, nou };
+  // si aquest guió tècnic és el que està obert, es torna a pintar (l'ha canviat una altra part del hub)
+  const repinta = id => { if (doc && doc.id === id && !el.hidden && !el.contains(document.activeElement)) pintar() };
+  window.GT = { abrir, nou, repinta };
   lista();
 })();
