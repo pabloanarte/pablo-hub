@@ -15,7 +15,7 @@ window.FWEB = (() => {
   const net = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   // valors per defecte a partir del projecte
   const def = p => { const r = H.rols(p).map(x => ({ "Direcció": "dirección", "Guió": "guion", "Ajudant de direcció": "ayudante de dirección", "Script": "script" }[x])).filter(Boolean);
-    return { titulo: p.titulo || "", tipo: p.categoria === "Llarg" ? "largometraje" : "cortometraje", rol: r.sort((a, b) => (a === "guion" ? -1 : 0) - (b === "guion" ? -1 : 0)).join(", ") || "dirección", nota: p.estado === "Distribució" ? "actualmente en distribución" : "", artista: "", video: (p.pk || {}).trailer || "", poster: "", texto: ((p.pk || {}).sin || {}).es || p.logline || "" } };
+    return { titulo: p.titulo || "", tipo: p.categoria === "Llarg" ? "largometraje" : "cortometraje", rol: r.sort((a, b) => (a === "guion" ? -1 : 0) - (b === "guion" ? -1 : 0)).join(", ") || "dirección", nota: p.estado === "Distribució" ? "actualmente en distribución" : "", artista: p.categoria === "Videoclip" ? p.artista || "" : "", video: (p.pk || {}).trailer || "", poster: "", texto: ((p.pk || {}).sin || {}).es || p.logline || "" } };
   const w = p => ({ ...def(p), ...(p.web || {}) });
   const trobaA = (W, p) => { const ts = H.titols(p).map(net); for (const s of ["ficcion", "videoclips", "publicidad"]) { const l = W[s] || [], i = l.findIndex(x => x.hub === p.id); if (i >= 0) return { s, i } } for (const s of ["ficcion", "videoclips", "publicidad"]) { const l = W[s] || [], i = l.findIndex(x => !x.hub && ts.includes(net(x.titulo))); if (i >= 0) return { s, i } } return null };
   let WC = null; // la web, carregada un cop per veure si el projecte ja hi és

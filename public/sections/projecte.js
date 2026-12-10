@@ -27,9 +27,12 @@
   const veuTot = id => { try { return sessionStorage.getItem("pr-tot:" + id) === "1" } catch (e) { return false } };
   // Curts (4 des. 2026): a dalt el curt sencer (`p.pk.curt`, enllaç que es posa aquí mateix), al costat els stills i a sota el tràiler.
   const vidHTML = (u, buit) => { const vd = H.video(u); return vd ? `<div class="prvid"><iframe src="${E(vd.embed.replace("autoplay=1", "autoplay=0"))}" allow="fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : u ? `<a class="ln" href="${E(u)}" target="_blank" rel="noopener">Obrir el vídeo ↗</a>` : `<p class="em" style="margin:0">${buit}</p>` };
-  // sota el títol: als videoclips, l'àlbum (no tenen logline); a la resta, la logline
+  // sota el títol: als videoclips, l'artista i a sota l'àlbum (no tenen logline); a la resta, la logline
+  const artDe = p => ((p.artista || "").trim() || ((p.web || {}).artista || "").trim()); // si no s'ha posat a la fitxa, el de la pestanya Web
   const capLog = (p, buit) => p.categoria === "Videoclip"
-    ? ((p.album || "").trim() ? `<p class="prlog"><span class="em">Àlbum</span> ${E(p.album.trim())}</p>` : buit ? `<p class="em">Encara no té àlbum.</p>` : "")
+    ? (artDe(p) || (p.album || "").trim()
+      ? (artDe(p) ? `<p class="prlog"><span class="em">Artista</span> ${E(artDe(p))}</p>` : "") + ((p.album || "").trim() ? `<p class="prlog"><span class="em">Àlbum</span> ${E(p.album.trim())}</p>` : "")
+      : buit ? `<p class="em">Encara no té artista ni àlbum.</p>` : "")
     : p.logline ? `<p class="prlog">${E(p.logline)}</p>` : buit ? `<p class="em">Encara no té logline.</p>` : "";
   let editaCurt = ""; // id del projecte on s'està canviant l'enllaç
   function resumAcabat(p) {

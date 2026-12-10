@@ -21,6 +21,7 @@
       { f: "estado", l: "Estat", tipo: "pills", op: EST, opsDoc: d => d.categoria === "Llarg" ? EST_LL : EST, col: CE },
       { f: "anio", l: "Any", tipo: "number" },
       { f: "logline", l: "Logline", tipo: "textarea", rows: 2, si: d => d.categoria !== "Videoclip" },
+      { f: "artista", l: "Artista", tipo: "text", ph: "Nom de l'artista o grup", si: d => d.categoria === "Videoclip" },
       { f: "album", l: "Àlbum", tipo: "text", ph: "Nom de l'àlbum o EP", si: d => d.categoria === "Videoclip" },
       { f: "archivos", l: "Arxius (cançó, referències, guió, fotos…)", tipo: "archivos" },
       { f: "enlaces", l: "Enllaços (guió, carpeta, Vimeo…)", tipo: "links" }
