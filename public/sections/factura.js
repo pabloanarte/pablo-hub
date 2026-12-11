@@ -38,7 +38,7 @@
     if (obert && obert !== id && D && nou && buida(D)) H.del(D).catch(() => {}); // se n'obre una altra: la nova que s'havia deixat buida fora
     obert = id; nou = !!esNou; obrint = true; hubShow("factura");
   }
-  window.FAC = { obre };
+  window.FAC = { obre, feeAFeina };
   const buida = d => !String(d.titulo || "").trim() && !d.productora && !d.client && !d.ini && !d.fin && !d.proyecto && !d.notas && !(d.contactes || []).length && !(d.fac && (d.fac.l || []).some(l => num(l.cobr) > 0));
   async function surt() {
     const d = D, t = torna; obert = null; D = null; torna = null;
@@ -141,6 +141,7 @@
     document.getElementById("stitle").textContent = d.titulo || "Feina nova"; document.getElementById("sdesc").textContent = "Feina i factura";
     el.innerHTML = `<div class="bar fctop" style="margin:0 0 16px"><button class="b2" data-k="torna">← Tornar</button><span style="flex:1"></span><button class="b2" data-k="mes">Contactes i més dades</button><button class="b" data-k="pdf">Descarregar la factura (PDF)</button></div>
     ${!CFG.nom || !CFG.nif ? `<div class="dkav"><span>Encara no hi ha les teves dades fiscals (nom i NIF): la factura sortirà sense.</span><button class="b2" data-k="cfg">Posar-les</button></div>` : ""}
+    ${d.deFee && !d.factura ? `<div class="dkav fcesb"><span>Esborrany fet a partir del fee del projecte. Si canvies el fee al projecte, s'actualitza aquí; el que facturis aquí, és el fee del projecte.</span>${d.proyecto && window.HUB ? `<button class="b2" data-k="proj">Obrir el projecte</button>` : ""}</div>` : ""}
     <div class="dkap fcap"><div class="dkfm">
       <div class="dkcat"><div class="dkct">La feina</div>
         <input class="big" data-f="titulo" value="${E(d.titulo || "")}" placeholder="Projecte (p. ex. videoclip de …)">
@@ -196,7 +197,7 @@
   function zoom() { const v = el.querySelector(".fcpap"), z = el.querySelector("#fcz"); if (!v || !z) return; const w = v.clientWidth; if (w) z.style.zoom = innerWidth < 700 ? Math.max(.62, Math.min(1, w / 794)) : Math.min(1, w / 794) } // en mòbil no es redueix tant: es llegeix fent lliscar
   const RO = new ResizeObserver(zoom); RO.observe(el);
 
-  const desa = () => { const d = D; if (!d) return; const c = calc(d); if (!c.err) d.total = c.B;
+  const desa = () => { const d = D; if (!d) return; if (d.deFee) d.tocat = 1; const c = calc(d); if (!c.err) d.total = c.B;
     const jor = fac(d).l.filter(l => l.u === "jornada").reduce((a, l) => a + (l.q === "" || l.q == null ? 1 : +l.q || 0), 0); if (jor > 0 || fac(d).l.some(l => l.u === "jornada")) d.jornades = jor || ""; delete d.tarifa; // sense línies en jornades, es queden les que hi hagués // les línies manen // per a les jornades de l'any (Diners)
     H.put(d); actualitza() };
   el.addEventListener("input", e => {
@@ -216,6 +217,7 @@
     const b = e.target.closest("[data-k]"), d = D; if (!b || !d) return; const k = b.dataset.k, F = fac(d);
     if (k === "torna") return surt();
     if (k === "cfg") return hubShow("ajustos");
+    if (k === "proj") { const p = (await H.col("proyecto")).find(x => x.id === d.proyecto); obert = null; D = null; torna = null; nou = false; return HUB.obreProjecte(d.proyecto, p && p.categoria === "Llarg" ? "resum" : "passos") }
     if (["rol", "est", "mode", "lang"].includes(k)) {
       const v = b.dataset.v;
       if (k === "rol") d.rol = v; if (k === "est") { d.estado = v; if (v === "Cobrat" && !d.cobrament) d.cobrament = H.today() }
@@ -246,6 +248,51 @@
     if (e.detail === "factura") { obrint = false; if (!obert) return hubShow("feines"); return pinta() }
     if (obert && !obrint) { const d = D; obert = null; D = null; torna = null; if (d && nou && buida(d)) H.del(d).catch(() => {}); nou = false }
   });
+
+  // ---------- fee del projecte <-> feines (Passos → Valorar → Fee) ----------
+  // 1) Posar o canviar el fee (modalitat Factura o sense modalitat) d'un projecte sense feines a Diners → esborrany de factura (`deFee`, estat Pressupostat:
+  //    no compta com a pendent de cobrar). Si ja hi ha l'esborrany sense facturar, s'hi posa el fee nou. Treure el fee (o passar a Alta, Gangster o Sense fee)
+  //    esborra l'esborrany (si s'ha tocat, ho pregunta).
+  // 2) Quan canvia el que sumen les feines d'un projecte (una de nova, un import, vincular-ne o desvincular-ne una), el fee passa a ser aquesta suma de bases
+  //    (només Factura o sense modalitat, i només si la suma és > 0). Les feines de veritat manen sobre l'esborrany: si n'hi ha, l'esborrany no compta i, si no s'havia tocat, s'esborra.
+  //    Només reacciona als canvis (`VIST`, el que sumava cada projecte l'últim cop): els fees que ja hi havia no es toquen.
+  const facturat = x => !!x.factura || ["Facturat", "Cobrat"].includes(x.estado);
+  const perFactura = p => !p.feeTipus || p.feeTipus === "Factura";
+  const delProj = (fs, pid) => fs.filter(x => x.proyecto === pid && (x.deFee || +x.total > 0));
+  async function feeAFeina(p) {
+    if (!p || !p.id) return;
+    const [fs, aj] = await Promise.all([H.col("feina"), H.col("ajust")]); CFG = aj.find(x => x.id === "ajust:factura") || {}; TARS = await TAR.llista();
+    const l = delProj(fs, p.id), fee = num(p.fee) > 0 ? num(p.fee) : 0, esb = l.filter(x => x.deFee && !facturat(x));
+    if (!fee || !perFactura(p)) {
+      if (esb.length && (!esb.some(x => x.tocat || x.client) || await H.confirma("Esborrar també l'esborrany de factura d'aquest projecte? L'havies retocat.", { ok: "Esborrar-lo", perill: true }))) for (const x of esb) await H.del(x);
+      return;
+    }
+    if (esb.length) { const x = esb[0], F = fac(x), li = F.l.find(y => y.cobrT) || F.l[0]; // el fee mana sobre l'esborrany
+      if (li) { li.cobr = fee; li.cobrT = "t"; F.mode = "base"; x.total = calc(x).B; await H.put(x, 1); H.toast("Esborrany de factura posat al dia") } return }
+    if (l.some(x => !x.deFee)) return; // ja hi ha feines de veritat: el fee és el teu (i canviarà si en canvien els imports)
+    const rol = H.rols(p), r = rol.includes("Ajudant de direcció") && !H.meu(p) ? "Ajudant de direcció" : rol.includes("Script") && !H.meu(p) ? "Script" : "Direcció";
+    const t = tarDe(r === "Direcció" && p.categoria === "Publicitat" ? "dir-pub" : TAR.PER_ROL[r]);
+    const dies = (p.cal || []).filter(c => c.tipus === "Rodatge" && c.data).reduce((a, c) => a + (c.fi && c.fi > c.data ? Math.round((new Date(c.fi + "T12:00") - new Date(c.data + "T12:00")) / 864e5) + 1 : 1), 0);
+    const q = t && t.u === "jornada" ? Math.max(1, dies) : 1;
+    let lang = "ca"; try { lang = localStorage.getItem("fac-lang") || "ca" } catch (e) {}
+    const d = { id: H.uid("feina"), titulo: p.titulo || "", rol: r, estado: "Pressupostat", proyecto: p.id, productora: p.artista || p.productora || "", deFee: 1,
+      fac: { l: [{ id: "l1", t: t ? t.id : "", c: t ? "" : r, q, u: t ? t.u : "projecte", p: t && +t.p ? +t.p : "", cobr: fee, cobrT: "t" }], mode: "base", lang, nota: true } };
+    d.total = calc(d).B; if (d.fac.l[0].u === "jornada") d.jornades = q;
+    await H.put(d, 1); H.toast("Esborrany de factura creat a Diners");
+  }
+  let tSinc, VIST = null;
+  async function feeSync() {
+    const [ps, fs] = await Promise.all([H.col("proyecto"), H.col("feina")]), ara = {};
+    for (const p of ps) { const l = delProj(fs, p.id), reals = l.filter(x => !x.deFee), compta = reals.length ? reals : l; ara[p.id] = r2(compta.reduce((a, x) => a + (+x.total || 0), 0)) }
+    if (!VIST) { VIST = ara; return } // primer cop: només es mira com està
+    for (const p of ps) { const s = ara[p.id]; if (cts(s) === cts(VIST[p.id] || 0)) continue; VIST[p.id] = s;
+      const l = delProj(fs, p.id), reals = l.filter(x => !x.deFee);
+      if (reals.length) for (const x of l.filter(x => x.deFee && !facturat(x) && !x.tocat && x.id !== obert)) H.del(x).catch(() => {}); // la de veritat substitueix l'esborrany
+      if (s > 0 && perFactura(p) && cts(s) !== cts(num(p.fee) > 0 ? num(p.fee) : 0)) { p.fee = s; H.put(p) } }
+    Object.keys(VIST).forEach(k => { if (!(k in ara)) delete VIST[k] });
+  }
+  H.onChange(() => { clearTimeout(tSinc); tSinc = setTimeout(() => feeSync().catch(() => {}), 800) });
+  feeSync().catch(() => {});
 
   const st = document.createElement("style");
   st.textContent = `.fcap .dkct{margin-bottom:2px!important}.fc2{display:grid;grid-template-columns:1fr 1fr;gap:10px}

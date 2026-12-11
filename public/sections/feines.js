@@ -27,7 +27,7 @@
     desvia: (d, nou) => { window.FAC.obre(d.id, nou); return true }, nouObre: 1,
     orden: (a, b) => (b.ini || "").localeCompare(a.ini || ""),
     grupos: l => [["Per cobrar", l.filter(d => d.estado !== "Cobrat" && d.estado !== "Pressupostat")], ["Pressupostades", l.filter(d => d.estado === "Pressupostat")], ["Cobrades", l.filter(d => d.estado === "Cobrat")]],
-    fila: d => ({ t: d.titulo || "Sense títol", s: [d.rol, d.productora, d.ini && H.fecha(d.ini), total(d) ? eur(total(d)) : "", d.factura ? "Factura " + d.factura : "", d.estado].filter(Boolean).join(" · "), c: CE[d.estado] })
+    fila: d => ({ t: d.titulo || "Sense títol", s: [d.rol, d.productora, d.ini && H.fecha(d.ini), total(d) ? eur(total(d)) : "", d.factura ? "Factura " + d.factura : d.deFee ? "Esborrany del fee" : "", d.estado].filter(Boolean).join(" · "), c: CE[d.estado] })
   });
   // resum a dalt: pendent de cobrar i cobrat aquest any
   el.insertAdjacentHTML("afterbegin", `<div id="fres"></div>`);

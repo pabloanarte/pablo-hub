@@ -120,15 +120,18 @@ window.PAS = (() => {
       if (k === "feina") return H.abrir("feina", b.dataset.id);
       if (k === "cobra") {
         const rol = H.rols(p), r = rol.includes("Ajudant de direcció") && !H.meu(p) ? "Ajudant de direcció" : rol.includes("Script") && !H.meu(p) ? "Script" : "Direcció";
-        const d = { id: H.uid("feina"), titulo: p.titulo || "", rol: r, estado: "Confirmat", proyecto: p.id, ...(+p.fee ? { total: +p.fee } : {}), ...(p.feeTipus ? { notas: "Modalitat: " + p.feeTipus } : {}), ...(p.feeTipus === "Gangster" ? { iva: 0, irpf: 0 } : {}) };
+        const ja = (await H.col("feina")).filter(x => x.proyecto === p.id), esb = ja.find(x => x.deFee && !x.factura && !["Facturat", "Cobrat"].includes(x.estado));
+        if (esb && ja.length === 1) return H.abrir("feina", esb.id); // ja hi ha l'esborrany del fee: s'obre aquest
+        const falta = Math.round(((+p.fee || 0) - ja.reduce((a, x) => a + (+x.total || 0), 0)) * 100) / 100; // un cobrament més: només el que falta del fee (si no, el fee es doblaria)
+        const d = { id: H.uid("feina"), titulo: p.titulo || "", rol: r, estado: "Confirmat", proyecto: p.id, ...(falta > 0 ? { total: falta } : {}), ...(p.feeTipus ? { notas: "Modalitat: " + p.feeTipus } : {}), ...(p.feeTipus === "Gangster" ? { iva: 0, irpf: 0 } : {}) };
         await H.put(d, 1); H.toast("Cobrament creat a Diners"); repinta(); return H.abrir("feina", d.id);
       }
     });
     el.addEventListener("change", async e => {
       const t = e.target; if (!t.dataset.pas && t.id !== "pfee" && t.id !== "pfeet") return;
       const p = await doc(); if (!p) return;
-      if (t.id === "pfee") { const n = num(t.value); p.fee = isNaN(n) ? "" : n; await H.put(p, 1); return repinta() }
-      if (t.id === "pfeet") { p.feeTipus = t.value; await H.put(p, 1); return repinta() }
+      if (t.id === "pfee") { const n = num(t.value); p.fee = isNaN(n) ? "" : n; await H.put(p, 1); if (window.FAC) await FAC.feeAFeina(p); return repinta() } // esborrany de factura a Diners (factura.js)
+      if (t.id === "pfeet") { p.feeTipus = t.value; await H.put(p, 1); if (window.FAC) await FAC.feeAFeina(p); return repinta() }
       if (t.dataset.pas === "ok") { fixa(p); const x = p.passos.find(y => y.id === t.dataset.id); if (x) x.ok = t.checked; await H.put(p, 1); return repinta() }
       if (t.dataset.pas === "tots") { fixa(p); const c = await ctx(); p.passos.filter(x => x.fase === t.dataset.v).forEach(x => { if (t.checked) x.ok = true; else if (!(x.auto && fet({ auto: x.auto }, p, c))) x.ok = false }); await H.put(p, 1); return repinta() }
     });
