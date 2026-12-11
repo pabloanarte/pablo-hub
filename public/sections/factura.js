@@ -49,7 +49,8 @@
   }
 
   // ---------- càlculs ----------
-  const impostos = d => { const pc = (v, def) => v === "" || v == null ? def : +v; const k = { iva: pc(d.iva, CFG.iva === "" || CFG.iva == null ? 0 : +CFG.iva), irpf: pc(d.irpf, CFG.irpf === "" || CFG.irpf == null ? 15 : +CFG.irpf) };
+  const impostos = d => { if (d.fac && d.fac.imp === false) return { iva: 0, irpf: 0 }; // sense IVA ni IRPF (opcional, 11 des.)
+    const pc = (v, def) => v === "" || v == null ? def : +v; const k = { iva: pc(d.iva, CFG.iva === "" || CFG.iva == null ? 0 : +CFG.iva), irpf: pc(d.irpf, CFG.irpf === "" || CFG.irpf == null ? 15 : +CFG.irpf) };
     return { iva: Math.max(0, Math.min(100, k.iva || 0)), irpf: Math.max(0, Math.min(99, k.irpf || 0)) } }; // IVA 0–100 %, IRPF 0–99 %
   const tarDe = id => TARS.find(t => t.id === id);
   function linDef(d) { // la primera vegada: a partir del que ja tenia la feina, o la tarifa del rol
@@ -60,6 +61,7 @@
   }
   const fac = d => { if (!d.fac) d.fac = { l: linDef(d), mode: (() => { try { return localStorage.getItem("fac-mode") || "base" } catch (e) { return "base" } })(), lang: (() => { try { return localStorage.getItem("fac-lang") || "ca" } catch (e) { return "ca" } })(), nota: true }; if (!d.fac.l) d.fac.l = [];
     const F = d.fac; if (F.mode === "rep") F.mode = "cli"; // «El que rebo al compte» ara és «El que paga el client»
+    if (F.imp === undefined) F.imp = !!d.factura; // IVA i IRPF opcionals: per defecte no (les ja emeses es queden com eren)
     if (F.acord !== undefined || F.pct !== undefined) { const a = num(F.acord), pc = num(F.pct), l0 = F.l[0]; // primera versió: import acordat global
       if (l0 && !F.l.some(l => num(l.cobr) > 0)) {
         if (a > 0) { const ls = F.l.filter(l => (+l.q || 1) * (+l.p || 0) > 0), tot = ls.reduce((x, l) => x + (+l.q || 1) * +l.p, 0); // l'import global, repartit entre les línies segons la tarifa
@@ -79,7 +81,7 @@
     return mi.B;
   }
   function calc(d) {
-    const F = fac(d), k = impostos(d), mode = F.mode || "base";
+    const F = fac(d), k = impostos(d), mode = F.imp ? F.mode || "base" : "base";
     const ls = F.l.map(l => { const q = l.q === "" || l.q == null ? 1 : +l.q || 0, p = +l.p || 0, cu = num(l.cobr) > 0 ? num(l.cobr) : p; return { ...l, q, p, tar: r2(q * p), A: num(l.cobr) > 0 && l.cobrT ? r2(num(l.cobr)) : r2(q * cu), cobra: num(l.cobr) > 0 } });
     // només el que escrius a «Els cobro» és en el mode triat; una línia sense res = cobres la tarifa (base)
     const conv = mode !== "base", cv = ls.filter(l => conv && l.cobra && l.A > 0);
@@ -118,7 +120,7 @@
 </table>
       <table style="width:58%;margin-left:42%;border-collapse:collapse;margin-top:6mm">
         ${c.desc ? `<tr><td style="padding:4px 0">${t.sub}</td><td style="text-align:right">${eurF(c.S, L)}</td></tr><tr><td style="padding:4px 0">${t.desc} (${pctS(c.pct, L)})</td><td style="text-align:right">−${eurF(c.desc, L)}</td></tr>` : ""}
-        <tr><td style="padding:4px 0">${t.base}</td><td style="text-align:right">${eurF(c.B, L)}</td></tr>
+        ${c.k.iva || c.k.irpf ? `<tr><td style="padding:4px 0">${t.base}</td><td style="text-align:right">${eurF(c.B, L)}</td></tr>` : ""}
         ${c.k.iva ? `<tr><td style="padding:4px 0">${t.iva} ${pctS(c.k.iva, L)}</td><td style="text-align:right">${eurF(c.qi, L)}</td></tr>` : ""}
         ${c.k.irpf ? `<tr><td style="padding:4px 0">${t.irpf} ${pctS(c.k.irpf, L)}</td><td style="text-align:right">−${eurF(c.qr, L)}</td></tr>` : ""}
         <tr><td style="padding:8px 0;border-top:2px solid #000;font-weight:700">${t.tot}</td><td style="text-align:right;border-top:2px solid #000;font-weight:700">${eurF(c.trans, L)}</td></tr></table>
@@ -132,7 +134,7 @@
     <div class="fcl1"><select data-l="t"><option value="">Un altre concepte (escriu-lo a sota)</option>${TARS.map(t => `<option value="${E(t.id)}" ${l.t === t.id ? "selected" : ""}>${E(t.nom || "Sense nom")}${+t.p ? " · " + eur(+t.p) : ""}</option>`).join("")}</select><button class="trx" data-k="treu" title="Treure la línia">×</button></div>
     <input data-l="c" value="${E(l.c || "")}" placeholder="${E(nomLin({ t: l.t }, "ca") || "Concepte")}">
     <div class="fcl3"><input data-l="q" inputmode="decimal" value="${vNum(l.q)}" placeholder="1"><select data-l="u">${Object.keys(TAR.UN).map(u => `<option value="${u}" ${l.u === u ? "selected" : ""}>${TAR.UN[u].ca[1]}</option>`).join("")}</select><span>× tarifa</span><input data-l="p" inputmode="decimal" value="${vNum(l.p)}" placeholder="€"><b class="fclt"></b></div>
-    <div class="fcl4"><span>Els cobro <small class="fcmo">${E(MOD_CURT[(D && D.fac && D.fac.mode) || "base"] || "")}</small></span><input data-l="cobr" inputmode="decimal" value="${vNum(l.cobr)}" placeholder="${l.p ? "= tarifa" : "€"}"><select data-l="cobrT" class="fcu"><option value="" ${l.cobrT ? "" : "selected"}>per ${TAR.UN[l.u] ? TAR.UN[l.u].ca[0] : "unitat"}</option><option value="t" ${l.cobrT ? "selected" : ""}>en total</option></select><b class="fcl4r"></b></div></div>`;
+    <div class="fcl4"><span>Els cobro <small class="fcmo">${D && D.fac && D.fac.imp ? E(MOD_CURT[D.fac.mode || "base"] || "") : ""}</small></span><input data-l="cobr" inputmode="decimal" value="${vNum(l.cobr)}" placeholder="${l.p ? "= tarifa" : "€"}"><select data-l="cobrT" class="fcu"><option value="" ${l.cobrT ? "" : "selected"}>per ${TAR.UN[l.u] ? TAR.UN[l.u].ca[0] : "unitat"}</option><option value="t" ${l.cobrT ? "selected" : ""}>en total</option></select><b class="fcl4r"></b></div></div>`;
   async function pinta() {
     const ds = await H.col("feina"); D = ds.find(x => x.id === obert);
     if (!D) return surt(); // s'ha eliminat (p. ex. des de «Contactes i més dades"): torna on s'era
@@ -157,11 +159,12 @@
         <div id="fcls">${F.l.map(l => linHTML(l)).join("")}</div>
         <div class="bar" style="margin-top:10px"><button class="b2" data-k="lin">+ Línia</button><span style="flex:1"></span><span class="fcsub" id="fcsub"></span></div>
       </div>
-      <div class="dkcat"><div class="dkct">Impostos</div>
-        <p class="em" style="margin:6px 0 4px">El que poses a «Els cobro» és…</p>
-        <div class="seg fcmd" style="margin:8px 0 2px">${MODES.map(m => pill("mode", m[0], (F.mode || "base") === m[0], m[1], m[2])).join("")}</div>
+      <div class="dkcat"><div class="dkct">${F.imp ? "Impostos" : "Total"}</div>
+        <label class="fcck" style="margin-top:8px"><input type="checkbox" data-fac="imp" ${F.imp ? "checked" : ""}> Amb IVA i IRPF</label>
+        ${F.imp ? `<p class="em" style="margin:10px 0 4px">El que poses a «Els cobro» és…</p>
+        <div class="seg fcmd" style="margin:8px 0 2px">${MODES.map(m => pill("mode", m[0], (F.mode || "base") === m[0], m[1], m[2])).join("")}</div>` : ""}
         <div id="fcres"></div>
-        <div class="fc2"><div><label>IVA (%)</label><input data-imp="iva" inputmode="decimal" value="${vNum(d.iva)}" placeholder="El de sempre: ${impostos({}).iva}"></div><div><label>IRPF (%)</label><input data-imp="irpf" inputmode="decimal" value="${vNum(d.irpf)}" placeholder="El de sempre: ${impostos({}).irpf}"></div></div>
+        ${F.imp ? `<div class="fc2"><div><label>IVA (%)</label><input data-imp="iva" inputmode="decimal" value="${vNum(d.iva)}" placeholder="El de sempre: ${impostos({}).iva}"></div><div><label>IRPF (%)</label><input data-imp="irpf" inputmode="decimal" value="${vNum(d.irpf)}" placeholder="El de sempre: ${impostos({}).irpf}"></div></div>` : ""}
       </div>
       <div class="dkcat"><div class="dkct">La factura</div>
         <div class="fc2"><div><label>Número</label><input data-f="factura" value="${E(d.factura || "")}" placeholder="${E(numProv())} (es posa en descarregar-la)"></div><div><label>Data</label><input type="date" data-f="facturat" value="${E(d.facturat || "")}"></div></div>
@@ -184,7 +187,8 @@
       const u = r.querySelector(".fcu"); if (u && l && u.options[0]) u.options[0].textContent = "per " + (TAR.UN[l.u] ? TAR.UN[l.u].ca[0] : "unitat") });
     const s = el.querySelector("#fcsub"); if (s) s.innerHTML = c.TR ? `Tarifa: <b>${eur(c.TR)}</b>` : "";
     const res = el.querySelector("#fcres");
-    if (res) res.innerHTML = c.err ? `<div class="fcerr">${E(c.err)}</div>` : (c.prop != null ? `<div class="fcerr">Amb aquests impostos, el que poses a «Els cobro» (${eur(c.A)}) no surt exacte: el més a prop és ${eur(c.prop)}.</div>` : "") + `<div class="fcrs">
+    if (res && !F.imp) res.innerHTML = `<div class="fcrs">${c.sobre ? `<div class="fcok"><span>Alguna línia la cobres per sobre de la tarifa (no surt la nota del descompte)</span></div>` : ""}${c.desc ? `<div><span>Tarifa</span><span>${eur(c.TR)}</span></div><div class="fcdsc"><span>Descompte (${pctS(c.pct, "ca")} en total)</span><span>−${eur(c.desc)}</span></div><hr>` : ""}<div class="on"><span>Total de la factura</span><b>${eur(c.B)}</b></div></div>`;
+    else if (res) res.innerHTML = c.err ? `<div class="fcerr">${E(c.err)}</div>` : (c.prop != null ? `<div class="fcerr">Amb aquests impostos, el que poses a «Els cobro» (${eur(c.A)}) no surt exacte: el més a prop és ${eur(c.prop)}.</div>` : "") + `<div class="fcrs">
       ${c.sobre ? `<div class="fcok"><span>Alguna línia la cobres per sobre de la tarifa (no surt la nota del descompte)</span></div>` : ""}${c.desc ? `<div><span>Tarifa</span><span>${eur(c.TR)}</span></div><div class="fcdsc"><span>Descompte (${pctS(c.pct, "ca")} en total)</span><span>−${eur(c.desc)}</span></div>` : ""}
       <div><span>Base</span><span>${eur(c.B)}</span></div>
       <div><span>IVA ${pctS(c.k.iva, "ca")}</span><span>${c.qi ? "+" + eur(c.qi) : "0 €"}</span></div>
@@ -197,13 +201,16 @@
   function zoom() { const v = el.querySelector(".fcpap"), z = el.querySelector("#fcz"); if (!v || !z) return; const w = v.clientWidth; if (w) z.style.zoom = innerWidth < 700 ? Math.max(.62, Math.min(1, w / 794)) : Math.min(1, w / 794) } // en mòbil no es redueix tant: es llegeix fent lliscar
   const RO = new ResizeObserver(zoom); RO.observe(el);
 
-  const desa = () => { const d = D; if (!d) return; if (d.deFee) d.tocat = 1; const c = calc(d); if (!c.err) d.total = c.B;
+  const desa = () => { const d = D; if (!d) return; if (d.deFee) d.tocat = 1; if (!fac(d).imp) { d.iva = 0; d.irpf = 0 } const c = calc(d); if (!c.err) d.total = c.B;
     const jor = fac(d).l.filter(l => l.u === "jornada").reduce((a, l) => a + (l.q === "" || l.q == null ? 1 : +l.q || 0), 0); if (jor > 0 || fac(d).l.some(l => l.u === "jornada")) d.jornades = jor || ""; delete d.tarifa; // sense línies en jornades, es queden les que hi hagués // les línies manen // per a les jornades de l'any (Diners)
     H.put(d); actualitza() };
   el.addEventListener("input", e => {
     const t = e.target, d = D; if (!d) return; const F = fac(d);
     if (t.dataset.f) { d[t.dataset.f] = t.value; if (t.dataset.f === "titulo") document.getElementById("stitle").textContent = t.value || "Feina nova"; if (t.dataset.f === "productora") { const a = el.querySelector('[data-f="client"]'); if (a) a.placeholder = t.value } }
     else if (t.dataset.imp) { const n = num(t.value); d[t.dataset.imp] = isNaN(n) ? "" : n }
+    else if (t.dataset.fac === "imp") { // IVA i IRPF sí/no: es recorden els que hi havia
+      F.imp = t.checked; if (!F.imp) { F.ivaW = d.iva; F.irpfW = d.irpf } else { d.iva = F.ivaW ?? ""; d.irpf = F.irpfW ?? "" }
+      desa(); return pinta() }
     else if (t.dataset.fac === "nota") F.nota = t.checked;
     else if (t.dataset.l) {
       const r = t.closest(".fcln"), l = F.l.find(x => x.id === r.dataset.id); if (!l) return;
