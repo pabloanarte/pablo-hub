@@ -215,11 +215,15 @@
     const fv = (dev.versions || []).filter(x => x.arxiu).map(x => Object.assign({ de: [x.tipus, x.versio, x.data && H.fecha(x.data)].filter(Boolean).join(" · ") }, x.arxiu));
     const ar = p.archivos || [], ln = String(p.enlaces || "").split("\n").map(x => x.trim()).filter(Boolean);
     const fila = (a, s) => `<div class="r"><i class="dot" style="background:#8e8e93"></i><a class="g" href="/api/archivo/${E(a.id)}" target="_blank" style="color:inherit;text-decoration:none"><b>${E(a.nombre || "Arxiu")}</b><small>${E([s, a.size ? Math.max(1, Math.round(a.size / 1024)) + " kB" : ""].filter(Boolean).join(" · "))}</small></a>${s ? "" : `<button class="x" data-k="trar" data-id="${E(a.id)}" title="Treure">×</button>`}</div>`;
+    const pdf = a => window.PDFV && PDFV.esPdf(a), mida = n => !n ? "" : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " kB" : (n / 1048576).toFixed(1).replace(".", ",") + " MB";
+    const carta = (a, s) => `<div class="pdfc" data-k="pdfv" data-id="${E(a.id)}" data-nom="${E(a.nombre || "PDF")}"><div class="pdfmb"><canvas data-pdfmin="${E(a.id)}"></canvas></div><div class="pdfct"><b>${E(String(a.nombre || "PDF").replace(/\.pdf$/i, ""))}</b><small>${E([s, mida(a.size)].filter(Boolean).join(" · "))}${a.size ? " · " : ""}<span data-pdfn></span></small></div>${s ? "" : `<button class="x" data-k="trar" data-id="${E(a.id)}" title="Treure">×</button>`}</div>`;
+    const llista = (l, s0) => { const ps = l.filter(pdf), al = l.filter(a => !pdf(a)), s = a => s0 === null ? (a.de || "Desenvolupament") : ""; return (ps.length ? `<div class="pdfg">${ps.map(a => carta(a, s(a))).join("")}</div>` : "") + al.map(a => fila(a, s(a))).join("") };
     el.innerHTML = `<div class="bar"><span class="em">Arxius del projecte: guió, referències, cançó, fotos… (màxim 95 MB cadascun).</span><span style="flex:1"></span><label class="b" style="cursor:pointer;color:#fff">+ Pujar arxius<input type="file" multiple id="prup" hidden></label></div>
-      ${ar.length ? ar.map(a => fila(a, "")).join("") : `<p class="em">Encara no hi ha arxius.</p>`}
-      ${fv.length ? `<h2 style="margin-top:24px">Versions del guió <span>${fv.length}</span></h2>` + fv.map(a => fila(a, a.de || "Desenvolupament")).join("") : ""}
+      ${ar.length ? llista(ar, "") : `<p class="em">Encara no hi ha arxius.</p>`}
+      ${fv.length ? `<h2 style="margin-top:24px">Versions del guió <span>${fv.length}</span></h2>` + llista(fv, null) : ""}
       <h2 style="margin-top:24px">Enllaços</h2><textarea id="prln" rows="3" placeholder="Un enllaç per línia: carpeta del Drive, Vimeo, guió…">${E(p.enlaces || "")}</textarea>
       <div class="ls" style="margin-top:8px">${ln.map(x => `<a class="ln" target="_blank" rel="noopener" href="${E(H.url(x))}">${E(x.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60))}</a>`).join("")}</div>`;
+    if (window.PDFV) PDFV.miniatures(el);
   }
 
   // Pujar una versió del guió (des del Resum o del Desglossament): versió a Desenvolupament, pàgines, escriptura i desglossament
@@ -289,6 +293,7 @@
     if (k === "eqdept") { p.equip = perDepartaments(p.equip || [], await H.col("persona")); delete p.ordreMa; if (!p.credits) delete p.credGen; await H.put(p, 1); H.toast("Ordenat per departaments"); return pintar() }
     if (k === "eqregen") { e.preventDefault(); if (p.credits && !await H.confirma("Es perdran els retocs que hagis fet al text. Tornar a generar-lo?")) return; delete p.credits; delete p.credGen; await H.put(p, 1); return pintar() }
     if (k === "treq") { p.equip = (p.equip || []).filter(x => x.id !== b.dataset.id); await H.put(p, 1); return pintar() }
+    if (k === "pdfv") { if (e.target.closest(".x")) return; return PDFV.obre(b.dataset.id, b.dataset.nom) }
     if (k === "trar") { if (!await H.confirma("Treure aquest arxiu?")) return; H.api("DELETE", "archivo/" + b.dataset.id).catch(() => { }); p.archivos = (p.archivos || []).filter(a => a.id !== b.dataset.id); await H.put(p, 1); return pintar() }
   });
   el.addEventListener("keydown", async e => { if (e.target.id === "prcurt" && e.key === "Enter") { e.preventDefault(); const p = await doc(); if (p) desaCurt(p) } });
