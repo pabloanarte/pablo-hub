@@ -53,38 +53,38 @@
     catch (e) { if (forca) H.toast((e && e.error) || "No s'ha pogut llegir l'àlbum"); return e }
   }
   const bar = el.querySelector(".bar"), nb = bar && bar.querySelector('[data-k="nuevo"]');
-  if (nb) nb.insertAdjacentHTML("beforebegin", `<button class="b2" data-bs="album">Àlbum de l'iPhone</button>`);
+  if (nb) nb.insertAdjacentHTML("beforebegin", `<button class="b2" data-bs="album">Des de l'iPhone</button>`);
   el.addEventListener("click", e => { if (e.target.closest('[data-bs="album"]')) fitxa() });
   // en entrar a Brainstorm (i, mentre hi ets, cada 3 minuts)
   new MutationObserver(() => { if (!el.hidden) sincronitza() }).observe(el, { attributes: true, attributeFilter: ["hidden"] });
   setInterval(() => { if (!el.hidden && document.visibilityState === "visible") sincronitza() }, 3 * 60e3);
   setTimeout(() => sincronitza(), 4000);
 
+  // «Des de l'iPhone»: drecera de Fotos (vídeo o foto → POST ?f=1) i d'enllaços (?b=). L'àlbum compartit (més amunt) queda només
+  // per als àlbums antics amb «Sitio web público»; els d'iOS 26 no tenen web pública i no es poden llegir.
   async function fitxa() {
+    let base = ""; try { base = (await H.api("GET", "drecera")).url.replace(/\?u=$/, "") } catch (e) { }
     const c = await cfgDoc();
-    const estat = c.error ? `<p class="em" style="color:#ff3b30">${E(c.error)}</p>` : c.ultim ? `<p class="em">Connectat${c.nom ? " a «" + E(c.nom) + "»" : ""} · revisat ${E(new Date(c.ultim).toLocaleString("ca-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))} · ${(c.vistos || []).length} elements</p>` : "";
-    H.sheet(`<h2 style="margin-top:4px">Àlbum de l'iPhone</h2>
-      <p class="em" style="margin-top:0">El que afegeixis a aquest àlbum compartit apareix sol al Brainstorm com una nota (en entrar a la secció i cada pocs minuts). Els vídeos es queden a iCloud: el hub no els copia, només els mostra.</p>
+    H.sheet(`<h2 style="margin-top:4px">Des de l'iPhone</h2>
+      <p class="em" style="margin-top:0">Dues dreceres per a l'app <b>Atajos</b>. Les dues surten al menú Compartir.</p>
+      <h3>Gravacions i fotos → «Gravació al hub»</h3>
       <ol class="pasos">
-        <li>Fotos → Àlbums → <b>+</b> → «Nuevo álbum compartido». Nom: <b>Brainstorm</b>. No cal convidar ningú.</li>
-        <li>Obre l'àlbum → icona de persones → activa <b>«Sitio web público»</b> → «Compartir enlace» → Copiar.</li>
-        <li>Enganxa'l aquí i desa.</li>
-        <li>Des d'ara: a una gravació de pantalla, Compartir → «Añadir a álbum compartido» → Brainstorm. Si hi escrius un comentari, serà el títol de la nota.</li>
+        <li>Atajos → <b>+</b> → nom <b>Gravació al hub</b>. A la ⓘ de baix, activa <b>«Mostrar en hoja de compartir»</b> i deixa només <b>Imágenes</b> i <b>Contenido multimedia</b>.</li>
+        <li>Acció <b>«Codificar contenido multimedia»</b> amb l'entrada de l'atajo; obre-la i tria <b>720p</b> (així gairebé tot cap en els 25 MB).</li>
+        <li>Acció <b>«Obtener contenido de URL»</b>: enganxa l'enllaç d'aquí sota. Obre-la: Método <b>POST</b>, Cuerpo de la solicitud <b>Archivo</b> → <b>Contenido codificado</b>.</li>
+        <li>Acció <b>«Mostrar notificación»</b> amb el «Contenido de la URL» (diu si ha anat bé).</li>
+        <li>A Fotos, a una gravació: Compartir → «Gravació al hub». Queda com a nota amb el vídeo.</li>
       </ol>
-      <label>Enllaç de l'àlbum</label><input id="bsurl" value="${E(c.url || "")}" placeholder="https://photos.icloud.com/shared/album/…">
-      ${estat}
-      <div class="sfoot">${c.url ? `<button class="del" data-bs="treu">Desconnectar</button>` : "<span></span>"}<button class="b" data-bs="desa">Desar i revisar ara</button></div>
-      <p class="em" style="margin-top:14px">Qualsevol persona amb l'enllaç pot veure l'àlbum. Les notes que esborris al hub no tornen. Aquesta connexió fa servir la mateixa via que la web d'iCloud dels àlbums, que no és oficial: si un dia Apple la canvia, l'àlbum seguirà al mòbil però deixarà d'arribar aquí.</p>`);
+      <div class="ls"><code style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${E(base ? base + "?f=1" : "Obre Configuració → Dreceres per crear l'enllaç")}</code>${base ? `<button class="b2" data-bs="cp" data-v="${E(base + "?f=1")}">Copiar</button>` : ""}</div>
+      <h3 style="margin-top:18px">Enllaços d'Instagram, TikTok… → «Al Brainstorm»</h3>
+      <p class="em">Duplica «Contactat al hub» i canvia el final <b>?u=</b> per <b>?b=</b> (pas a pas a Configuració → Dreceres). Després, a un reel: Compartir → «Al Brainstorm».</p>
+      <div class="ls"><code style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${E(base ? base + "?b=" : "")}</code>${base ? `<button class="b2" data-bs="cp" data-v="${E(base + "?b=")}">Copiar</button>` : ""}</div>
+      ${c.url ? `<p class="em" style="margin-top:18px">Àlbum compartit connectat: els àlbums nous d'iOS 26 no tenen web pública i el hub no els pot llegir. <button class="del" data-bs="treu">Desconnectar l'àlbum</button></p>` : ""}`);
     const box = document.getElementById("hshc");
     box.onclick = async e => {
       const b = e.target.closest("[data-bs]"); if (!b) return;
-      const d = Object.assign({}, await cfgDoc(), { id: "ajust:album" });
-      if (b.dataset.bs === "treu") { if (!await H.confirma("Desconnectar l'àlbum? Les notes que ja han arribat es queden.", { ok: "Desconnectar" })) return; d.url = ""; delete d.error; await H.put(d, 1); return fitxa() }
-      if (b.dataset.bs === "desa") {
-        const u = document.getElementById("bsurl").value.trim(); if (!/(#|\/album\/)[A-Za-z0-9]{10,}/.test(u)) return H.avisa("Aquest enllaç no sembla d'un àlbum compartit. Ha de ser com https://photos.icloud.com/shared/album/B0… o https://www.icloud.com/sharedalbum/#B0…");
-        d.url = u; delete d.error; await H.put(d, 1); b.disabled = true; b.textContent = "Revisant…";
-        const r = await sincronitza(true); if (r && r.nous === 0) H.toast("Connectat. Encara no hi ha res de nou"); fitxa();
-      }
+      if (b.dataset.bs === "cp") { try { await navigator.clipboard.writeText(b.dataset.v); H.toast("Copiat") } catch (x) { H.pregunta("Copia l'enllaç:", b.dataset.v) } return }
+      if (b.dataset.bs === "treu") { const d = Object.assign({}, await cfgDoc(), { id: "ajust:album" }); d.url = ""; delete d.error; await H.put(d, 1); return fitxa() }
     };
   }
 })();

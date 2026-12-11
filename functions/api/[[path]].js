@@ -52,7 +52,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
     if (p.startsWith("ical/")) return ical(decodeURIComponent(p.slice(5)), db);
     if (p === "calendari" ) return calCfg(m, request, db, j);
     if (p === "drecera" && (m === "GET" || m === "POST")) return dreceraCfg(m, request, db, j);
-    if (p.startsWith("drecera/")) return drecera(decodeURIComponent(p.slice(8)), request, db);
+    if (p.startsWith("drecera/")) return drecera(decodeURIComponent(p.slice(8)), request, db, env);
     if (p === "album" || p.startsWith("album/")) return album(p.slice(6), m, request, db, j);
     if (p.startsWith("instagram/")) return instagram(p.slice(10), m, request, env, db, j);
     if (p.startsWith("drive/")) return drive(p.slice(6), m, request, db, j);
@@ -381,7 +381,7 @@ async function dreceraCfg(m, request, db, j) {
   }
   return j({ url: new URL(request.url).origin + "/api/drecera/" + tok + "?u=" });
 }
-async function drecera(t, request, db) {
+async function drecera(t, request, db, env) {
   // al navegador (drecera amb «Abrir URL»): una pantalla senzilla; a «Obtener contenido de URL»: text per a la notificació
   const html = /text\/html/.test(request.headers.get("accept") || "");
   const txt = (s, st = 200) => html
@@ -390,6 +390,23 @@ async function drecera(t, request, db) {
   const r = await db.prepare("SELECT data FROM docs WHERE id='secret:drecera'").first(); if (!r) return txt("no", 404);
   const tok = JSON.parse(r.data).token; if (!tok || t.length !== tok.length || !igual(t, tok)) return txt("no", 404);
   const q = new URL(request.url).searchParams; let u = q.get("u") || "";
+  // «Al Brainstorm» amb un vídeo o foto (Fotos → Compartir): POST ?f=1[&t=títol][&e=etiqueta], cos = l'arxiu → nota amb l'arxiu
+  if (q.get("f") !== null && request.method === "POST") {
+    const buf = await request.arrayBuffer(); if (!buf.byteLength) return txt("No ha arribat cap arxiu.", 400);
+    if (buf.byteLength > 25 * 1024 * 1024) return txt("L'arxiu fa " + (buf.byteLength / 1048576).toFixed(0) + " MB i el màxim és 25. A la drecera, posa «Codificar contenido multimedia» a 720p o 540p.", 413);
+    const cap = new Uint8Array(buf, 0, Math.min(16, buf.byteLength)), ascii = String.fromCharCode(...cap);
+    let tipo = (request.headers.get("content-type") || "").split(";")[0].trim();
+    if (!/^(video|image|audio)\//.test(tipo)) tipo = /ftypqt/.test(ascii) ? "video/quicktime" : /ftyp(hei|mif|avif)/.test(ascii) ? "image/heic" : /ftyp/.test(ascii) ? "video/mp4" : cap[0] === 0xff && cap[1] === 0xd8 ? "image/jpeg" : cap[0] === 0x89 && cap[1] === 0x50 ? "image/png" : "application/octet-stream";
+    const video = /^video\//.test(tipo), ext = { "video/quicktime": "mov", "video/mp4": "mp4", "image/heic": "heic", "image/jpeg": "jpg", "image/png": "png" }[tipo] || "bin";
+    const hora = new Date().toLocaleTimeString("ca-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit" }), dm = avuiFmt();
+    const nombre = (video ? "gravacio-" : "imatge-") + dm.replace("/", "-") + "-" + hora.replace(":", "") + "." + ext;
+    const aid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    await env.ARCHIVOS.put("f:" + aid, buf, { metadata: { nombre, tipo, size: buf.byteLength } });
+    const titol = String(q.get("t") || "").trim().slice(0, 140) || (video ? "Gravació" : "Imatge") + " · " + dm + " " + hora;
+    const d = { titulo: titol, fecha: diaMadrid(), texto: "", etiqueta: String(q.get("e") || "").slice(0, 40), archivos: [{ id: aid, nombre, tipo, size: buf.byteLength }] };
+    await db.prepare("INSERT INTO docs(id,data,updated) VALUES(?1,?2,?3)").bind("idea:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), JSON.stringify(d), Date.now()).run();
+    return txt("✓ Al Brainstorm: " + titol);
+  }
   if (request.method === "POST") { const b = await request.text(); try { const o = JSON.parse(b); u = o.u || o.url || u } catch (e) { u = b || u } }
   const avuiM = diaMadrid();
   // «Apunta al hub» (Siri): ?x=text → tasca per avui; si comença per «idea», va a Idees
@@ -946,3 +963,5 @@ async function album(p, m, request, db, j) {
   }
   return j({ error: "not found" }, 404);
 }
+
+function avuiFmt() { const d = diaMadrid().split("-"); return d[2] + "/" + d[1] }
