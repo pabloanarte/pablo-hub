@@ -1,7 +1,7 @@
 // Imatges i vídeos de Recce i Referències (window.MED).
 // Al hub es desa una còpia lleugera (imatge reduïda a 1600 px, JPEG; fotograma dels vídeos) al magatzem ARCHIVOS.
 // L'original va al Drive del compte de mitjans, a través del pont del Drive (pont-drive.gs), si està connectat.
-// Si el Drive no està connectat, el vídeo es desa al hub (fins a 25 MB) i la foto, reduïda.
+// Si el Drive no està connectat, el vídeo es desa al hub (fins a 95 MB) i la foto, reduïda.
 window.MED = (() => {
   const E = s => String(s ?? "").replace(/[&<>"]/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
   const url = id => "/api/archivo/" + id;
@@ -45,15 +45,15 @@ window.MED = (() => {
     // 1) còpia lleugera
     try {
       if (esVideo) { const f = await fotograma(file); if (f) { o.img = (await pujaHub(f.blob, file.name.replace(/\.\w+$/, "") + ".jpg")).id; o.dur = f.dur } }
-      else { let r = null; try { r = await redueix(file) } catch (e) { } if (r) { o.img = (await pujaHub(r.blob, file.name.replace(/\.\w+$/, "") + ".jpg")).id; o.w = r.w; o.h = r.h } else if (file.size <= 25 * 1024 * 1024) o.img = (await pujaHub(file, file.name)).id }
+      else { let r = null; try { r = await redueix(file) } catch (e) { } if (r) { o.img = (await pujaHub(r.blob, file.name.replace(/\.\w+$/, "") + ".jpg")).id; o.w = r.w; o.h = r.h } else if (file.size <= 95 * 1024 * 1024) o.img = (await pujaHub(file, file.name)).id }
     } catch (e) { if (e && e.offline) { H.toast("Sense connexió: per pujar fotos cal internet"); return null } }
     // 2) original
     if (d.connectat && file.size <= MAXD) {
       try { const r = await H.api("POST", "drive/puja", { tipus: desti.tipus, proj: desti.proj || "", lloc: desti.lloc || "", nom: file.name, mime: file.type || "application/octet-stream", b64: await b64(file) }); if (r && r.id) o.drive = { id: r.id, url: r.url } } catch (e) { H.toast(file.name + ": l'original no ha arribat al Drive" + (e && e.error ? " (" + e.error + ")" : "")) }
     }
     if (esVideo && !o.drive) {
-      if (file.size <= 25 * 1024 * 1024) { try { o.video = (await pujaHub(file, file.name)).id } catch (e) { } }
-      else if (!d.connectat) H.toast(file.name + " passa de 25 MB: connecta el Drive o puja'l directament a la carpeta del Drive");
+      if (file.size <= 95 * 1024 * 1024) { try { o.video = (await pujaHub(file, file.name)).id } catch (e) { } }
+      else if (!d.connectat) H.toast(file.name + " passa de 95 MB: connecta el Drive o puja'l directament a la carpeta del Drive");
       else H.toast(file.name + " és massa gran per enviar-lo des d'aquí: puja'l directament a la carpeta del Drive i arribarà sol");
     } else if (!o.drive && d.connectat && file.size > MAXD) H.toast(file.name + ": puja l'original directament a la carpeta del Drive");
     if (!o.img && !o.video && !o.drive) { H.toast("No s'ha pogut pujar " + file.name); return null }

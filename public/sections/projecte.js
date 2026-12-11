@@ -215,7 +215,7 @@
     const fv = (dev.versions || []).filter(x => x.arxiu).map(x => Object.assign({ de: [x.tipus, x.versio, x.data && H.fecha(x.data)].filter(Boolean).join(" · ") }, x.arxiu));
     const ar = p.archivos || [], ln = String(p.enlaces || "").split("\n").map(x => x.trim()).filter(Boolean);
     const fila = (a, s) => `<div class="r"><i class="dot" style="background:#8e8e93"></i><a class="g" href="/api/archivo/${E(a.id)}" target="_blank" style="color:inherit;text-decoration:none"><b>${E(a.nombre || "Arxiu")}</b><small>${E([s, a.size ? Math.max(1, Math.round(a.size / 1024)) + " kB" : ""].filter(Boolean).join(" · "))}</small></a>${s ? "" : `<button class="x" data-k="trar" data-id="${E(a.id)}" title="Treure">×</button>`}</div>`;
-    el.innerHTML = `<div class="bar"><span class="em">Arxius del projecte: guió, referències, cançó, fotos… (màxim 25 MB cadascun).</span><span style="flex:1"></span><label class="b" style="cursor:pointer;color:#fff">+ Pujar arxius<input type="file" multiple id="prup" hidden></label></div>
+    el.innerHTML = `<div class="bar"><span class="em">Arxius del projecte: guió, referències, cançó, fotos… (màxim 95 MB cadascun).</span><span style="flex:1"></span><label class="b" style="cursor:pointer;color:#fff">+ Pujar arxius<input type="file" multiple id="prup" hidden></label></div>
       ${ar.length ? ar.map(a => fila(a, "")).join("") : `<p class="em">Encara no hi ha arxius.</p>`}
       ${fv.length ? `<h2 style="margin-top:24px">Versions del guió <span>${fv.length}</span></h2>` + fv.map(a => fila(a, a.de || "Desenvolupament")).join("") : ""}
       <h2 style="margin-top:24px">Enllaços</h2><textarea id="prln" rows="3" placeholder="Un enllaç per línia: carpeta del Drive, Vimeo, guió…">${E(p.enlaces || "")}</textarea>
@@ -225,7 +225,7 @@
   // Pujar una versió del guió (des del Resum o del Desglossament): versió a Desenvolupament, pàgines, escriptura i desglossament
   async function pujaGuio(pid, f) {
     const p = (await H.col("proyecto")).find(x => x.id === pid); if (!p) return;
-    if (f.size > 25 * 1024 * 1024) return H.toast("Passa de 25 MB");
+    if (f.size > 95 * 1024 * 1024) return H.toast("Passa de 95 MB");
     const id = "dev:" + pid.split(":")[1], dv = (await H.col("dev")).find(x => x.id === id) || { id, versions: [], lectures: [], convs: [] };
     const gs = (dv.versions || []).filter(x => (x.tipus || "Guió") === "Guió"), ant = gs.map(x => parseInt(String(x.versio || "").replace(/\D/g, "")) || 0);
     const fdx = /\.fdx$/i.test(f.name), num = (f.name.replace(/\.(pdf|fdx)$/i, "").match(/(?:^|[^a-z0-9])v\.?\s?(\d{1,3})(?![0-9])/i) || [])[1];
@@ -302,7 +302,7 @@
     if (t.id === "prguio" && t.files[0]) { const f = t.files[0]; t.value = ""; const l = t.closest("label"); l.classList.add("ocupat"); await pujaGuio(p.id, f); l.classList.remove("ocupat"); return pintar() }
     if (t.id === "prup" && t.files.length) {
       for (const f of t.files) {
-        if (f.size > 25 * 1024 * 1024) { H.toast(f.name + " passa de 25 MB"); continue }
+        if (f.size > 95 * 1024 * 1024) { H.toast(f.name + " passa de 95 MB"); continue }
         H.toast("Pujant " + f.name + "…");
         try { const a = await H.api("POST", "archivo?nombre=" + encodeURIComponent(f.name), f); p.archivos = (p.archivos || []).concat(a) } catch (er) { H.toast("No s'ha pogut pujar " + f.name) }
       }

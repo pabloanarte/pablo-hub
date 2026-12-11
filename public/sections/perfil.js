@@ -58,7 +58,7 @@
   });
   el.addEventListener("change", async e => {
     const t = e.target, f = t.files && t.files[0]; if (!t.dataset.pfa || !f) return;
-    if (f.size > 25 * 1024 * 1024) return H.toast("Màxim 25 MB");
+    if (f.size > 95 * 1024 * 1024) return H.toast("Màxim 95 MB");
     H.toast("Pujant…");
     try { const a = await H.api("POST", "archivo?nombre=" + encodeURIComponent(f.name), f), d = await PERFIL.get(); (d[t.dataset.pfa] || []).forEach(x => H.api("DELETE", "archivo/" + x.id).catch(() => { })); d[t.dataset.pfa] = [a]; await H.put(d, 1); H.toast("Pujat"); pintar() } catch (er) { H.toast("No s'ha pogut pujar") }
   });

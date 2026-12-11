@@ -6,7 +6,7 @@
 // Seleccionat/Premiat = Acceptada (verd), Rebutjat/Descartat = Rebutjada (gris, a part i a sota, com els projectes acabats).
 (() => {
   const { E } = H, el = document.getElementById("s-labs");
-  const LAB = "Lab / residència", MAX = 25 * 1024 * 1024;
+  const LAB = "Lab / residència", MAX = 95 * 1024 * 1024;
   const NIV = [
     { k: "o", l: "Oberta", est: "Per presentar", f: 1 / 3 },
     { k: "p", l: "Presentada", est: "Presentat", f: 2 / 3 },
@@ -105,7 +105,7 @@
   const arxius = d => { const fs = d.carpeta || [];
     return `<div class="card lbarx"><div class="ls" style="margin-bottom:6px"><h3 style="margin:0">Arxius${fs.length ? ` <span class="mut" style="font-weight:400">${fs.length}</span>` : ""}</h3><span style="flex:1"></span><label class="b" style="cursor:pointer">+ Pujar arxius<input type="file" multiple data-k="lbup" hidden></label></div>
         ${fs.map((a, i) => { const t = tip(a); return `<div class="r lbfi"><i class="lbx" style="--c:${t.c}">${E(t.e)}</i><a class="g" href="${src(a)}" ${visible(a) ? `target="_blank"` : `download="${E(a.nombre || "arxiu")}"`} style="color:inherit;text-decoration:none"><b>${E(a.nombre || "Arxiu")}</b><small>${E([mida(a.size), a.data && dia(a.data)].filter(Boolean).join(" · "))}</small></a><a class="b2 lbdl" href="${src(a)}" download="${E(a.nombre || "arxiu")}" title="Descarregar" aria-label="Descarregar"><span>Descarregar</span></a><button class="x" data-k="lbq" data-i="${i}" title="Treure">×</button></div>` }).join("")}
-        <div class="mddrop lbdrop">${fs.length ? "Arrossega-hi més arxius" : "Arrossega aquí el dossier i la resta d'arxius (PDF, Affinity, InDesign, Pages…)"}<br><small class="em">Màxim 25 MB cadascun</small></div></div>` };
+        <div class="mddrop lbdrop">${fs.length ? "Arrossega-hi més arxius" : "Arrossega aquí el dossier i la resta d'arxius (PDF, Affinity, InDesign, Pages…)"}<br><small class="em">Màxim 95 MB cadascun</small></div></div>` };
   // repinta només la llista d'arxius (no es perd el que s'està escrivint a les notes)
   const pintaArx = () => { const c = el.querySelector(".lbarx"); if (c && obert) c.outerHTML = arxius(obert) };
   function pinta() {
@@ -137,7 +137,7 @@
   async function puja(files) {
     const d = obert; if (!d) return; let n = 0;
     for (const f of files) {
-      if (f.size > MAX) { H.toast(f.name + " passa de 25 MB"); continue }
+      if (f.size > MAX) { H.toast(f.name + " passa de 95 MB"); continue }
       H.toast("Pujant " + f.name + "…");
       try { const a = await H.api("POST", "archivo?nombre=" + encodeURIComponent(f.name), f), pg = await comptaPag(f, f.name); Object.assign(a, { data: H.today() }); if (pg) a.pag = pg; d.carpeta = (d.carpeta || []).concat(a); vincula(d, a); n++; await H.put(d, 1); if (obert === d) { pintaArx(); pintaDem() } }
       catch (e) { H.toast(e && e.offline ? "Sense connexió: per pujar arxius cal internet" : "No s'ha pogut pujar " + f.name) }
@@ -147,7 +147,7 @@
   async function cartell(f) {
     const d = obert; if (!d || !f) return;
     if (!/^image\//.test(f.type)) return H.toast("Ha de ser una imatge");
-    if (f.size > MAX) return H.toast("Passa de 25 MB");
+    if (f.size > MAX) return H.toast("Passa de 95 MB");
     H.toast("Pujant el cartell…");
     try { const a = await H.api("POST", "archivo?nombre=" + encodeURIComponent(f.name), f); (d.poster || []).forEach(x => H.api("DELETE", "archivo/" + x.id).catch(() => { })); d.poster = [a]; await H.put(d, 1); if (obert === d) pinta() }
     catch (e) { H.toast("No s'ha pogut pujar el cartell") }

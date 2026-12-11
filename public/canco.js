@@ -1,5 +1,5 @@
 // La cançó d'un videoclip, al Resum del projecte (window.CAN). Reproductor propi amb la forma d'ona.
-// Dades: p.canco {id, nom, tipo, size, dur, ones:[0–100 × 120]}; l'àudio va al magatzem (/api/archivo, màx. 25 MB).
+// Dades: p.canco {id, nom, tipo, size, dur, ones:[0–100 × 120]}; l'àudio va al magatzem (/api/archivo, màx. 95 MB).
 // La forma d'ona es calcula un sol cop en pujar-la (Web Audio) i es desa amb el projecte, per no haver de baixar l'arxiu per veure-la.
 // L'àudio és un sol element per a tot el hub: si el Resum es torna a pintar, la cançó continua sonant.
 window.CAN = (() => {
@@ -224,7 +224,7 @@ window.CAN = (() => {
   function card(p) {
     const c = cc(p), auds = (p.archivos || []).filter(a => /^audio\//.test(a.tipo || ""));
     if (!c) return `<div class="card cnc cncbuit" style="grid-column:1/-1"><h3>Cançó</h3>
-      <p class="em" style="margin:0 0 12px">Puja la cançó del videoclip per escoltar-la des d'aquí (MP3, WAV, M4A… fins a 25 MB).</p>
+      <p class="em" style="margin:0 0 12px">Puja la cançó del videoclip per escoltar-la des d'aquí (MP3, WAV, M4A… fins a 95 MB).</p>
       <div class="ls" style="align-items:center"><label class="b" style="cursor:pointer">Pujar la cançó<input type="file" accept="audio/*,.mp3,.wav,.m4a,.aif,.aiff,.flac" data-cnc="puja" hidden></label>
       ${auds.map(a => `<button class="b2" data-cnc="usa" data-id="${E(a.id)}">Fer servir «${E(a.nombre)}»</button>`).join("")}</div></div>`;
     const o = barres(c.ones), bs = o.map(v => `<i style="height:${v}%"></i>`).join(""), son = pid === p.id && !au.paused;
@@ -352,7 +352,7 @@ window.CAN = (() => {
       if (t.dataset.cnc !== "puja" || !t.files.length) return;
       const f = t.files[0], p = await doc(); if (!p) return;
       if (!/^audio\//.test(f.type) && !/\.(mp3|wav|m4a|aiff?|flac|aac|ogg)$/i.test(f.name)) return H.toast("Ha de ser un arxiu d'àudio");
-      if (f.size > 25 * 1024 * 1024) return H.toast("Passa de 25 MB. Prova amb un MP3.");
+      if (f.size > 95 * 1024 * 1024) return H.toast("Passa de 95 MB. Prova amb un MP3.");
       H.toast("Pujant " + f.name + "…");
       try {
         const [a, w] = await Promise.all([H.api("POST", "archivo?nombre=" + encodeURIComponent(f.name), f), f.arrayBuffer().then(ones)]);

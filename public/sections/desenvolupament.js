@@ -86,7 +86,7 @@
   hsh.addEventListener("input", e => { const t = e.target; if (!t.dataset.rgf || !d || regI < 0 || !d.versions[regI]) return; const v = d.versions[regI]; v.reg = { ...(v.reg || {}), [t.dataset.rgf]: t.value }; save() });
   hsh.addEventListener("change", async e => {
     const t = e.target; if (!t.dataset.rgup || !t.files[0] || !d || regI < 0) return; const f = t.files[0], v = d.versions[regI]; if (!v) return;
-    if (f.size > 25 * 1024 * 1024) return H.toast("Passa de 25 MB");
+    if (f.size > 95 * 1024 * 1024) return H.toast("Passa de 95 MB");
     try { const a = await H.api("POST", "archivo?nombre=" + encodeURIComponent(f.name), f); v.reg = { ...(v.reg || {}), cert: a }; await H.put(d, 1); H.toast("Certificat pujat"); regFitxa(regI) } catch (er) { H.toast("No s'ha pogut pujar") }
   });
 
@@ -226,7 +226,7 @@
     const t = e.target; if (!d) return;
     if (t.tagName === "SELECT" && t.dataset.l) { d[t.dataset.l][+t.dataset.i][t.dataset.f] = t.value; save() }
     if ((t.dataset.k === "arx" || t.dataset.k === "trup") && t.files[0]) {
-      const f = t.files[0]; t.value = ""; if (f.size > 25 * 1024 * 1024) return H.toast("Passa de 25 MB");
+      const f = t.files[0]; t.value = ""; if (f.size > 95 * 1024 * 1024) return H.toast("Passa de 95 MB");
       H.toast("Pujant " + f.name + "…");
       // tractament nou: una versió de tipus Tractament (número del nom de l'arxiu o el següent)
       if (t.dataset.k === "trup") { const n = (f.name.match(/(?:^|[^a-z])v(?:ersi[oó]n?)?\s*\.?\s*(\d+)/i) || [])[1]; d.versions.push({ tipus: "Tractament", data: H.today(), versio: "v" + (n || trs().length + 1), canvis: "" }) }

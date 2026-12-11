@@ -249,7 +249,7 @@ window.DOC = (() => {
     if (t.dataset.k === "avis" && t.value) { x.vis = (x.vis || []).concat(t.value); H.put(c, 1); return pintar() }
     if (t.dataset.k === "pujar" && t.files.length) {
       for (const f of t.files) {
-        if (f.size > 25 * 1024 * 1024) { H.toast(f.name + " passa de 25 MB"); continue }
+        if (f.size > 95 * 1024 * 1024) { H.toast(f.name + " passa de 95 MB"); continue }
         H.toast("Pujant " + f.name + "…");
         try { const a = await H.api("POST", "archivo?nombre=" + encodeURIComponent(f.name), f); x.arxius = (x.arxius || []).concat(a) } catch (er) { H.toast(er && er.error === "sin-archivos" ? "Falta activar el magatzem d'arxius a Cloudflare" : "No s'ha pogut pujar " + f.name) }
       }

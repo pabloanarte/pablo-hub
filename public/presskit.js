@@ -154,7 +154,7 @@ window.PK = (() => {
     el.addEventListener("change", async e => {
       const t = e.target; if (!t.dataset || !t.dataset.pkup || !t.files.length) return;
       const p = await doc(pid()); if (!p) return; H.toast("Pujant…"); let n = 0;
-      for (const f of t.files) { if (f.size > 25 * 1024 * 1024) { H.toast(f.name + ": més de 25 MB"); continue } try { const a = await H.api("POST", "archivo?nombre=" + encodeURIComponent(f.name), f); p.stills = (p.stills || []).concat(a); n++ } catch (er) { } }
+      for (const f of t.files) { if (f.size > 95 * 1024 * 1024) { H.toast(f.name + ": més de 95 MB"); continue } try { const a = await H.api("POST", "archivo?nombre=" + encodeURIComponent(f.name), f); p.stills = (p.stills || []).concat(a); n++ } catch (er) { } }
       await H.put(p, 1); H.toast(n ? (n === 1 ? "1 still afegit" : n + " stills afegits") : "No s'ha pogut pujar"); repinta();
     });
   }

@@ -74,11 +74,11 @@
       <div class="ls"><button class="b2" data-bs="sync">Revisar el Drive ara</button>${drv.arrel ? `<a class="b2" href="${E(drv.arrel)}" target="_blank" rel="noopener">Obrir PABLO hub al Drive</a>` : ""}</div>
       <p class="em">Abans, una sola vegada: Configuració → Drive → torna a enganxar el codi nou de <b>pont-drive.gs</b> a script.google.com i desa (és el que sap llegir la carpeta Brainstorm).</p>` : `<p class="em" style="margin-top:0">El Drive de mitjans no està connectat: Configuració → Drive.</p>`}
       <h3 style="margin-top:18px">Dreceres d'Atajos</h3>
-      <p class="em" style="margin-top:0">Per si vols enviar-ho directe al hub (màxim 25 MB) o enllaços. Les dues surten al menú Compartir.</p>
+      <p class="em" style="margin-top:0">Per si vols enviar-ho directe al hub (màxim 95 MB) o enllaços. Les dues surten al menú Compartir.</p>
       <h3>Gravacions i fotos → «Gravació al hub»</h3>
       <ol class="pasos">
         <li>Atajos → <b>+</b> → nom <b>Gravació al hub</b>. A la ⓘ de baix, activa <b>«Mostrar en hoja de compartir»</b> i deixa només <b>Imágenes</b> i <b>Contenido multimedia</b>.</li>
-        <li>Acció <b>«Codificar contenido multimedia»</b> amb l'entrada de l'atajo; obre-la i tria <b>720p</b> (així gairebé tot cap en els 25 MB).</li>
+        <li>Acció <b>«Codificar contenido multimedia»</b> amb l'entrada de l'atajo; obre-la i tria <b>720p</b> (així gairebé tot cap en els 95 MB).</li>
         <li>Acció <b>«Obtener contenido de URL»</b>: enganxa l'enllaç d'aquí sota. Obre-la: Método <b>POST</b>, Cuerpo de la solicitud <b>Archivo</b> → <b>Contenido codificado</b>.</li>
         <li>Acció <b>«Mostrar notificación»</b> amb el «Contenido de la URL» (diu si ha anat bé).</li>
         <li>A Fotos, a una gravació: Compartir → «Gravació al hub». Queda com a nota amb el vídeo.</li>

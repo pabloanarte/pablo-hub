@@ -13,7 +13,7 @@ window.TRT = (() => {
   const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const tok = () => [...crypto.getRandomValues(new Uint8Array(20))].map(x => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join("");
   const url = t => location.origin + "/t/" + t.tok;
-  const MAXB = 25 * 1024 * 1024;
+  const MAXB = 95 * 1024 * 1024;
   const ICP = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>`;
 
   // ---------- estat ----------
@@ -110,7 +110,7 @@ parent.postMessage({trtLlest:1},"*");<\/script></body></html>`;
     // cançó o àudio
     h += `<div class="card"><h3>${vc ? "Cançó" : "Àudio"}</h3>${cD ? `<p class="trtso"><b>${E(String(cD.nom || "Cançó").replace(/\.[a-z0-9]{2,4}$/i, "").replace(/_+/g, " "))}</b> <span class="em">${cD.dur ? T.mm(cD.dur) : ""} · ${T.trams(cD).length} ${T.trams(cD).length === 1 ? "tram" : "trams"} al desglossament</span></p><p class="em" style="margin:6px 0 10px">Sona a baix del treatment. Els blocs que segueixen la cançó agafen les marques i els fragments del Resum: si els mous allà, canvien aquí.</p><button class="b2" data-tr="resum">Editar les marques al Resum</button>`
       : vc ? `<p class="em" style="margin:0 0 10px">Puja la cançó al Resum del projecte: sonarà a baix del treatment i podràs fer-ne el desglossament per blocs.</p><button class="b2" data-tr="resum">Anar al Resum</button>`
-      : `${D.audio && D.audio.id ? `<p class="trtso"><b>${E(String(D.audio.nom || "Àudio").replace(/\.[a-z0-9]{2,4}$/i, ""))}</b> <span class="em">${D.audio.dur ? T.mm(D.audio.dur) : ""}</span><button class="trtx" data-tr="treuaudio" title="Treure">×</button></p><p class="em" style="margin:6px 0 0">Sona a baix. Als blocs pots posar des de quin segon fins a quin.</p>` : `<p class="em" style="margin:0 0 10px">Opcional: la música o la maqueta de l'espot (fins a 25 MB). Sonarà a baix i els blocs s'il·luminaran segons els temps que hi posis.</p><label class="b2 trtup">Pujar l'àudio<input type="file" accept="audio/*" data-up="audio" hidden></label>`}`}</div>`;
+      : `${D.audio && D.audio.id ? `<p class="trtso"><b>${E(String(D.audio.nom || "Àudio").replace(/\.[a-z0-9]{2,4}$/i, ""))}</b> <span class="em">${D.audio.dur ? T.mm(D.audio.dur) : ""}</span><button class="trtx" data-tr="treuaudio" title="Treure">×</button></p><p class="em" style="margin:6px 0 0">Sona a baix. Als blocs pots posar des de quin segon fins a quin.</p>` : `<p class="em" style="margin:0 0 10px">Opcional: la música o la maqueta de l'espot (fins a 95 MB). Sonarà a baix i els blocs s'il·luminaran segons els temps que hi posis.</p><label class="b2 trtup">Pujar l'àudio<input type="file" accept="audio/*" data-up="audio" hidden></label>`}`}</div>`;
     // propostes
     h += (D.props || []).map((pr, i) => proposta(pr, i, c, cD, L)).join("");
     h += `<button class="b2 trtnp" data-tr="noupr">+ Proposta</button>`;
@@ -267,7 +267,7 @@ const imgs = [...document.images]; Promise.all(imgs.map(i => i.complete ? 0 : ne
   async function pujaMedia(file, gran) {
     const vid = /^video\//.test(file.type) || /\.(mov|mp4|m4v|webm)$/i.test(file.name), img = /^image\//.test(file.type) || /\.(jpe?g|png|gif|webp|heic)$/i.test(file.name);
     if (!vid && !img) { H.toast(file.name + ": només fotos o vídeos"); return null }
-    if (file.size > MAXB) { H.toast(file.name + " passa de 25 MB. Retalla'l o exporta'l a 720p."); return null }
+    if (file.size > MAXB) { H.toast(file.name + " passa de 95 MB. Retalla'l o exporta'l a 720p."); return null }
     const base = file.name.replace(/\.\w+$/, "");
     try {
       if (vid) { const f = await fotograma(file), v = await puja(file, file.name), o = { id: nid(), k: "video", video: v.id }; if (f) o.img = (await puja(f.blob, base + ".jpg")).id; return o }
@@ -309,7 +309,7 @@ const imgs = [...document.images]; Promise.all(imgs.map(i => i.complete ? 0 : ne
     H.sheet(`<h2 style="margin-top:0">${un ? "Fons de la portada" : "Afegir referències"}</h2>
       <div class="trtadds"><label class="b trtup">Pujar fotos o vídeos<input type="file" accept="image/*,video/*" ${un ? "" : "multiple"} data-up="media" hidden></label>
       <button class="b2" data-tr="enllac">Enllaç de YouTube o Vimeo</button><button class="b2" data-tr="deref">De les referències</button></div>
-      <p class="em">Vídeos fins a 25 MB (retalla'ls i exporta'ls a 720p): sonen en silenci i en bucle. Els de YouTube i Vimeo s'obren en tocar-los.</p>`, () => { delete document.getElementById("hshc").dataset.mw });
+      <p class="em">Vídeos fins a 95 MB (retalla'ls i exporta'ls a 720p): sonen en silenci i en bucle. Els de YouTube i Vimeo s'obren en tocar-los.</p>`, () => { delete document.getElementById("hshc").dataset.mw });
     const box = document.getElementById("hshc"); box.dataset.mw = w;
   }
   async function afegirA(w, items) {
@@ -472,7 +472,7 @@ const imgs = [...document.images]; Promise.all(imgs.map(i => i.complete ? 0 : ne
   }
   async function pujada(t) {
     const f = t.files[0], k = t.dataset.up; t.value = ""; if (!f) return;
-    if (f.size > MAXB) return H.toast(f.name + " passa de 25 MB");
+    if (f.size > MAXB) return H.toast(f.name + " passa de 95 MB");
     const l = t.closest("label"); l && l.classList.add("ocupat");
     try {
       if (k === "logo") { let r = null; if (!/png|svg|gif|webp/i.test(f.type)) try { r = await MED.redueix(f, 1200) } catch (e) { } const a = await puja(r ? r.blob : f, r ? f.name.replace(/\.\w+$/, "") + ".jpg" : f.name); D.logo = { id: a.id, tipo: a.tipo }; desa() }

@@ -15,7 +15,7 @@
     campos: [
       { f: "titulo", tipo: "titulo" },
       { f: "altres", l: "Altres títols (anglès, de treball…), separats per comes", tipo: "text", ph: "p. ex. Rave To The Grave" },
-      { f: "poster", l: "Pòster", tipo: "archivos", unic: 1, ajuda: "Vertical, com un cartell. JPG o PNG, màxim 25 MB." },
+      { f: "poster", l: "Pòster", tipo: "archivos", unic: 1, ajuda: "Vertical, com un cartell. JPG o PNG, màxim 95 MB." },
       { f: "categoria", l: "Tipus de projecte", tipo: "pills", llista: "proj_cat", op: ["Llarg", "Curt", "Videoclip", "Publicitat"] },
       { f: "rol", l: "El meu rol", tipo: "pills", multi: 1, op: ["Direcció", "Guió", "Ajudant de direcció", "Script"], col: { "Direcció": "#000", "Guió": "#000", "Ajudant de direcció": "#0a84ff", "Script": "#af52de" }, ajuda: "Si només hi ets d'ajudant de direcció o script, va a «Com a equip» i no surt als dossiers, festivals ni a la resta del hub." },
       { f: "estado", l: "Estat", tipo: "pills", op: EST, opsDoc: d => d.categoria === "Llarg" ? EST_LL : EST, col: CE },

@@ -18,7 +18,7 @@ window.R = (() => {
 
   // ---------- subir imagen (storyboard / referencia) ----------
   async function subirImagen(file) {
-    if (file.size > 25 * 1024 * 1024) { H.toast("La imatge passa de 25 MB"); return null }
+    if (file.size > 95 * 1024 * 1024) { H.toast("La imatge passa de 95 MB"); return null }
     H.toast("Pujant la imatge…");
     try { const a = await H.api("POST", "archivo?nombre=" + encodeURIComponent(file.name), file); H.toast("Imatge afegida"); return a.id } catch (e) { H.toast("No s'ha pogut pujar la imatge"); return null }
   }

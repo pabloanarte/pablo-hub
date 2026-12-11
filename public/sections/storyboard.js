@@ -211,7 +211,7 @@
     ov.addEventListener("input", e => { const t = e.target; if (t.dataset.e === "gruix") ED.gruix = +t.value; if (t.dataset.e === "vurl") { ED.vurl = t.value.trim(); ED.canviat = true } });
     ov.addEventListener("change", async e => {
       const t = e.target; if (!t.files || !t.files[0]) return; const fl = t.files[0];
-      if (fl.size > 25 * 1024 * 1024) return H.toast("Passa de 25 MB: millor posa-hi un enllaç");
+      if (fl.size > 95 * 1024 * 1024) return H.toast("Passa de 95 MB: millor posa-hi un enllaç");
       H.toast("Pujant…");
       try { const a = await H.api("POST", "archivo?nombre=" + encodeURIComponent(fl.name), fl); ED.nous.push(a.id); ED.canviat = true;
         if (t.dataset.e === "foto") { ED.foto = a.id; let im = ov.querySelector(".sbfoto"); if (!im) { im = document.createElement("img"); im.className = "sbfoto"; ov.querySelector(".sbstage").prepend(im) } im.src = url(a.id) }

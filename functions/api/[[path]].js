@@ -1,7 +1,7 @@
 // API del hub.
 //  - Datos del hub: tabla docs de D1 (variable DB). Cada documento es un JSON con un id.
 //    Contactos: ids "c_..." y "cfg". Resto de secciones: ids "tipo:xxxx" (p. ej. "reunion:abc").
-//  - Archivos (audios, vídeos, imágenes de Proyectos…): Cloudflare KV (variable ARCHIVOS), máx. 25 MB cada uno.
+//  - Archivos (audios, vídeos, imágenes de Proyectos…): Cloudflare R2 (variable FITXERS, máx. ~95 MB); los antiguos en KV (ARCHIVOS) se pasan solos a R2.
 //  - Web (pabloanarte.com): lee y escribe public/contenido.json en GitHub (variable GITHUB_TOKEN).
 import "../../public/trtd.js"; // TRTD: dades dels treatments (el mateix arxiu que fa servir el hub)
 const REPO = "pabloanarte/pabloanarte-web", RAMA = "main";
@@ -130,27 +130,46 @@ async function paginaMeta(u, j) {
   if (drv) titol = titol.replace(/\s*[-–]\s*Google (Drive|Docs|Sheets|Slides)$/i, "");
   return j({ titol, thumb: /^https:\/\//.test(thumb) ? thumb : "", plat: drv ? "Drive" : "" });
 }
+// Arxius: R2 (variable FITXERS, fins a ~95 MB per arxiu) i, si no hi és, el KV antic (ARCHIVOS, 25 MB).
+// Els arxius antics del KV es passen a R2 la primera vegada que s'obren i s'esborren del KV.
+const MAXR2 = 95 * 1024 * 1024, MAXKV = 25 * 1024 * 1024;
+async function desaArxiu(env, id, buf, meta) {
+  if (env.FITXERS) return env.FITXERS.put("f:" + id, buf, { httpMetadata: { contentType: meta.tipo }, customMetadata: { nombre: meta.nombre, tipo: meta.tipo, size: String(meta.size) } });
+  if (buf.byteLength > MAXKV) throw new Error("massa gran");
+  return env.ARCHIVOS.put("f:" + id, buf, { metadata: meta });
+}
 async function archivo(p, m, request, env, j) {
-  const kv = env.ARCHIVOS; if (!kv) return j({ error: "sin-archivos" }, 503);
+  const r2 = env.FITXERS, kv = env.ARCHIVOS; if (!r2 && !kv) return j({ error: "sin-archivos" }, 503);
+  const max = r2 ? MAXR2 : MAXKV, mb = Math.round(max / 1048576);
   if (p === "archivo" && m === "POST") { // ?nombre=cancion.mp3 (cuerpo = el archivo)
     const u = new URL(request.url), nombre = (u.searchParams.get("nombre") || "archivo").slice(0, 120);
-    const tipo = request.headers.get("content-type") || "application/octet-stream", buf = await request.arrayBuffer();
-    if (buf.byteLength > 25 * 1024 * 1024) return j({ error: "L'arxiu passa de 25 MB" }, 413);
+    const tipo = request.headers.get("content-type") || "application/octet-stream";
+    if (+request.headers.get("content-length") > max) return j({ error: "L'arxiu passa de " + mb + " MB" }, 413);
+    const buf = await request.arrayBuffer();
+    if (buf.byteLength > max) return j({ error: "L'arxiu passa de " + mb + " MB" }, 413);
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    await kv.put("f:" + id, buf, { metadata: { nombre, tipo, size: buf.byteLength } });
+    await desaArxiu(env, id, buf, { nombre, tipo, size: buf.byteLength });
     return j({ id, nombre, tipo, size: buf.byteLength });
   }
-  const id = p.slice(8);
-  if (m === "DELETE") { await kv.delete("f:" + id); return j({ ok: 1 }) }
-  if (m === "GET") {
-    const { value, metadata } = await kv.getWithMetadata("f:" + id, "arrayBuffer");
-    if (!value) return new Response("No encontrado", { status: 404 });
-    const h = { "content-type": metadata.tipo, "accept-ranges": "bytes", "cache-control": "private, max-age=31536000", "content-disposition": `inline; filename*=UTF-8''${encodeURIComponent(metadata.nombre)}` };
-    const r = (request.headers.get("range") || "").match(/bytes=(\d*)-(\d*)/), n = value.byteLength;
-    if (r) { const a = r[1] ? +r[1] : n - +r[2], b = r[1] && r[2] ? Math.min(+r[2], n - 1) : n - 1; return new Response(value.slice(a, b + 1), { status: 206, headers: { ...h, "content-range": `bytes ${a}-${b}/${n}`, "content-length": String(b - a + 1) } }) }
-    return new Response(value, { headers: { ...h, "content-length": String(n) } });
+  const id = p.slice(8), key = "f:" + id;
+  if (m === "DELETE") { if (r2) await r2.delete(key); if (kv) await kv.delete(key); return j({ ok: 1 }) }
+  if (m !== "GET") return j({ error: "not found" }, 404);
+  const capc = md => ({ "content-type": md.tipo || "application/octet-stream", "accept-ranges": "bytes", "cache-control": "private, max-age=31536000", "content-disposition": `inline; filename*=UTF-8''${encodeURIComponent(md.nombre || "arxiu")}` });
+  if (r2) {
+    const rg = request.headers.get("range"), o = await r2.get(key, rg ? { range: request.headers } : {});
+    if (o) {
+      const md = o.customMetadata || {}, h = capc(md), n = o.size;
+      if (rg && o.range) { const a = o.range.offset ?? (n - o.range.suffix), l = o.range.length ?? (n - a); return new Response(o.body, { status: 206, headers: { ...h, "content-range": `bytes ${a}-${a + l - 1}/${n}`, "content-length": String(l) } }) }
+      return new Response(o.body, { headers: { ...h, "content-length": String(n) } });
+    }
   }
-  return j({ error: "not found" }, 404);
+  if (!kv) return new Response("No encontrado", { status: 404 });
+  const { value, metadata } = await kv.getWithMetadata(key, "arrayBuffer");
+  if (!value) return new Response("No encontrado", { status: 404 });
+  if (r2) { try { await desaArxiu(env, id, value, { nombre: metadata.nombre, tipo: metadata.tipo, size: value.byteLength }); await kv.delete(key) } catch (e) { } }
+  const h = capc(metadata), r = (request.headers.get("range") || "").match(/bytes=(\d*)-(\d*)/), n = value.byteLength;
+  if (r) { const a = r[1] ? +r[1] : n - +r[2], b = r[1] && r[2] ? Math.min(+r[2], n - 1) : n - 1; return new Response(value.slice(a, b + 1), { status: 206, headers: { ...h, "content-range": `bytes ${a}-${b}/${n}`, "content-length": String(b - a + 1) } }) }
+  return new Response(value, { headers: { ...h, "content-length": String(n) } });
 }
 
 // ---------- Importar un full de Google Sheets (compartit amb enllaç) com a CSV ----------
@@ -433,7 +452,7 @@ async function drecera(t, request, db, env) {
   // «Al Brainstorm» amb un vídeo o foto (Fotos → Compartir): POST ?f=1[&t=títol][&e=etiqueta], cos = l'arxiu → nota amb l'arxiu
   if (q.get("f") !== null && request.method === "POST") {
     const buf = await request.arrayBuffer(); if (!buf.byteLength) return txt("No ha arribat cap arxiu.", 400);
-    if (buf.byteLength > 25 * 1024 * 1024) return txt("L'arxiu fa " + (buf.byteLength / 1048576).toFixed(0) + " MB i el màxim és 25. A la drecera, posa «Codificar contenido multimedia» a 720p o 540p.", 413);
+    const mx = env.FITXERS ? MAXR2 : MAXKV; if (buf.byteLength > mx) return txt("L'arxiu fa " + (buf.byteLength / 1048576).toFixed(0) + " MB i el màxim és " + Math.round(mx / 1048576) + ". A la drecera, posa «Codificar contenido multimedia» a 720p o 540p.", 413);
     const cap = new Uint8Array(buf, 0, Math.min(16, buf.byteLength)), ascii = String.fromCharCode(...cap);
     let tipo = (request.headers.get("content-type") || "").split(";")[0].trim();
     if (!/^(video|image|audio)\//.test(tipo)) tipo = /ftypqt/.test(ascii) ? "video/quicktime" : /ftyp(hei|mif|avif)/.test(ascii) ? "image/heic" : /ftyp/.test(ascii) ? "video/mp4" : cap[0] === 0xff && cap[1] === 0xd8 ? "image/jpeg" : cap[0] === 0x89 && cap[1] === 0x50 ? "image/png" : "application/octet-stream";
@@ -441,7 +460,7 @@ async function drecera(t, request, db, env) {
     const hora = new Date().toLocaleTimeString("ca-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit" }), dm = avuiFmt();
     const nombre = (video ? "gravacio-" : "imatge-") + dm.replace("/", "-") + "-" + hora.replace(":", "") + "." + ext;
     const aid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    await env.ARCHIVOS.put("f:" + aid, buf, { metadata: { nombre, tipo, size: buf.byteLength } });
+    await desaArxiu(env, aid, buf, { nombre, tipo, size: buf.byteLength });
     const titol = String(q.get("t") || "").trim().slice(0, 140) || (video ? "Gravació" : "Imatge") + " · " + dm + " " + hora;
     const d = { titulo: titol, fecha: diaMadrid(), texto: "", etiqueta: String(q.get("e") || "").slice(0, 40), archivos: [{ id: aid, nombre, tipo, size: buf.byteLength }] };
     await db.prepare("INSERT INTO docs(id,data,updated) VALUES(?1,?2,?3)").bind("idea:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), JSON.stringify(d), Date.now()).run();
@@ -908,7 +927,7 @@ async function pontDrive(request, env, db, j) {
   if (b.tipus === "idea") { // carpeta PABLO hub/Brainstorm (subcarpeta = etiqueta): una nota per arxiu, el vídeo es queda al Drive
     const nid = "idea:drv-" + b.id; if (await db.prepare("SELECT id FROM docs WHERE id=?1").bind(nid).first()) return j({ ok: 1, ja: 1 });
     let img = "";
-    if (b.b64 && env.ARCHIVOS) { const bin = Uint8Array.from(atob(b.b64), c => c.charCodeAt(0)); if (bin.byteLength <= 25 * 1024 * 1024) { img = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); await env.ARCHIVOS.put("f:" + img, bin.buffer, { metadata: { nombre: String(b.nom || "drive").replace(/\.\w+$/, "") + ".jpg", tipo: /^image\/(jpeg|png|webp|gif)$/.test(b.previewMime || "") ? b.previewMime : "image/jpeg", size: bin.byteLength } }) } }
+    if (b.b64 && (env.FITXERS || env.ARCHIVOS)) { const bin = Uint8Array.from(atob(b.b64), c => c.charCodeAt(0)); if (bin.byteLength <= 25 * 1024 * 1024) { img = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); await desaArxiu(env, img, bin.buffer, { nombre: String(b.nom || "drive").replace(/\.\w+$/, "") + ".jpg", tipo: /^image\/(jpeg|png|webp|gif)$/.test(b.previewMime || "") ? b.previewMime : "image/jpeg", size: bin.byteLength }) } }
     const nom = String(b.nom || "").replace(/\.\w+$/, ""), data = /^\d{4}-\d\d-\d\d$/.test(b.data || "") ? b.data : diaMadrid();
     const generic = !nom || /^(img|vid|rpreplay|screenrecording|screen recording|grabaci[oó]n de pantalla|pxl|trim|\d)/i.test(nom);
     const titulo = generic ? (tipusM === "Vídeo" ? "Gravació" : "Foto") + " · " + data.split("-").reverse().slice(0, 2).join("/") : nom.slice(0, 140);
@@ -922,9 +941,9 @@ async function pontDrive(request, env, db, j) {
   };
   if (await ja()) return j({ ok: 1, ja: 1 });
   let img = "";
-  if (b.b64 && env.ARCHIVOS) {
+  if (b.b64 && (env.FITXERS || env.ARCHIVOS)) {
     const bin = Uint8Array.from(atob(b.b64), c => c.charCodeAt(0));
-    if (bin.byteLength <= 25 * 1024 * 1024) { img = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); const nom = String(b.nom || "drive").replace(/\.\w+$/, "") + ".jpg"; await env.ARCHIVOS.put("f:" + img, bin.buffer, { metadata: { nombre: nom, tipo: /^image\/(jpeg|png|webp|gif)$/.test(b.previewMime || "") ? b.previewMime : "image/jpeg", size: bin.byteLength } }) }
+    if (bin.byteLength <= 25 * 1024 * 1024) { img = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); const nom = String(b.nom || "drive").replace(/\.\w+$/, "") + ".jpg"; await desaArxiu(env, img, bin.buffer, { nombre: nom, tipo: /^image\/(jpeg|png|webp|gif)$/.test(b.previewMime || "") ? b.previewMime : "image/jpeg", size: bin.byteLength }) }
   }
   const it = { nom: String(b.nom || "").slice(0, 120), tipus: tipusM, data: /^\d{4}-\d\d-\d\d$/.test(b.data || "") ? b.data : diaMadrid(), drive: { id: b.id, url: String(b.url || "") }, ...(img ? { img } : {}), ...(+b.dur ? { dur: Math.round(+b.dur) } : {}), deDrive: 1 };
   const rid = () => Math.random().toString(36).slice(2, 9);
