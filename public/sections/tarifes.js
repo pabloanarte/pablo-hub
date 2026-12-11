@@ -47,7 +47,7 @@
     const d = await doc(), k = await impostos();
     el.innerHTML = `<div class="card" style="max-width:860px">
       <h3 style="margin:0 0 4px">Les meves tarifes</h3>
-      <p class="em" style="margin:0 0 14px">El que cobres per cada servei, en base (sense IVA ni IRPF). A les factures surt com a preu i, si aquella vegada cobres menys, la diferència surt com a descompte. Ara mateix: IVA ${k.iva} % · IRPF ${k.irpf} % (Configuració → Dades per a les factures).</p>
+      <p class="em" style="margin:0 0 14px">El que cobres per cada servei, en base (sense IVA ni IRPF). A les factures surt com a preu i, si aquella vegada cobres menys, la diferència surt com a descompte. Ara mateix: IVA ${k.iva}&nbsp;% · IRPF ${k.irpf}&nbsp;% (Configuració → Dades per a les factures).</p>
       <div id="trl">${(d.l || []).map(t => `<div class="trr" data-id="${E(t.id)}">
         <input data-f="nom" value="${E(t.nom)}" placeholder="Servei">
         <select data-f="u">${Object.keys(UN).map(u => `<option value="${u}" ${t.u === u ? "selected" : ""}>per ${UN[u].ca[0]}</option>`).join("")}</select>
@@ -77,4 +77,5 @@
   document.head.appendChild(st);
   addEventListener("hub-sec", e => { if (e.detail === "tarifes") pinta() });
   H.onChange(() => { if (!el.hidden && !el.contains(document.activeElement)) { DOC = null; pinta() } });
+  if (!el.hidden) pinta(); // s'ha recarregat estant aquí
 })();

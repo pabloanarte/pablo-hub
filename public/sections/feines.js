@@ -13,7 +13,6 @@
     { f: "productora", l: "Productora o client", tipo: "text" },
     { f: "contactes", l: "Contactes", tipo: "contactos" },
     { f: "ini", l: "Inici", tipo: "date" }, { f: "fin", l: "Fi", tipo: "date" },
-    { f: "jornades", l: "Jornades", tipo: "number" },
     { f: "cobrament", l: "Data de cobrament", tipo: "date" },
     { f: "proyecto", l: "Projecte del hub (si n'hi ha)", tipo: "proyecto", tots: 1 },
     { f: "cv", l: "Posar-la al CV i a la web", tipo: "check" },

@@ -35,7 +35,7 @@ window.H = (() => {
   const buida = () => { for (const id in pendD) { clearTimeout(tSave[id]); const go = pendD[id]; delete pendD[id]; go() } };
   addEventListener("pagehide", buida); document.addEventListener("visibilitychange", () => { if (document.hidden) buida() });
   function del(d) { if (tipo(d) === "convocatoria") (d.carpeta || []).concat(d.poster || []).forEach(x => api("DELETE", "archivo/" + x.id).catch(() => {})); // carpetes de Laboratoris i residències
-    const l = cache[tipo(d)] || []; const i = l.indexOf(d); if (i >= 0) l.splice(i, 1); clearTimeout(tSave[d.id]); return api("DELETE", "doc/" + encodeURIComponent(d.id)).then(changed) }
+    const l = cache[tipo(d)] || []; const i = l.indexOf(d); if (i >= 0) l.splice(i, 1); clearTimeout(tSave[d.id]); delete pendD[d.id]; return api("DELETE", "doc/" + encodeURIComponent(d.id)).then(changed) }
   function changed() { subs.forEach(f => f()) }
   const onChange = f => subs.push(f);
   const refrescaContactes = () => { cT = 0; changed() };

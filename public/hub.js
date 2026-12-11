@@ -106,7 +106,7 @@ async function pintaSub() {
   return;
  }
  const gr = GRUPS.find(x => x.id === g) || GRUPS[0];
- sub.innerHTML = gr.tabs.length > 1 ? `<div class="seg" style="margin:0 0 16px">${gr.tabs.map(t => `<button class="t ${ACT === t[0] ? "on" : ""}" data-sec="${t[0]}">${t[1]}</button>`).join("")}</div>` : "";
+ sub.innerHTML = gr.tabs.length > 1 ? `<div class="seg" style="margin:0 0 16px">${gr.tabs.map(t => `<button class="t ${(ACT === "factura" ? "feines" : ACT) === t[0] ? "on" : ""}" data-sec="${t[0]}">${t[1]}</button>`).join("")}</div>` : "";
  sub.hidden = !sub.innerHTML;
 }
 function show(id, o) {
