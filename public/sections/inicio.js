@@ -41,11 +41,11 @@
       (lim.length ? card("Dates límit", "festivales", lim.slice(0, 5).map(x => { const n = Math.round((new Date(x.limite) - new Date(hoy)) / 864e5); return `<div class="r" ${x.at}><i class="dot" style="background:${n <= 7 ? "#ff3b30" : "#ff9f0a"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E(x.sub.filter(Boolean).join(" · "))}</small></div><small style="white-space:nowrap;${n <= 7 ? "color:#ff3b30" : ""}">${n === 0 ? "avui" : n === 1 ? "demà" : "en " + n + " dies"}</small></div>` }).join("")) : "") +
       (OA.contactes ? card("Objectius", "", setmana(c)) : "") +
       (() => { const av = lim.map(x => [x, Math.round((new Date(x.limite) - new Date(hoy)) / 864e5)]).filter(([, n]) => n === 0 || n === 2 || n === 7); return av.length ? card("Recordatoris de terminis", "", av.map(([x, n]) => `<div class="r" ${x.at}><i class="dot" style="background:${n <= 2 ? "#ff3b30" : "#ff9f0a"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E(x.sub.concat(x.est).filter(Boolean).join(" · "))}</small></div><small style="white-space:nowrap;color:${n <= 2 ? "#ff3b30" : "#ff9f0a"}">${n === 0 ? "acaba avui" : "queden " + n + " dies"}</small></div>`).join("")) : "" })() +
-      `<div id="ifest" hidden></div><div id="iart" hidden></div><div id="iclas" hidden></div><div id="iesc" hidden></div><div id="icob" hidden></div><div id="iren" hidden></div><div id="ivig" hidden></div><div id="icop" hidden></div><div id="icor" hidden></div>` +
+      `<div id="ifest" hidden></div><div id="iart" hidden></div><div id="itrt" hidden></div><div id="iclas" hidden></div><div id="iesc" hidden></div><div id="icob" hidden></div><div id="iren" hidden></div><div id="ivig" hidden></div><div id="icop" hidden></div><div id="icor" hidden></div>` +
       (vivos.length ? card("Projectes en marxa", "proyectos", vivos.slice(0, 5).map(x => `<div class="r" data-pj="${x.id}"><i class="dot" style="background:${PE[x.estado] || "#c7c7cc"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E([x.categoria, PXC && x.categoria !== "Llarg" ? PAS.faseActual(x, PXC) : x.estado].filter(Boolean).join(" · "))}</small>${PXC && x.categoria !== "Llarg" ? (pr => pr.tot ? `<span class="pbar" style="display:block;max-width:260px;margin-top:6px"><i style="width:${Math.round(pr.f * 100)}%;background:${H.progCol(pr.f)}"></i></span>` : "")(PAS.progres(x, PXC)) : ""}</div><small>${(n => n ? n + (n > 1 ? " tasques" : " tasca") : "")(pend.filter(y => y.proyecto === x.id).length)}</small></div>`).join("") + mes(vivos.length - 5, "proyectos")) : "") +
       `</div>`;
     if (window.AG) AG.pinta(document.getElementById("agbox"));
-    mur(); correu(c); copiaAvis(); festivals(); classes(); escriptura(); cobrar(); renovacions(); vigila(); artistes();
+    mur(); correu(c); copiaAvis(); festivals(); classes(); escriptura(); cobrar(); renovacions(); vigila(); artistes(); treatments();
   }
   const aj = async id => (await H.col("ajust")).find(x => x.id === id);
   if (window.AG) AG.connecta(el, () => AG.pinta(document.getElementById("agbox")));
@@ -57,7 +57,7 @@
     return `<div style="margin:-2px 0 12px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b>${n} de ${obj} contactes nous aquesta setmana</b><span class="em" style="white-space:nowrap;margin:0">${n >= obj ? "Fet ✓" : `en falten ${obj - n}`}</span></div><div class="pbar"><i style="width:${pc}%"></i></div></div>`;
   }
   // Avui en columnes que s'omplen soles (sense forats) i ordenat per urgència
-  const ORDRE = ["Per avui", "Reunions", "Classes", "Recordatoris de terminis", "Dates límit", "Novetats de festivals", "Missatges d'artistes", "Objectius", "Per reclamar", "Renovacions", "Correu", "Convocatòries amb novetats", "Escriptura", "Projectes en marxa", "Còpia de seguretat"];
+  const ORDRE = ["Per avui", "Reunions", "Classes", "Recordatoris de terminis", "Dates límit", "Novetats de festivals", "Missatges d'artistes", "Respostes als treatments", "Objectius", "Per reclamar", "Renovacions", "Correu", "Convocatòries amb novetats", "Escriptura", "Projectes en marxa", "Còpia de seguretat"];
   const lloc = c => { const t = (c.querySelector("h3") || {}).textContent || ""; const i = ORDRE.findIndex(o => t.startsWith(o)); return i < 0 ? 50 : i };
   let ro = null, mo = null, ocupat = false;
   function mur() {
@@ -117,6 +117,12 @@
     const l = window.ART ? await ART.pendents().catch(() => []) : []; if (!l.length) return posa("iart");
     posa("iart", card("Missatges d'artistes", "", l.map(([p, ms]) => `<div class="r" data-pj="${p.id}"><i class="dot" style="background:${ms.some(m => m.ok) ? "#30b27a" : "#0a84ff"}"></i><div class="g"><b>${E(p.titulo || "")}</b><small>${E((ms.length === 1 ? "1 missatge" : ms.length + " missatges") + " · " + [...new Set(ms.map(m => m.nom).filter(Boolean))].join(", "))}${ms.some(m => m.ok) ? " · Tot bé ✓" : ""}</small>${ms.at(-1).text ? `<p class="artm">${E(ms.at(-1).text.slice(0, 160))}</p>` : ""}</div></div>`).join("")));
   }
+  // Respostes noves als treatments (trt.js): tries de proposta i comentaris; clic → la pestanya Treatment del projecte
+  async function treatments() {
+    const l = window.TRT ? await TRT.pendents().catch(() => []) : []; if (!l.length) return posa("itrt");
+    posa("itrt", card("Respostes als treatments", "", l.map(([p, ms]) => { const v = ms.filter(m => m.tipus === "vot").at(-1), c = ms.filter(m => m.tipus !== "vot");
+      return `<div class="r" data-pj="${p.id}" data-pt="trt"><i class="dot" style="background:var(--tint,#0a84ff)"></i><div class="g"><b>${E(p.titulo || "")}</b><small>${E([v ? "Tria la proposta " + v.prop + (v.nom ? " (" + v.nom + ")" : "") : "", c.length ? (c.length === 1 ? "1 comentari" : c.length + " comentaris") : ""].filter(Boolean).join(" · "))}</small>${c.length && c.at(-1).text ? `<p class="artm">${E(c.at(-1).text.slice(0, 160))}</p>` : ""}</div></div>` }).join("")));
+  }
   // Factures que fa 30 dies o més que esperen cobrament
   async function cobrar() {
     const fe = (await H.col("feina")).filter(x => x.estado === "Facturat" && x.facturat && addDays(x.facturat, 30) <= today()).sort((a, b) => a.facturat.localeCompare(b.facturat));
@@ -175,7 +181,7 @@
   el.addEventListener("click", async e => {
     if (e.target.closest("[data-cop]")) { setTimeout(() => H.col("ajust", true).then(() => { const b = document.querySelector("#s-inicio [data-cop]"); b && b.closest(".card").remove() }), 1500); return }
     const vs = e.target.closest("[data-ves]"); if (vs) return hubShow(vs.dataset.ves);
-    const pjb = e.target.closest("[data-pj]"); if (pjb && window.HUB) return HUB.obreProjecte(pjb.dataset.pj);
+    const pjb = e.target.closest("[data-pj]"); if (pjb && window.HUB) return HUB.obreProjecte(pjb.dataset.pj, pjb.dataset.pt);
     const sg = e.target.closest("[data-seg]"); if (sg) return seguiment(sg.dataset.seg);
     if (e.target.closest("[data-fest]")) { fcache = null; return FIMP.revisaCorreu((await FIMP.pendents(21)).r) }
     const cl = e.target.closest("[data-cls]"); if (cl) { hubShow("docencia"); return window.DOC && DOC.curs(cl.dataset.cls) }

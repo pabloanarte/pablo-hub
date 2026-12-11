@@ -3,6 +3,7 @@
 //    Contactos: ids "c_..." y "cfg". Resto de secciones: ids "tipo:xxxx" (p. ej. "reunion:abc").
 //  - Archivos (audios, vídeos, imágenes de Proyectos…): Cloudflare KV (variable ARCHIVOS), máx. 25 MB cada uno.
 //  - Web (pabloanarte.com): lee y escribe public/contenido.json en GitHub (variable GITHUB_TOKEN).
+import "../../public/trtd.js"; // TRTD: dades dels treatments (el mateix arxiu que fa servir el hub)
 const REPO = "pabloanarte/pabloanarte-web", RAMA = "main";
 
 export async function onRequest({ request, env, params, waitUntil }) {
@@ -45,6 +46,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
     if (p === "pont/diari" && m === "POST") return pontDiari(request, db, j);
     if (p === "pont/vigila") return pontVigila(m, request, db, j);
     if (p.startsWith("public/art/")) return artista(p, m, request, env, db, j);
+    if (p.startsWith("public/trt/")) return treatment(p, m, request, env, db, j);
     if (p.startsWith("public/")) return publica(p, request, env, db, j);
     if (p === "copia") return copia(m, request, db, j);
     if (p === "pont/copia" && m === "POST") return pontCopia(request, db, j);
@@ -242,8 +244,46 @@ async function artista(p, m, request, env, db, j) {
     if (preg) out.brief.sort((x, y) => preg.findIndex(z => z.id === x.id) - preg.findIndex(z => z.id === y.id));
   }
   if (inc.notes) out.notes = (pr.notes || []).filter(n => n && n.art && String(n.text || "").trim()).map(n => ({ titol: String(n.titol || ""), data: n.reunio ? String(n.data || "") : "", text: String(n.text) }));
+  { const tr = await db.prepare("SELECT data FROM docs WHERE id=?1").bind("trt:" + pid.slice(9)).first(), tt = tr && JSON.parse(tr.data); if (tt && tt.actiu && tt.tok) out.treatment = { tok: tt.tok, pw: tt.pw ? (tt.pw === a.pw ? 1 : 2) : 0 } } // el treatment publicat (pw: 1 = la mateixa contrasenya, 2 = una altra)
   if (inc.dossier && a.deck) { const d = await db.prepare("SELECT data FROM docs WHERE id=?1").bind(a.deck).first(), c = d && JSON.parse(d.data).compartir; if (c && c.actiu && c.token) out.dossier = { token: c.token, titol: JSON.parse(d.data).titulo || "Dossier", pw: c.pw === a.pw ? 1 : 0 } }
   return j(out);
+}
+
+// ---------- Treatment d'un videoclip o d'un espot (/t/<token>) ----------
+// Doc trt:<id> amb {tok, actiu, pw, …} (trtd.js). Dades preparades per TRTD.build: els blocs de la cançó surten de les marques i
+// els fragments del projecte en aquest moment. Arxius: només els que surten al treatment (TRTD.arxius).
+async function treatment(p, m, request, env, db, j) {
+  const T = globalThis.TRTD, [, , token, acc, fid] = p.split("/"), pw = new URL(request.url).searchParams.get("pw") || "";
+  if (!(m === "GET" || (m === "POST" && acc === "msg")) || !/^[a-z0-9]{12,32}$/.test(token || "")) return j({ error: "no" }, 404);
+  const r = await db.prepare("SELECT id,data FROM docs WHERE id LIKE 'trt:%' AND data LIKE ?1").bind('%"tok":"' + token + '"%').first();
+  const t = r && JSON.parse(r.data);
+  if (!t || !t.actiu || t.tok !== token) return j({ error: "no" }, 404);
+  const pr = t.proyecto ? await db.prepare("SELECT data FROM docs WHERE id=?1").bind(t.proyecto).first() : null, pd = pr ? JSON.parse(pr.data) : null;
+  if (!pd || !["Videoclip", "Publicitat"].includes(pd.categoria)) return j({ error: "no" }, 404); // si s'esborra el projecte (o canvia de tipus), l'enllaç deixa de funcionar
+  if (t.pw && t.pw !== pw) { if (pw) await new Promise(r => setTimeout(r, 1200)); return j({ error: "pw", lang: T.LBL[t.lang] ? t.lang : "es" }, 401) } // l'idioma, per a la pantalla de la contrasenya
+  const aj = await db.prepare("SELECT data FROM docs WHERE id='ajust:trtestils'").first(), fonts = aj ? (JSON.parse(aj.data).fonts || []) : [];
+  if (acc === "arxiu") {
+    if (!fid || !T.arxius(t, pd, fonts).has(fid)) return j({ error: "no" }, 404);
+    const rr = await archivo("archivo/" + fid, "GET", request, env, j), h = new Headers(rr.headers); h.set("cache-control", "private, max-age=600"); // si es desactiva l'enllaç, deixa de veure's aviat
+    return new Response(rr.body, { status: rr.status, headers: h });
+  }
+  const suf = r.id.slice(4), desa = (id, d) => db.prepare("INSERT INTO docs(id,data,updated) VALUES(?1,?2,?3) ON CONFLICT(id) DO UPDATE SET data=?2,updated=?3").bind(id, JSON.stringify(d), Date.now()).run();
+  // respostes de l'artista o del client (només si Pablo ho ha deixat a «Compartir»): doc trtmsg:<id> {l:[{id, d, nom, tipus vot|com, prop, bloc, text}]}
+  if (acc === "msg") {
+    if (!t.coment) return j({ error: "no" }, 403);
+    const b = await request.json().catch(() => ({})), tipus = b.tipus === "vot" ? "vot" : "com", text = String(b.text || "").trim().slice(0, 3000), nom = String(b.nom || "").trim().slice(0, 80);
+    if (tipus === "com" && !text) return j({ error: "buit" }, 400);
+    const id = "trtmsg:" + suf, o = await db.prepare("SELECT data FROM docs WHERE id=?1").bind(id).first(), d = o ? JSON.parse(o.data) : { l: [] }, l = Array.isArray(d.l) ? d.l : [];
+    if (l.filter(x => Date.now() - Date.parse(x.d) < 3600e3).length >= 30) return j({ error: "massa" }, 429);
+    l.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: new Date().toISOString(), nom, tipus, prop: String(b.prop || "").slice(0, 8), bloc: String(b.bloc || "").slice(0, 8), text });
+    d.l = l.slice(-300); d.proyecto = t.proyecto; await desa(id, d);
+    return j({ ok: 1 });
+  }
+  if (acc) return j({ error: "no" }, 404);
+  // cops que s'ha obert (Pablo, amb la sessió del hub, no compta): doc trtvis:<id> {n, primer, ultim}
+  if (!/(?:^|;\s*)hub=/.test(request.headers.get("cookie") || "")) { const id = "trtvis:" + suf, o = await db.prepare("SELECT data FROM docs WHERE id=?1").bind(id).first(), v = o ? JSON.parse(o.data) : { n: 0 }, ara = new Date().toISOString(); v.n = (v.n || 0) + 1; v.primer = v.primer || ara; v.ultim = ara; v.proyecto = t.proyecto; await desa(id, v) }
+  const q = pw ? "?pw=" + encodeURIComponent(pw) : "", url = id => "/api/public/trt/" + token + "/arxiu/" + encodeURIComponent(id) + q;
+  return new Response(JSON.stringify(T.build(t, pd, { url, fonts })), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
 
 // ---------- Correu (Gmail, a través del pont d'Apps Script de pablo.anarte.film@gmail.com) ----------

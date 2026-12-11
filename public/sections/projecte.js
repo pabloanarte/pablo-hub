@@ -17,6 +17,7 @@
     if (mode === "notes" && window.NOTES) return NOTES.pinta(el, p, v, () => v === ver);
     if (mode === "presskit" && window.PK) return PK.pinta(el, p, v, () => v === ver);
     if (mode === "fweb" && window.FWEB) return FWEB.pinta(el, p, v, () => v === ver);
+    if (mode === "trt" && window.TRT) return TRT.pinta(el, p, v, () => v === ver);
     if (mode === "passos") return passos(p, v);
     return resum(p, v);
   }
@@ -318,6 +319,7 @@
   if (window.NOTES) NOTES.connecta(el, () => H.pj(), () => pintar());
   if (window.PK) PK.connecta(el, () => H.pj(), () => pintar());
   if (window.FWEB) FWEB.connecta(el, () => H.pj(), () => pintar());
+  if (window.TRT) TRT.connecta(el);
   PAS.connecta(el, doc, () => pintar());
   if (window.CALP) CALP.connecta(el);
   if (window.ART) ART.connecta(el);

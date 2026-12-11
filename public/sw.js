@@ -54,7 +54,7 @@ self.addEventListener("fetch", e => {
   const r = e.request, u = new URL(r.url);
   if (u.origin !== location.origin) return; // fora del hub (YouTube, Open-Meteo…)
   const p = u.pathname;
-  if (["/entrar", "/salir", "/sw.js", "/privacitat", "/privacitat.html"].includes(p) || p.startsWith("/auth/") || p.startsWith("/d/") || p.startsWith("/a/") || p.startsWith("/api/public/")) return;
+  if (["/entrar", "/salir", "/sw.js", "/privacitat", "/privacitat.html"].includes(p) || p.startsWith("/auth/") || p.startsWith("/d/") || p.startsWith("/a/") || p.startsWith("/t/") || p.startsWith("/api/public/")) return;
   if (p.startsWith("/api/")) {
     if (r.method === "GET" && (p === "/api/all" || p.startsWith("/api/col/"))) return e.respondWith(dades(r, u, x => e.waitUntil(x)));
     if (r.method === "GET" && /^\/api\/archivo\/[^/]+$/.test(p)) return e.respondWith(arxiu(r, e));

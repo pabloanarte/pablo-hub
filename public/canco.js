@@ -119,7 +119,7 @@ window.CAN = (() => {
   // Al guió tècnic. Un fragment = una escena (lloc i set = nom del fragment) i les seves marques = plans; una marca solta = una escena.
   // Si ja n'hi ha un de fet des de la cançó: s'afegeix el que és nou al seu lloc, es posa al dia el que no s'ha retocat a mà
   // i es treu el que ja no hi és només si no s'hi ha escrit res.
-  const BASEP = ["id", "num", "set", "desc", "mrc", "mrcTxt", "mrcSet", "x_tci", "x_tcf", "x_tdur", "mrcTm"];
+  const BASEP = ["id", "num", "set", "desc", "mrc", "mrcTxt", "mrcSet", "x_tci", "x_tcf", "x_tdur", "mrcTm", "imgTrt"];
   // columnes de temps de la cançó (Inici, Final, Durada) al guió tècnic, just després del número de pla; un sol cop (després Pablo les pot amagar o moure)
   const TCOL = [["x_tci", "Inici"], ["x_tcf", "Final"], ["x_tdur", "Durada"]];
   function colsTemps(g) {
@@ -135,7 +135,8 @@ window.CAN = (() => {
     if (pl.mrcTm && JSON.stringify(cur) !== pl.mrcTm && cur.some(Boolean)) return false;
     [pl.x_tci, pl.x_tcf, pl.x_tdur] = tm; pl.mrcTm = nou; return true;
   }
-  const plBuit = pl => Object.keys(pl).every(k => BASEP.includes(k) || !pl[k]) && (pl.desc || "") === (pl.mrcTxt || "");
+  // (la imatge que hi posa el treatment, trt.js, imgTrt, no compta com a retoc)
+  const plBuit = pl => Object.keys(pl).every(k => BASEP.includes(k) || !pl[k] || (k === "img" && pl.imgTrt)) && (pl.desc || "") === (pl.mrcTxt || "");
   const escBuida = e => (e.sinopsis || "") === (e.mrcTxt || "") && (e.lugar || "") === (e.mrcLug || "") && !["intext", "momento", "paginas"].some(k => e[k]) && e.planos.every(plBuit);
   // sol: cada canvi de marques o fragments es passa al guió tècnic del videoclip (1,5 s després, en fila), sense obrir-lo.
   // Es crea la primera vegada; si Pablo l'esborra (c.gt apunta a un GT que ja no hi és), ja no es torna a fer sol (sí amb el botó).
@@ -453,5 +454,6 @@ window.CAN = (() => {
     const b = document.querySelector("#s-projecte:not([hidden]) .cnc[data-pid]"); if (!b) return; e.preventDefault();
     const p = (await H.col("proyecto")).find(x => x.id === b.dataset.pid); if (p && cc(p)) marca(p);
   });
-  return { es, card, ajusta, connecta, ocupat };
+  const atura = () => { if (!au.paused) au.pause() }; // el treatment (trt.js) l'atura en obrir-se, perquè no sonin dues cançons
+  return { es, card, ajusta, connecta, ocupat, atura };
 })();

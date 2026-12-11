@@ -96,7 +96,7 @@
       const r = e.target.closest('[data-gx="pla"]'); if (!r) return;
       const g = gts[gi], p = g.escenas.flatMap(e => e.planos).find(y => y.id === r.dataset.id); if (!p || !x.img) return;
       if (p.img && !p.imgRecce && !p.imgSb && !await H.confirma("Aquest pla ja té una imatge. Substituir-la?")) return;
-      p.img = x.img; p.imgRecce = 1; delete p.imgSb; g.ocultas = (g.ocultas || []).filter(c => c !== "img"); await H.put(g, 1);
+      p.img = x.img; p.imgRecce = 1; delete p.imgSb; delete p.imgTrt; g.ocultas = (g.ocultas || []).filter(c => c !== "img"); await H.put(g, 1);
       x.gt = (x.gt || []).filter(y => y.pla !== p.id).concat({ gt: g.id, pla: p.id }); await H.put(d, 1);
       box.onclick = box.onchange = null; H.cerrar(); H.toast("Posada al pla " + (p.num || ""));
     };

@@ -264,7 +264,7 @@
     if (!v.pla) return canviaImg(ant, v.img);
     const toca = f => !f.img || f.imgSb || (ant && f.img === ant), fs = [];
     const g = (await H.col("gt")).find(x => x.id === doc.gt), x = g && g.escenas.flatMap(e => e.planos).find(p => p.id === v.pla);
-    if (x && toca(x)) { x.img = v.img; x.imgSb = 1; g.mod = Date.now(); fs.push(H.put(g, 1)) }
+    if (x && toca(x)) { x.img = v.img; x.imgSb = 1; delete x.imgTrt; g.mod = Date.now(); fs.push(H.put(g, 1)) }
     (await H.col("pdr")).forEach(pl => { let c = false; (pl.dias || []).forEach(d => (d.filas || []).forEach(f => { if (f.ref === v.pla && toca(f)) { f.img = v.img; f.imgSb = 1; c = true } })); if (c) fs.push(H.put(pl, 1)) });
     await Promise.all(fs); if (ant) await canviaImg(ant, v.img);
   }
