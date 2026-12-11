@@ -221,7 +221,7 @@ window.H = (() => {
       if (b.dataset.k === "nuevo") nou();
       if (b.dataset.k === "ordena") ordena(VIS.slice(), cfg, pintar);
     });
-    function nou() { const pj = cfg.perProj && window.HUBP ? window.HUBP() : ""; const d = Object.assign({ id: uid(cfg.tipo) }, cfg.defecto ? cfg.defecto() : {}, cfg.tabs && tab ? { [cfg.tabs.f]: tab } : {}, cfg.tabs2 && tab2 ? (cfg.tabs2.nou ? cfg.tabs2.nou(tab2) : { [cfg.tabs2.f]: tab2 }) : {}, pj && pj !== "-" ? { proyecto: pj } : {}); put(d, 1); editar(cfg.campos, d, opt(d)); setTimeout(() => { const i = box().querySelector("input.big"); i && i.focus() }, 50) }
+    function nou() { const pj = cfg.perProj && window.HUBP ? window.HUBP() : ""; const d = Object.assign({ id: uid(cfg.tipo) }, cfg.defecto ? cfg.defecto() : {}, cfg.tabs && tab ? { [cfg.tabs.f]: tab } : {}, cfg.tabs2 && tab2 ? (cfg.tabs2.nou ? cfg.tabs2.nou(tab2) : { [cfg.tabs2.f]: tab2 }) : {}, pj && pj !== "-" ? { proyecto: pj } : {}); put(d, 1); if (cfg.nouObre && cfg.desvia && cfg.desvia(d, 1)) return; editar(cfg.campos, d, opt(d)); setTimeout(() => { const i = box().querySelector("input.big"); i && i.focus() }, 50) }
     el.querySelector(".hq").addEventListener("input", e => { q = e.target.value.toLowerCase(); pintar() });
     reg[cfg.tipo] = { abre: d => (cfg.desvia && cfg.desvia(d)) || editar(cfg.campos, d, opt(d)), nou };
     onChange(() => { if (!el.hidden) pintar() });
