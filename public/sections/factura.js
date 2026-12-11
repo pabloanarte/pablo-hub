@@ -8,11 +8,11 @@
   const { E } = H, el = document.getElementById("s-factura");
   const EST = ["Pressupostat", "Confirmat", "Fet", "Facturat", "Cobrat"];
   const ROLS = ["Ajudant de direcció", "Script", "Direcció", "Docència"];
-  const MODES = [["net", "El que em queda", "base − IRPF (l'IVA és d'Hisenda)"], ["rep", "El que rebo al compte", "base + IVA − IRPF"], ["cli", "El que paga el client", "base + IVA, tot inclòs"], ["base", "Base", "abans d'IVA i IRPF"]];
+  const MODES = [["net", "El que em queda", "base − IRPF (l'IVA és d'Hisenda)"], ["cli", "El que paga el client", "el que m'arriba: base + IVA − IRPF"], ["base", "Base", "abans d'IVA i IRPF"]];
   // de la base a l'import de cada mode, i el factor aproximat per tornar enrere
-  const MOD_CURT = { base: "(en base)", net: "(el que em queda)", rep: "(el que rebo)", cli: "(el que paga el client)" };
-  const DEL = { net: (B, k) => r2(B - r2(B * k.irpf / 100)), rep: (B, k) => r2(B + r2(B * k.iva / 100) - r2(B * k.irpf / 100)), cli: (B, k) => r2(B + r2(B * k.iva / 100)) };
-  const FAC_ = { net: k => 1 - k.irpf / 100, rep: k => 1 + k.iva / 100 - k.irpf / 100, cli: k => 1 + k.iva / 100 };
+  const MOD_CURT = { base: "(en base)", net: "(el que em queda)", cli: "(el que paga el client)" };
+  const DEL = { net: (B, k) => r2(B - r2(B * k.irpf / 100)), cli: (B, k) => r2(B + r2(B * k.iva / 100) - r2(B * k.irpf / 100)) }; // el client paga el total de la factura (l'IVA i l'IRPF els gestiona Pablo)
+  const FAC_ = { net: k => 1 - k.irpf / 100, cli: k => 1 + k.iva / 100 - k.irpf / 100 };
   const T = {
     ca: { fac: "Factura", num: "Núm.", data: "Data", client: "Client", proj: "Projecte", conc: "Concepte", q: "Quantitat", preu: "Preu", imp: "Import", sub: "Subtotal", desc: "Descompte", base: "Base imposable", iva: "IVA", irpf: "Retenció IRPF", tot: "Total a pagar", iban: "Pagament per transferència a l'IBAN", loc: "ca-ES",
       nota: (t, p, x) => `La meva tarifa habitual per a aquests serveis és de ${t}. En aquesta factura hi he aplicat un descompte del ${p} (${x}).`, rol: {} },
@@ -59,7 +59,8 @@
     return [{ id: "l1", t: t ? t.id : "", c: t ? "" : d.rol || "", q: 1, u: t ? t.u : "jornada", p: t && +t.p ? +t.p : "" }];
   }
   const fac = d => { if (!d.fac) d.fac = { l: linDef(d), mode: (() => { try { return localStorage.getItem("fac-mode") || "base" } catch (e) { return "base" } })(), lang: (() => { try { return localStorage.getItem("fac-lang") || "ca" } catch (e) { return "ca" } })(), nota: true }; if (!d.fac.l) d.fac.l = [];
-    const F = d.fac; if (F.acord !== undefined || F.pct !== undefined) { const a = num(F.acord), pc = num(F.pct), l0 = F.l[0]; // primera versió: import acordat global
+    const F = d.fac; if (F.mode === "rep") F.mode = "cli"; // «El que rebo al compte» ara és «El que paga el client»
+    if (F.acord !== undefined || F.pct !== undefined) { const a = num(F.acord), pc = num(F.pct), l0 = F.l[0]; // primera versió: import acordat global
       if (l0 && !F.l.some(l => num(l.cobr) > 0)) {
         if (a > 0) { const ls = F.l.filter(l => (+l.q || 1) * (+l.p || 0) > 0), tot = ls.reduce((x, l) => x + (+l.q || 1) * +l.p, 0); // l'import global, repartit entre les línies segons la tarifa
           if (ls.length) { let rr = a; ls.forEach((l, i) => { const v = i === ls.length - 1 ? r2(rr) : r2(a * (+l.q || 1) * +l.p / tot); rr -= v; l.cobr = v; l.cobrT = "t" }) } else { l0.cobr = a; l0.cobrT = "t" } }
@@ -188,8 +189,7 @@
       <div><span>Base</span><span>${eur(c.B)}</span></div>
       <div><span>IVA ${pctS(c.k.iva, "ca")}</span><span>${c.qi ? "+" + eur(c.qi) : "0 €"}</span></div>
       <div><span>IRPF ${pctS(c.k.irpf, "ca")}</span><span>${c.qr ? "−" + eur(c.qr) : "0 €"}</span></div>
-      <hr><div class="${F.mode === "cli" ? "on" : ""}"><span>Paga el client <small>base + IVA (l'IRPF l'ingressa ell a Hisenda per tu)</small></span><b>${eur(c.cli)}</b></div>
-      <div class="${F.mode === "rep" ? "on" : ""}"><span>Rebràs al compte <small>el total de la factura</small></span><b>${eur(c.trans)}</b></div>
+      <hr><div class="${F.mode === "cli" ? "on" : ""}"><span>Paga el client <small>el total de la factura, el que t'arriba (base + IVA − IRPF)</small></span><b>${eur(c.trans)}</b></div>
       <div class="${F.mode === "net" ? "on" : ""}"><span>Et queda net <small>base − IRPF${c.qi ? "; l'IVA és d'Hisenda" : ""}</small></span><b>${eur(c.net)}</b></div></div>`;
     const z = el.querySelector("#fcz"); if (z) z.innerHTML = htmlFac(d, c);
     const vt = el.querySelector("#fcvt"); if (vt) vt.textContent = c.err ? "" : eur(c.trans);
