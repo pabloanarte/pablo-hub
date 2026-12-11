@@ -31,8 +31,8 @@
   function miniatures(arrel) {
     const l = (arrel || document).querySelectorAll("canvas[data-pdfmin]"); if (!l.length) return;
     if (!("IntersectionObserver" in window)) return l.forEach(miniatura);
-    io = io || new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); miniatura(e.target) } }), { rootMargin: "300px" });
-    l.forEach(c => io.observe(c));
+    io = io || new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); const c = e.target.querySelector("canvas[data-pdfmin]"); if (c) miniatura(c) } }), { rootMargin: "300px" });
+    l.forEach(c => io.observe(c.parentElement)); // el canvas està amagat: s'observa la caixa
   }
 
   let obert = null;
