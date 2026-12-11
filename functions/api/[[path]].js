@@ -865,6 +865,17 @@ async function pontDrive(request, env, db, j) {
   // un arxiu nou al Drive: còpia lleugera (JPEG que envia el pont) al magatzem i fitxa al hub
   if (!/^[\w-]{10,}$/.test(b.id || "")) return j({ error: "id" }, 400);
   const tipusM = /^video\//.test(b.mime || "") ? "Vídeo" : "Foto";
+  if (b.tipus === "idea") { // carpeta PABLO hub/Brainstorm (subcarpeta = etiqueta): una nota per arxiu, el vídeo es queda al Drive
+    const nid = "idea:drv-" + b.id; if (await db.prepare("SELECT id FROM docs WHERE id=?1").bind(nid).first()) return j({ ok: 1, ja: 1 });
+    let img = "";
+    if (b.b64 && env.ARCHIVOS) { const bin = Uint8Array.from(atob(b.b64), c => c.charCodeAt(0)); if (bin.byteLength <= 25 * 1024 * 1024) { img = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); await env.ARCHIVOS.put("f:" + img, bin.buffer, { metadata: { nombre: String(b.nom || "drive").replace(/\.\w+$/, "") + ".jpg", tipo: /^image\/(jpeg|png|webp|gif)$/.test(b.previewMime || "") ? b.previewMime : "image/jpeg", size: bin.byteLength } }) } }
+    const nom = String(b.nom || "").replace(/\.\w+$/, ""), data = /^\d{4}-\d\d-\d\d$/.test(b.data || "") ? b.data : diaMadrid();
+    const generic = !nom || /^(img|vid|rpreplay|screenrecording|screen recording|grabaci[oó]n de pantalla|pxl|trim|\d)/i.test(nom);
+    const titulo = generic ? (tipusM === "Vídeo" ? "Gravació" : "Foto") + " · " + data.split("-").reverse().slice(0, 2).join("/") : nom.slice(0, 140);
+    const d = { titulo, fecha: data, texto: "", etiqueta: String(b.lloc || "").split("/")[0].slice(0, 40), enlaces: String(b.url || ""), plat: "Drive", drive: { id: b.id, url: String(b.url || ""), video: tipusM === "Vídeo" ? 1 : 0 }, ...(img ? { thumb: "/api/archivo/" + img } : {}), ...(+b.dur ? { dur: Math.round(+b.dur) } : {}) };
+    await db.prepare("INSERT OR IGNORE INTO docs(id,data,updated) VALUES(?1,?2,?3)").bind(nid, JSON.stringify(d), Date.now()).run();
+    return j({ ok: 1 });
+  }
   const ja = async () => {
     if (b.tipus === "recce") { const r = await db.prepare("SELECT data FROM docs WHERE id=?1").bind("recce:" + String(b.proj || "").split(":")[1]).first(); return r && JSON.parse(r.data).llocs.some(l => (l.items || []).some(x => x.drive && x.drive.id === b.id)) }
     const r = await db.prepare("SELECT id FROM docs WHERE id LIKE 'ref:%' AND data LIKE ?1").bind('%"' + b.id + '"%').first(); return !!r;

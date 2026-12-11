@@ -36,7 +36,7 @@
     ],
     orden: (a, b) => (b.fecha || "").localeCompare(a.fecha || ""),
     fila: d => { const r = NOTA.resum(d.texto), t = d.titulo || r.primera || "Nota";
-      return { t, s: [d.album ? (d.album.video ? "🎬 Àlbum" : "🖼 Àlbum") : d.plat || "", d.etiqueta, d.titulo ? r.primera.slice(0, 80) : "", r.total ? `☑ ${r.fet}/${r.total}` : "", (d.archivos || []).length ? "📎 " + d.archivos.length : ""].filter(Boolean).join(" · "), c: COL[d.etiqueta] || "#ffcc00" } }
+      return { t, s: [d.album ? (d.album.video ? "🎬 Àlbum" : "🖼 Àlbum") : d.drive ? (d.drive.video ? "🎬 Drive" : "🖼 Drive") : d.plat || "", d.etiqueta, d.titulo ? r.primera.slice(0, 80) : "", r.total ? `☑ ${r.fet}/${r.total}` : "", (d.archivos || []).length ? "📎 " + d.archivos.length : ""].filter(Boolean).join(" · "), c: COL[d.etiqueta] || "#ffcc00" } }
   });
 
   // ---- àlbum compartit de l'iPhone ----
@@ -65,8 +65,16 @@
   async function fitxa() {
     let base = ""; try { base = (await H.api("GET", "drecera")).url.replace(/\?u=$/, "") } catch (e) { }
     const c = await cfgDoc();
+    const drv = await H.api("GET", "drive/estat").catch(() => ({}));
     H.sheet(`<h2 style="margin-top:4px">Des de l'iPhone</h2>
-      <p class="em" style="margin-top:0">Dues dreceres per a l'app <b>Atajos</b>. Les dues surten al menú Compartir.</p>
+      <h3>Carpeta del Drive</h3>
+      ${drv.connectat ? `<p class="em" style="margin-top:0">Tot el que posis a <b>PABLO hub › Brainstorm</b> del Drive de mitjans es converteix en una nota (el pont hi passa cada 10 minuts). El vídeo es queda al Drive, sense límit de mida; al hub només hi ha la miniatura. Si fas subcarpetes (Videoclip, Escena…), serà l'etiqueta de la nota.</p>
+      <ol class="pasos"><li>A Fotos, tria la gravació → Compartir → <b>Drive</b> → canvia al compte de mitjans si cal → carpeta <b>PABLO hub › Brainstorm</b> → Subir.</li>
+      <li>Si la carpeta encara no hi és, toca «Revisar el Drive ara» i el pont la crea.</li></ol>
+      <div class="ls"><button class="b2" data-bs="sync">Revisar el Drive ara</button>${drv.arrel ? `<a class="b2" href="${E(drv.arrel)}" target="_blank" rel="noopener">Obrir PABLO hub al Drive</a>` : ""}</div>
+      <p class="em">Abans, una sola vegada: Configuració → Drive → torna a enganxar el codi nou de <b>pont-drive.gs</b> a script.google.com i desa (és el que sap llegir la carpeta Brainstorm).</p>` : `<p class="em" style="margin-top:0">El Drive de mitjans no està connectat: Configuració → Drive.</p>`}
+      <h3 style="margin-top:18px">Dreceres d'Atajos</h3>
+      <p class="em" style="margin-top:0">Per si vols enviar-ho directe al hub (màxim 25 MB) o enllaços. Les dues surten al menú Compartir.</p>
       <h3>Gravacions i fotos → «Gravació al hub»</h3>
       <ol class="pasos">
         <li>Atajos → <b>+</b> → nom <b>Gravació al hub</b>. A la ⓘ de baix, activa <b>«Mostrar en hoja de compartir»</b> i deixa només <b>Imágenes</b> i <b>Contenido multimedia</b>.</li>
@@ -83,6 +91,7 @@
     const box = document.getElementById("hshc");
     box.onclick = async e => {
       const b = e.target.closest("[data-bs]"); if (!b) return;
+      if (b.dataset.bs === "sync") { b.disabled = true; b.textContent = "Revisant…"; try { const r = await H.api("POST", "drive/sincronitza", {}); if (r.nous) { await H.col("idea", true); H.refresca() } H.toast(r.nous ? r.nous + (r.nous === 1 ? " arxiu nou" : " arxius nous") : "Res de nou") } catch (x) { H.toast((x && x.error) || "No s'ha pogut revisar") } b.disabled = false; b.textContent = "Revisar el Drive ara"; return }
       if (b.dataset.bs === "cp") { try { await navigator.clipboard.writeText(b.dataset.v); H.toast("Copiat") } catch (x) { H.pregunta("Copia l'enllaç:", b.dataset.v) } return }
       if (b.dataset.bs === "treu") { const d = Object.assign({}, await cfgDoc(), { id: "ajust:album" }); d.url = ""; delete d.error; await H.put(d, 1); return fitxa() }
     };

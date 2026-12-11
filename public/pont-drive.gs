@@ -6,6 +6,7 @@
 //   PABLO hub/Projectes/<projecte>/Recce/<localització>/        ← fotos i vídeos del recce (subcarpeta «Visor» per a ArriCam)
 //   PABLO hub/Projectes/<projecte>/Referències/<etiqueta>/       ← referències del projecte (les subcarpetes són etiquetes)
 //   PABLO hub/Referències (biblioteca)/<etiqueta>/                ← referències que no són de cap projecte
+//   PABLO hub/Brainstorm/[<etiqueta>/]                            ← gravacions i fotos que es fan notes del Brainstorm
 // Cada 10 minuts mira què hi ha de nou i ho envia al hub (una còpia lleugera, l'original es queda al Drive).
 const HUB = "https://pablo-hub.pages.dev";
 const ARREL = "PABLO hub", PROJ = "Projectes", BIB = "Referències (biblioteca)", RECCE = "Recce", REFS = "Referències";
@@ -93,6 +94,7 @@ function sincronitza() {
       llocs.push(["recce", p.id, rc], ["ref", p.id, rf]);
     });
     const bib = sub(arrel(), BIB); llocs.push(["ref", "", bib]);
+    llocs.push(["idea", "", sub(arrel(), "Brainstorm")]);
     cridaHub({ pas: "carpetes", carpetes: carp, biblioteca: bib.getUrl(), arrel: arrel().getUrl() });
     const v = vistos();
     for (const [tipus, pid, f] of llocs) {
