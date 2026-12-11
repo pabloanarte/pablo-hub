@@ -590,7 +590,7 @@ async function esdeveniments(db) {
   const proj = Object.fromEntries(T("proyecto").map(p => [p.id, p.titulo || ""]));
   const ev = [], dia = s => /^\d{4}-\d{2}-\d{2}$/.test(s || "") ? s.replace(/-/g, "") : null;
   const add = (uid, d, titol, o = {}) => { if (!dia(d)) return; ev.push({ uid, d: dia(d), titol, ...o }) };
-  T("tarea").filter(x => !x.hecha).forEach(x => add(x.id, x.fecha, "☐ " + (x.titulo || "Tasca"), { desc: x.notas }));
+  T("tarea").filter(x => !x.hecha).forEach(x => add(x.id, x.fecha, "☐ " + (x.titulo || "Tasca"), { hora: x.hora, durada: /^\d\d:\d\d$/.test(x.hora || "") && /^\d\d:\d\d$/.test(x.horafi || "") && x.horafi > x.hora ? (+x.horafi.slice(0, 2) * 60 + +x.horafi.slice(3)) - (+x.hora.slice(0, 2) * 60 + +x.hora.slice(3)) : 30, desc: x.notas }));
   T("reunion").forEach(x => add(x.id, x.fecha, "Reunió: " + (x.titulo || ""), { hora: x.hora, durada: x.durada > 0 && x.durada < 1440 ? x.durada : 60, lloc: x.lugar, desc: x.apuntes }));
   T("convocatoria").forEach(x => { if (x.estado !== "Sense obrir") add(x.id + "-l", x.limite, "Límit: " + (x.titulo || ""), { desc: [x.web, x.notas].filter(Boolean).join("\n") }); if (x.evento) add(x.id + "-e", x.evento, (x.titulo || "Festival") + (x.lugar ? " (" + x.lugar + ")" : ""), {}) });
   T("pdr").forEach(x => (Array.isArray(x.dias) ? x.dias : []).forEach((d, i) => add(x.id + "-" + i, d.fecha, `Rodatge ${proj[x.proyecto] || x.titulo || ""} · jornada ${i + 1}`, { desc: d.calls })));

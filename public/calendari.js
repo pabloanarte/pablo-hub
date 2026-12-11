@@ -69,7 +69,7 @@ window.AG = (() => {
   const tip = mv.t === "pcal" ? "proyecto" : mv.t, doc = (await H.col(tip)).find(x => x.id === mv.id); if (!doc) return false;
   const antic = foto(doc, mv), dur = h && hf ? min(hf) - min(h) : 0;
   const posa = (x, kd) => { const n = dies(x[kd], d); x[kd] = d; if (x.fi) x.fi = suma(x.fi, n); x.hora = h; if (hf) x.horafi = hf };
-  if (mv.t === "tarea") { doc.fecha = d; doc.hora = h }
+  if (mv.t === "tarea") { doc.fecha = d; doc.hora = h; if (hf) doc.horafi = hf; else delete doc.horafi }
   else if (mv.t === "reunion") { doc.fecha = d; doc.hora = h; if (dur > 0) doc.durada = dur }
   else if (mv.t === "pdr") { const x = (doc.dias || [])[mv.i]; if (!x) return false; x.fecha = d } // l'hora de citació no es canvia des d'aquí
   else if (mv.t === "curs") { const x = (doc.setmanes || []).find((y, i) => y && String(y.id || i) === String(mv.sid)); if (!x) return false; x.data = d; x.hora = h; if (hf) x.horafi = hf }
@@ -126,7 +126,7 @@ window.AG = (() => {
   const detecta = t => { if (tocat) return; const p = H.projecteDe(ps, t); auto = p || null; c.dest = p ? p.id : d0; const s = document.getElementById("fxp"); if (s && s.value !== c.dest) { s.value = c.dest; s.dispatchEvent(new Event("input")) } const h = document.getElementById("fxav"); if (h) h.textContent = p ? `S'afegirà a ${p.titulo}` : ""; nota() };
   const nota = () => { const n = document.getElementById("fxnota"); if (!n) return; const pers = c.dest === "pers", multi = c.fi > c.data; n.textContent = nou && !pers && c.tipus === "Tasca" ? `Es desarà com a tasca${c.dest ? " del projecte" : ""}.` : nou && !pers && c.tipus === "Reunió" && !multi ? `Es desarà com a reunió (Gent → Reunions)${c.dest ? ", vinculada al projecte" : ""}.` : "" };
   const pinta = () => {
-   const pers = c.dest === "pers", tsk = nou && !pers && c.tipus === "Tasca";
+   const pers = c.dest === "pers", tsk = nou && !pers && c.tipus === "Tasca"; // una tasca és d'un sol dia: sense hores, només «Data»; amb hores, «Comença» i «Acaba» (només l'hora)
    H.sheet(`${nou ? `<h2 class="cph">Nou</h2>` : ""}
     <input id="fxt" class="fxt" value="${E(c.titol || "")}" placeholder="${pers ? "Personal (p. ex. vacances, viatge…)" : "Títol"}" autocomplete="off">
     <label>Calendari</label><select id="fxp"><option value="">Sense projecte</option><option value="pers" ${pers ? "selected" : ""}>Personal</option><optgroup label="Projectes">${ps.map(p => `<option value="${E(p.id)}" ${c.dest === p.id ? "selected" : ""}>${E(p.titulo || "Sense títol")}</option>`).join("")}</optgroup></select>
@@ -134,8 +134,8 @@ window.AG = (() => {
     ${pers ? "" : `<label>Tipus</label><div class="seg cpts">${ops().map(([t, col]) => `<button class="t ${c.tipus === t ? "on" : ""}" data-fxt="${E(t)}"><i class="dot" style="background:${col}"></i>${E(t)}</button>`).join("")}</div>`}
     <div class="fxq">
      <label class="fxr fxtot"><span>Tot el dia</span><input type="checkbox" id="fxtot" ${c.tot ? "checked" : ""}><i class="fxsw"></i></label>
-     <div class="fxr"><span>${tsk ? "Data" : "Comença"}</span><input type="date" id="fxd" value="${E(c.data || "")}"><input class="fxhh" id="fxh1" value="${E(c.hora || "")}" inputmode="numeric" autocomplete="off" placeholder="hh:mm" ${c.tot ? "hidden" : ""}></div>
-     ${tsk ? "" : `<div class="fxr"><span>Acaba</span><input type="date" id="fxf" value="${E(c.fi || c.data || "")}"><input class="fxhh" id="fxh2" value="${E(c.horafi || "")}" inputmode="numeric" autocomplete="off" placeholder="hh:mm" ${c.tot ? "hidden" : ""}></div>`}
+     <div class="fxr"><span>${tsk && c.tot ? "Data" : "Comença"}</span><input type="date" id="fxd" value="${E(c.data || "")}"><input class="fxhh" id="fxh1" value="${E(c.hora || "")}" inputmode="numeric" autocomplete="off" placeholder="hh:mm" ${c.tot ? "hidden" : ""}></div>
+     ${tsk ? (c.tot ? "" : `<div class="fxr"><span>Acaba</span><input class="fxhh" id="fxh2" value="${E(c.horafi || "")}" inputmode="numeric" autocomplete="off" placeholder="hh:mm"></div>`) : `<div class="fxr"><span>Acaba</span><input type="date" id="fxf" value="${E(c.fi || c.data || "")}"><input class="fxhh" id="fxh2" value="${E(c.horafi || "")}" inputmode="numeric" autocomplete="off" placeholder="hh:mm" ${c.tot ? "hidden" : ""}></div>`}
     </div>
     ${tsk ? "" : `<label>Lloc</label><input id="fxl" value="${E(c.lloc || "")}">`}
     <label>Notes</label><textarea id="fxn" rows="3">${E(c.notes || "")}</textarea>
@@ -151,7 +151,7 @@ window.AG = (() => {
     if (id === "fxf") { llegeix(); if (c.fi && c.fi < c.data) c.fi = ""; return pinta() }
    };
    box.onclick = async e => {
-    const t = e.target.closest("[data-fxt]"); if (t) { llegeix(); c.tipus = t.dataset.fxt; tipTocat = true; if (nou && c.tipus === "Deadline") c.tot = true; return pinta() }
+    const t = e.target.closest("[data-fxt]"); if (t) { llegeix(); c.tipus = t.dataset.fxt; tipTocat = true; if (nou && c.tipus === "Deadline") c.tot = true; if (nou && c.tipus === "Tasca") c.fi = ""; return pinta() }
     const b = e.target.closest("[data-fxk]"); if (!b) return;
     if (b.dataset.fxk === "del") { if (!await H.confirma("Eliminar aquest esdeveniment?")) return; await treu(); H.cerrar(); H.toast("Eliminat"); return fet && fet() }
     llegeix(); if (!/^\d{4}-\d{2}-\d{2}$/.test(c.data || "")) return H.toast("Falta la data");
@@ -181,7 +181,7 @@ window.AG = (() => {
   async function desa() {
    const pers = c.dest === "pers", pid = pers ? "" : c.dest, multi = c.fi > c.data, hora = c.tot ? "" : c.hora || "", horafi = c.tot ? "" : c.horafi || "";
    const net = { titol: c.titol || "", data: c.data, ...(multi ? { fi: c.fi } : {}), ...(hora ? { hora } : {}), ...(hora && horafi && (multi || horafi > hora) ? { horafi } : {}), ...(c.lloc ? { lloc: c.lloc } : {}), ...(c.notes ? { notes: c.notes } : {}) };
-   if (nou && !pers && c.tipus === "Tasca") { await H.put({ id: H.uid("tarea"), titulo: c.titol || "Tasca", fecha: c.data, ...(hora ? { hora } : {}), hecha: false, proyecto: pid, ...(c.notes ? { notas: c.notes } : {}) }, 1); return H.toast("Tasca afegida") }
+   if (nou && !pers && c.tipus === "Tasca") { await H.put({ id: H.uid("tarea"), titulo: c.titol || "Tasca", fecha: c.data, ...(hora ? { hora } : {}), ...(hora && horafi > hora ? { horafi } : {}), hecha: false, proyecto: pid, ...(c.notes ? { notas: c.notes } : {}) }, 1); return H.toast("Tasca afegida") }
    if (nou && !pers && c.tipus === "Reunió" && !multi) {
     const pr = ps.find(x => x.id === pid);
     await H.put({ id: H.uid("reunion"), titulo: c.titol || (pr && pr.titulo) || "Reunió", fecha: c.data, hora, ...(net.horafi ? { durada: min(net.horafi) - min(hora) } : {}), ...(c.lloc ? { lugar: c.lloc } : {}), ...(c.notes ? { apuntes: c.notes } : {}), proyecto: pid }, 1);
@@ -248,7 +248,7 @@ window.AG = (() => {
   async function delHub(de, a) {
     const [t, r, pdr, fe, cu, cv, ps, ev] = await Promise.all(["tarea", "reunion", "pdr", "feina", "curs", "convocatoria", "proyecto", "event"].map(x => H.col(x).catch(() => [])));
     const pn = id => (ps.find(x => x.id === id) || {}).titulo || "", dins = d => d && d >= de && d <= a, out = [], u = (d, o) => out.push({ d0: d, d1: d, ...o });
-    t.filter(x => !x.hecha && dins(x.fecha)).forEach(x => u(x.fecha, { h: x.hora, t: x.titulo || "Tasca", k: "tasca", o: ["tarea", x.id], mv: { t: "tarea", id: x.id } }));
+    t.filter(x => !x.hecha && dins(x.fecha)).forEach(x => u(x.fecha, { h: x.hora, hf: esH(x.hora) && esH(x.horafi) && x.horafi > x.hora ? x.horafi : "", t: x.titulo || "Tasca", k: "tasca", o: ["tarea", x.id], mv: { t: "tarea", id: x.id } }));
     r.filter(x => dins(x.fecha)).forEach(x => u(x.fecha, { h: x.hora, hf: esH(x.hora) && x.durada > 0 ? hm(min(x.hora) + +x.durada) : "", t: x.titulo || "Reunió", k: "reunio", lloc: x.lugar, o: ["reunion", x.id], mv: { t: "reunion", id: x.id } }));
     pdr.forEach(x => (x.dias || []).forEach((d, i) => dins(d.fecha) && u(d.fecha, { h: ((String(d.calls || "").match(/\b\d{1,2}:\d{2}\b/) || [""])[0]).padStart(5, "0").replace(/^0+$/, ""), t: `Rodatge ${pn(x.proyecto) || x.titulo || ""} · J${i + 1}`, k: "rodatge", o: ["pdr", x.id], mv: { t: "pdr", id: x.id, i } })));
     fe.forEach(x => { if (!x.ini) return; const f = x.fin && x.fin >= x.ini ? x.fin : x.ini; if (f < de || x.ini > a) return; out.push({ d0: x.ini, d1: f, t: `${x.rol || "Feina"}: ${x.titulo || ""}`, k: "feina", tot: 1, o: ["feina", x.id], mv: { t: "feina", id: x.id } }) });
@@ -303,7 +303,7 @@ window.AG = (() => {
       const grups = []; let gr = [], fi = -1;
       l.forEach(x => { if (gr.length && x.a >= fi) { grups.push(gr); gr = [] } gr.push(x); fi = Math.max(fi, x.b) }); if (gr.length) grups.push(gr);
       grups.forEach(g => { const cs = []; g.forEach(x => { let k = cs.findIndex(f => f <= x.a); if (k < 0) { k = cs.length; cs.push(0) } cs[k] = x.b; x.c = k }); g.forEach(x => x.n = cs.length) });
-      return `<div class="aghc${d === avui ? " avui" : ""}" data-d="${d}">${l.map(x => { const e = x.e, curt = x.b - x.a < 50, rs = e.mv && !["pdr", "tarea"].includes(e.mv.t);
+      return `<div class="aghc${d === avui ? " avui" : ""}" data-d="${d}">${l.map(x => { const e = x.e, curt = x.b - x.a < 50, rs = e.mv && e.mv.t !== "pdr";
         return `<button class="agev${e.mv ? " mv" : ""}${e.k === "tasca" ? " tsk" : ""}${curt ? " curt" : ""}" style="top:${x.a / 60 * HPX}px;height:${Math.max(16, (x.b - x.a) / 60 * HPX - 2)}px;left:calc(${x.c / x.n * 100}% + 1px);width:calc(${100 / x.n}% - 3px);--c:${E(e.col || COL[e.k] || "#8e8e93")}" data-ag="ev" data-i="${EV.push(e) - 1}" data-d="${d}" data-a="${x.a}" data-b="${x.b}" title="${E([e.h + (esH(e.hf) ? "–" + e.hf : ""), e.t, e.lloc, e.cal || NOMK[e.k]].filter(Boolean).join(" · "))}">${e.k === "tasca" ? `<i class="agr"></i>` : ""}<span>${E(e.t)}</span><small>${E(e.h)}${e.lloc ? " · " + E(e.lloc) : ""}</small>${rs ? `<i class="agrs"></i>` : ""}</button>` }).join("")}</div>`;
     }).join("");
     const ix = ds.indexOf(avui), ara = new Date(), am = ara.getHours() * 60 + ara.getMinutes();

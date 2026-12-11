@@ -5,6 +5,8 @@
   const CAMPOS = [
     { f: "titulo", tipo: "titulo", ph: "Tasca" },
     { f: "fecha", l: "Data", tipo: "date" },
+    { f: "hora", l: "Comença (buit = tot el dia)", tipo: "time" },
+    { f: "horafi", l: "Acaba", tipo: "time" },
     { f: "hecha", l: "Feta", tipo: "check" },
     { f: "proyecto", l: "Projecte", tipo: "proyecto" },
     { f: "notas", l: "Notes", tipo: "textarea" }
