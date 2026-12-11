@@ -71,7 +71,7 @@
         <li>Enganxa'l aquí i desa.</li>
         <li>Des d'ara: a una gravació de pantalla, Compartir → «Añadir a álbum compartido» → Brainstorm. Si hi escrius un comentari, serà el títol de la nota.</li>
       </ol>
-      <label>Enllaç de l'àlbum</label><input id="bsurl" value="${E(c.url || "")}" placeholder="https://www.icloud.com/sharedalbum/#…">
+      <label>Enllaç de l'àlbum</label><input id="bsurl" value="${E(c.url || "")}" placeholder="https://photos.icloud.com/shared/album/…">
       ${estat}
       <div class="sfoot">${c.url ? `<button class="del" data-bs="treu">Desconnectar</button>` : "<span></span>"}<button class="b" data-bs="desa">Desar i revisar ara</button></div>
       <p class="em" style="margin-top:14px">Qualsevol persona amb l'enllaç pot veure l'àlbum. Les notes que esborris al hub no tornen. Aquesta connexió fa servir la mateixa via que la web d'iCloud dels àlbums, que no és oficial: si un dia Apple la canvia, l'àlbum seguirà al mòbil però deixarà d'arribar aquí.</p>`);
@@ -81,7 +81,7 @@
       const d = Object.assign({}, await cfgDoc(), { id: "ajust:album" });
       if (b.dataset.bs === "treu") { if (!await H.confirma("Desconnectar l'àlbum? Les notes que ja han arribat es queden.", { ok: "Desconnectar" })) return; d.url = ""; delete d.error; await H.put(d, 1); return fitxa() }
       if (b.dataset.bs === "desa") {
-        const u = document.getElementById("bsurl").value.trim(); if (!/#[A-Za-z0-9]{10,}/.test(u)) return H.avisa("Aquest enllaç no sembla d'un àlbum compartit. Ha de ser com https://www.icloud.com/sharedalbum/#B0…");
+        const u = document.getElementById("bsurl").value.trim(); if (!/(#|\/album\/)[A-Za-z0-9]{10,}/.test(u)) return H.avisa("Aquest enllaç no sembla d'un àlbum compartit. Ha de ser com https://photos.icloud.com/shared/album/B0… o https://www.icloud.com/sharedalbum/#B0…");
         d.url = u; delete d.error; await H.put(d, 1); b.disabled = true; b.textContent = "Revisant…";
         const r = await sincronitza(true); if (r && r.nous === 0) H.toast("Connectat. Encara no hi ha res de nou"); fitxa();
       }

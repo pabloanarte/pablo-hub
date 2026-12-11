@@ -903,7 +903,7 @@ async function recceConserva(db, id, b) {
 // es veuen des d'iCloud amb un enllaç que es demana cada cop (caduca). Via no oficial (la que fa servir la web dels àlbums).
 // ajust:album {url, vistos:[guid], ultim, error}. GET /api/album?guid=… → {src, poster, video}; POST /api/album/sync → {nous}.
 const B62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-const albumTok = url => (String(url || "").match(/#([A-Za-z0-9]{10,})/) || [])[1] || (/^[A-Za-z0-9]{10,}$/.test(String(url || "").trim()) ? String(url).trim() : "");
+const albumTok = url => (String(url || "").match(/#([A-Za-z0-9]{10,})/) || String(url || "").match(/\/album\/([A-Za-z0-9]{10,})/) || String(url || "").match(/[?&](?:token|t)=([A-Za-z0-9]{10,})/) || [])[1] || (/^[A-Za-z0-9]{10,}$/.test(String(url || "").trim()) ? String(url).trim() : "");
 async function icloudAlbum(tok) {
   const b62 = x => [...x].reduce((n, c) => n * 62 + B62.indexOf(c), 0);
   let host = "p" + String(tok[0] === "A" ? b62(tok[1]) : b62(tok.slice(1, 3))).padStart(2, "0") + "-sharedstreams.icloud.com";
