@@ -12,7 +12,7 @@ window.TRTV = (() => {
   const T = window.TRTD;
   const ICP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>', ICS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>';
   const CSS = `
-.trt{--linia:color-mix(in srgb,var(--text) 14%,var(--fons));--panel:color-mix(in srgb,var(--text) 6%,var(--fons));background:var(--fons);color:var(--text);font-family:var(--fX);-webkit-font-smoothing:antialiased;min-height:100vh;padding-bottom:calc(52px + env(safe-area-inset-bottom,0px))}
+.trt{--linia:color-mix(in srgb,var(--text) 14%,var(--fons));--panel:color-mix(in srgb,var(--text) 6%,var(--fons));background:var(--fons);color:var(--text);font-family:var(--fX);-webkit-font-smoothing:antialiased;min-height:100vh;padding-bottom:calc(54px + env(safe-area-inset-bottom,0px))}
 .trt.sense-audio{padding-bottom:0}
 .trt *{box-sizing:border-box}.trt a{color:inherit}
 .trt .te{font-family:var(--fE);font-size:11px;font-weight:700;letter-spacing:.16em;color:var(--sec);margin:0 0 22px;text-transform:var(--majE)}
@@ -22,7 +22,7 @@ window.TRTV = (() => {
 .tc .tcb iframe{position:absolute;top:50%;left:50%;width:177.78vh;height:56.25vw;min-width:100%;min-height:100%;transform:translate(-50%,-50%);border:0;pointer-events:none}
 .tc::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,color-mix(in srgb,var(--fons) 94%,transparent) 0%,color-mix(in srgb,var(--fons) 70%,transparent) 22%,color-mix(in srgb,var(--fons) 22%,transparent) 46%,transparent 66%);pointer-events:none}
 .tc.buida::after{display:none}
-.tc .tci{position:relative;z-index:1;width:100%;padding-bottom:clamp(34px,6vh,64px)}.trt:not(.sense-audio) .tc .tci{padding-bottom:calc(clamp(34px,6vh,64px) + 44px + env(safe-area-inset-bottom,0px))}
+.tc .tci{position:relative;z-index:1;width:100%;padding-bottom:clamp(34px,6vh,64px)}.trt:not(.sense-audio) .tc .tci{padding-bottom:calc(clamp(34px,6vh,64px) + 54px + env(safe-area-inset-bottom,0px))}
 .tc .tcl{display:flex;align-items:flex-end;gap:clamp(14px,2.4vw,30px)}
 .tc .tlg{flex:none;height:calc(clamp(56px,10.5vw,150px) * var(--mida) * .42);max-width:28%;object-fit:contain;object-position:left bottom;margin-bottom:.12em}
 .tc h1{text-wrap:balance;font-family:var(--fT);font-weight:var(--wT);font-size:calc(clamp(56px,10.5vw,150px) * var(--mida));line-height:.86;letter-spacing:-.025em;margin:0;text-transform:var(--majT);overflow-wrap:anywhere;min-width:0}
@@ -31,9 +31,9 @@ window.TRTV = (() => {
 .trt section{padding:clamp(60px,10vw,120px) 0 0}
 .tps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:clamp(40px,5vw,64px) clamp(24px,4vw,56px)}
 .tpa .tll{font-family:var(--fE);font-size:12px;font-weight:700;letter-spacing:.16em;color:var(--acc)}
-.tpa h3,.tdh h3{font-family:var(--fS);font-weight:var(--wS);font-size:clamp(28px,3.4vw,44px);line-height:1.02;letter-spacing:-.02em;margin:10px 0 12px;text-transform:var(--majS)}
+.tpa h3{font-family:var(--fS);font-weight:var(--wS);font-size:clamp(28px,3.4vw,44px);line-height:1.02;letter-spacing:-.02em;margin:10px 0 12px;text-transform:var(--majS)}
 .tpa p,.tdh p{color:var(--sec);font-size:16px;line-height:1.5;margin:0 0 22px;max-width:620px;white-space:pre-line}
-.tdh{margin-bottom:clamp(30px,5vw,56px)}.tdh h3{margin-top:0}
+.tdh{margin-bottom:clamp(30px,5vw,56px)}.tdh h3{font-family:var(--fS);font-weight:var(--wS);font-size:clamp(34px,4.6vw,60px);line-height:1;letter-spacing:-.025em;margin:0;text-transform:var(--majS)}.trt .tsh{font-family:var(--fS);font-weight:var(--wS);font-size:clamp(34px,4.6vw,60px);line-height:1;letter-spacing:-.025em;margin:0 0 clamp(30px,5vw,56px);text-transform:var(--majS)}.tdh h3{margin-top:0}
 .tb{display:grid;grid-template-columns:minmax(240px,34%) 1fr;gap:clamp(22px,4vw,56px);padding:clamp(28px,4vw,44px) 0;border-top:1px solid var(--linia)}
 .tb .tbt{position:sticky;top:56px;align-self:start;transition:opacity .45s}
 .trt.sona .tb:not(.on) .tbt{opacity:.6}
@@ -59,15 +59,14 @@ window.TRTV = (() => {
 .tfe{position:relative;aspect-ratio:16/9;max-width:860px;background:var(--panel);margin:0 0 22px}.tfe iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .tf a.tbo{display:inline-flex;align-items:center;gap:8px;font:600 14px/1 var(--fE);letter-spacing:.04em;border:1px solid var(--text);border-radius:999px;padding:13px 20px;text-decoration:none;transition:background .2s,color .2s}.tf a.tbo:hover{background:var(--text);color:var(--fons)}
 .tft{padding:clamp(40px,8vw,80px) 0 30px;font:700 11px/1 var(--fE);letter-spacing:.3em;color:var(--sec);text-transform:uppercase}
-.tpy{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:6px clamp(12px,3vw,28px) calc(6px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--fons) 95%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--linia);display:flex;align-items:center;gap:14px}
-.tpy .tpp{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:var(--text);color:var(--fons);display:grid;place-items:center;cursor:pointer;transition:transform .18s}.tpy .tpp:active{transform:scale(.94)}.tpy .tpp svg{width:12px;height:12px;fill:currentColor}
-.tpy .tpn{flex:none;width:150px;min-width:0;font:600 12px/1.2 var(--fE)}.tpy .tpn b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}.tpy .tpn small{display:block;color:var(--sec);font-size:10px;font-weight:500;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tpy .twv{position:relative;flex:1;min-width:0;height:20px;cursor:pointer;touch-action:none;--p:0}
-.tpy .twb{position:absolute;left:0;right:0;top:0;height:15px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}.tpy .twb i{flex:none;width:2px;border-radius:2px;background:color-mix(in srgb,var(--text) 26%,var(--fons))}
-.tpy .twf{clip-path:inset(0 calc(100% - var(--p) * 100%) 0 0)}.tpy .twf i{background:var(--text)}
-.tpy .twr{position:absolute;left:0;right:0;bottom:0;height:2px;pointer-events:none}.tpy .twr span{position:absolute;top:0;bottom:0;border-radius:2px;background:var(--fc);opacity:.85}
-.tpy .twh{position:absolute;top:-2px;height:19px;left:calc(var(--p) * 100%);width:2px;margin-left:-1px;background:var(--acc);border-radius:2px;pointer-events:none}
-.tpy .tpt{flex:none;font:500 11px/1 var(--fE);font-variant-numeric:tabular-nums;color:var(--sec);min-width:78px;text-align:right}.tpy .tpt span{color:var(--text)}
+.tpy{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px clamp(18px,4vw,48px) calc(10px + env(safe-area-inset-bottom,0px));background:var(--fons);border-top:1px solid var(--linia);display:flex;align-items:center;gap:18px}
+.tpy .tpp{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--acc);background:none;color:var(--acc);display:grid;place-items:center;cursor:pointer;transition:background .2s,color .2s,transform .18s}.tpy .tpp:hover{background:var(--acc);color:var(--fons)}.tpy .tpp:active{transform:scale(.94)}.tpy .tpp svg{width:11px;height:11px;fill:currentColor}
+.tpy .tpn{flex:0 1 auto;max-width:32%;min-width:0;font:700 12px/1 var(--fE);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tpy .tpn span{color:var(--sec);font-weight:500}
+.tpy .twv{position:relative;flex:1;min-width:0;height:22px;cursor:pointer;touch-action:none;--p:0}
+.tpy .twl,.tpy .twf{position:absolute;left:0;top:50%;height:1px;margin-top:-.5px;pointer-events:none}.tpy .twl{right:0;background:var(--linia)}.tpy .twf{width:calc(var(--p) * 100%);background:var(--text)}
+.tpy .twk{position:absolute;top:50%;width:1px;height:7px;margin-top:-3.5px;background:var(--sec);opacity:.55;pointer-events:none}
+.tpy .twh{position:absolute;top:50%;left:calc(var(--p) * 100%);width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--text);pointer-events:none;transform:scale(0);transition:transform .2s}.trt.sona .tpy .twh,.tpy .twv:hover .twh{transform:scale(1)}
+.tpy .tpt{flex:none;font:500 11px/1 var(--fE);font-variant-numeric:tabular-nums;color:var(--sec);text-align:right}.tpy .tpt span{color:var(--text)}
 .tvt{margin-top:18px;display:inline-flex;align-items:center;gap:9px;font:600 13px/1 var(--fE);letter-spacing:.03em;color:var(--text);background:none;border:1px solid var(--linia);border-radius:999px;padding:11px 16px 11px 13px;cursor:pointer;transition:background .2s,color .2s,border-color .2s}.tvt i{width:12px;height:12px;border-radius:50%;border:1.5px solid currentColor}.tvt:hover{border-color:var(--text)}.tvt.on{background:var(--acc);border-color:var(--acc);color:var(--fons)}.tvt.on i{background:currentColor}
 .tcm{margin-top:14px;background:none;border:0;padding:4px 0;font:600 12px/1 var(--fE);letter-spacing:.06em;color:var(--sec);cursor:pointer;text-transform:var(--majE)}.tcm:hover{color:var(--text)}
 .tfm{display:flex;flex-direction:column;gap:8px;margin-top:12px;max-width:620px}.tfm textarea,.tfm input{font:15px/1.4 var(--fX);color:var(--text);background:var(--panel);border:1px solid var(--linia);border-radius:10px;padding:11px 12px;width:100%;outline:0;resize:vertical}.tfm textarea:focus,.tfm input:focus{border-color:var(--sec)}
@@ -77,7 +76,7 @@ window.TRTV = (() => {
 @media print{@page{size:A4 landscape;margin:0}.trt{padding:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;min-height:0}.tc{height:100vh;min-height:0;break-after:page}.tc .tci{padding-bottom:40px!important}.tb{break-inside:avoid}.tb .tbt{position:static}.trt section{break-before:page;padding-top:48px}.trt section.tf{break-before:auto}.tm{break-inside:avoid}.tft a{color:inherit}.trt .tin{break-after:page}.tps{break-inside:avoid}}
 @media(max-width:760px){
  .tb{grid-template-columns:1fr;gap:18px}.tb .tbt{position:static}
- .tpy{gap:10px}.tpy .tpn{display:none}.tpy .tpt{min-width:0;font-size:11px}.tpy .twb i:nth-child(2n){display:none}
+ .tpy{gap:12px}.tpy .tpn{max-width:38%}.tpy .tpn span{display:none}
  .tc dl{gap:4px 22px;font-size:12px}.tc .tcl{flex-direction:column;align-items:flex-start;gap:14px}.tc .tlg{max-width:46%}
 }
 @media(prefers-reduced-motion:reduce){.tb .tbt,.tb .ttc,.tb .tn{transition:none}}
@@ -114,11 +113,6 @@ window.TRTV = (() => {
     if (m.k === "vimeo") return `<div class="tcb" data-mk="${E("p|" + clau(m))}"><iframe src="https://player.vimeo.com/video/${E(m.vid)}?background=1&autoplay=1&muted=1&loop=1&dnt=1${m.h ? "&h=" + E(m.h) : ""}${m.ini ? "#t=" + Math.floor(m.ini) + "s" : ""}" allow="autoplay" tabindex="-1" title=""></iframe></div>`;
     return `<div class="tcb" data-mk="${E("p|" + clau(m))}"><img src="${E(m.img || m.thumb)}" alt=""></div>`;
   }
-  function barres(ones) {
-    const o = ones && ones.length ? ones : Array(120).fill(34), M = 150, r = [];
-    for (let i = 0; i < M; i++) { const x = i * (o.length - 1) / (M - 1), a = Math.floor(x), f = x - a; r.push(o[a] * (1 - f) + (o[a + 1] ?? o[a]) * f) }
-    return r.map((v, i) => `<i style="height:${Math.round(14 + .86 * ((r[i - 1] ?? v) * .25 + v * .5 + (r[i + 1] ?? v) * .25))}%"></i>`).join("");
-  }
   const durA = () => (au && isFinite(au.duration) && au.duration) || (D && D.audio && D.audio.dur) || 0;
 
   function html(d) {
@@ -127,9 +121,9 @@ window.TRTV = (() => {
     h += `<div class="tw">`;
     if (d.intro) h += `<p class="tin">${E(d.intro)}</p>`;
     const ps = d.props.filter(p => p.nom || p.frase || p.media.length);
-    if (ps.length) h += `<section><h2 class="te">${E(ps.length === 1 && d.props.length === 1 ? L.prop1 : L.props)}</h2><div class="tps">${ps.map(p => `<article class="tpa">${d.props.length > 1 ? `<span class="tll">${E(p.ll)}</span>` : ""}${p.nom ? `<h3>${E(p.nom)}</h3>` : ""}${p.frase ? `<p>${E(p.frase)}</p>` : ""}${grid(p.media)}${d.coment && !O.print && ps.length > 1 ? `<button class="tvt" data-vot="${E(p.ll)}"><i></i><span>${E(L.tria)}</span></button>` : ""}</article>`).join("")}</div></section>`;
+    if (ps.length) h += `<section><h2 class="te">${E(d.titol || "")}</h2><h3 class="tsh">${E(ps.length === 1 && d.props.length === 1 ? L.prop1 : L.props)}</h3><div class="tps">${ps.map(p => `<article class="tpa">${d.props.length > 1 ? `<span class="tll">${E(p.ll)}</span>` : ""}${p.nom ? `<h3>${E(p.nom)}</h3>` : ""}${p.frase ? `<p>${E(p.frase)}</p>` : ""}${grid(p.media)}${d.coment && !O.print && ps.length > 1 ? `<button class="tvt" data-vot="${E(p.ll)}"><i></i><span>${E(L.tria)}</span></button>` : ""}</article>`).join("")}</div></section>`;
     d.props.filter(p => p.blocs.length).forEach(p => {
-      h += `<section data-pp="${E(p.ll)}"><div class="tdh"><h2 class="te">${E(L.des)}${d.props.length > 1 ? " · " + E(p.ll) : ""}</h2>${p.nom && d.props.length > 1 ? `<h3>${E(p.nom)}</h3>` : ""}</div>`;
+      h += `<section data-pp="${E(p.ll)}"><div class="tdh"><h2 class="te">${E(L.des)}${d.props.length > 1 ? " · " + E(p.ll) : ""}</h2><h3>${E(p.nom || (d.props.length > 1 ? L.des + " " + p.ll : L.des))}</h3></div>`;
       h += p.blocs.map(b => { const t = a && b.a != null; return `<article class="tb${b.refs.length ? "" : " sense"}"${t ? ` data-a="${b.a}" data-b="${b.b ?? ""}"` : ""}><div class="tbt"><div class="tbh"><span class="tn">${E(b.n)}</span>${t ? `<button class="ttc" data-seek="${b.a}" title="${E(L.des1)}">${ICP}${T.mm(b.a)}${b.b != null ? " – " + T.mm(b.b) : ""}</button>` : ""}${b.frag ? `<span class="tfr" style="--fc:${E(b.frag.color || "")}"><i></i>${E(b.frag.nom)}</span>` : ""}</div>${b.titol ? `<h4>${E(b.titol)}</h4>` : ""}${b.text ? `<p>${E(b.text)}</p>` : ""}${t && !O.print ? `<i class="tbar"><b></b></i>` : ""}${d.coment && !O.print ? `<button class="tcm" data-cm="${E(b.n)}">${E(L.com)}</button><div class="tcf" data-cf="${E(b.n)}" hidden></div>` : ""}</div>${grid(b.refs)}</article>` }).join("");
       h += `</section>`;
     });
@@ -137,9 +131,9 @@ window.TRTV = (() => {
     if (d.coment && !O.print) h += `<section class="tco"><h2 class="te">${E(L.coms)}</h2>${form("")}</section>`;
     h += `<div class="tft">pablo anarte${O.print && O.web ? ` · <a href="${E(O.web)}">${E(L.web)}: ${E(O.web.replace(/^https?:\/\//, ""))}</a>` : ""}</div></div>`;
     if (a && !O.print) {
-      const D0 = a.dur || 0, fr = D0 ? (a.frags || []).map(f => `<span style="left:${(f.a / D0 * 100).toFixed(3)}%;width:${((Math.min(f.b, D0) - f.a) / D0 * 100).toFixed(3)}%;--fc:${E(f.color || "var(--sec)")}"></span>`).join("") : "";
-      const bs = barres(a.ones);
-      h += `<div class="tpy"><button class="tpp" data-tp="play" aria-label="${E(L.play)}">${ICP}</button><div class="tpn"><b>${E(d.titol || a.nom || "")}</b>${d.fitxa[0] && d.fitxa[0].v !== d.titol ? `<small>${E(d.fitxa[0].v)}</small>` : ""}</div><div class="twv" data-tp="wv"><div class="twb">${bs}</div><div class="twb twf">${bs}</div><div class="twr">${fr}</div><i class="twh"></i></div><div class="tpt"><span data-tp="t">0:00</span> / <span data-tp="d" style="color:inherit">${mm(D0)}</span></div></div>`;
+      const D0 = a.dur || 0, ini = [...new Set(d.props.flatMap(p => p.blocs.filter(b => b.a != null && b.a > .5).map(b => b.a)))];
+      const tk = D0 ? ini.map(t => `<i class="twk" style="left:${(t / D0 * 100).toFixed(3)}%"></i>`).join("") : "", art = d.fitxa[0] && d.fitxa[0].v !== d.titol ? d.fitxa[0].v : "";
+      h += `<div class="tpy"><button class="tpp" data-tp="play" aria-label="${E(L.play)}">${ICP}</button><div class="tpn">${E(d.titol || a.nom || "")}${art ? `<span> · ${E(art)}</span>` : ""}</div><div class="twv" data-tp="wv"><i class="twl"></i><i class="twf"></i>${tk}<i class="twh"></i></div><div class="tpt"><span data-tp="t">0:00</span> / <span data-tp="d" style="color:inherit">${mm(D0)}</span></div></div>`;
     }
     return h;
   }
