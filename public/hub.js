@@ -124,6 +124,21 @@ async function pintaSub() {
  sub.innerHTML = gt.length > 1 ? `<div class="seg" style="margin:0 0 16px">${gt.map(t => `<button class="t ${(ACT === "factura" ? "feines" : ACT) === t[0] ? "on" : ""}" data-sec="${t[0]}">${t[1]}</button>`).join("")}</div>` : "";
  sub.hidden = !sub.innerHTML;
 }
+// Fallades (12 des. 2026): un error no atura el hub. Es guarden els últims 20 a localStorage «hub-errors» (per trobar-los després)
+// i, si la secció oberta s'ha quedat buida, s'hi posa «Aquesta secció ha fallat» amb «Tornar a carregar». Errors de xarxa
+// (objectes {error} de H.api), AbortError i ResizeObserver no compten.
+const SFALL = new Set(); // arxius de secció que no s'han pogut carregar o han petat en carregar-se
+function avisFall(id) { const s = document.getElementById("s-" + id); if (!s || s.hidden || s.querySelector(".hfall") || s.textContent.trim()) return;
+ s.innerHTML = `<div class="card hfall"><h3>Aquesta secció ha fallat</h3><p class="em">La resta del hub funciona. Torna a carregar; si torna a passar, digues-ho a Claude (l'error queda guardat).</p><button class="b" onclick="location.reload()">Tornar a carregar</button></div>` }
+function fallo(e) {
+ const fi = e && typeof e.filename === "string" && e.filename.match(/\/sections\/(\w+)\.js/); if (fi) SFALL.add("sections/" + fi[1] + ".js");
+ const er = e && e.reason !== undefined ? e.reason : e && e.error !== undefined && e.message !== undefined ? e.error : e;
+ if (!(er instanceof Error) || er.name === "AbortError" || /ResizeObserver/.test(er.message)) return;
+ console.error(er);
+ try { const l = JSON.parse(localStorage.getItem("hub-errors") || "[]"); l.push({ t: new Date().toISOString(), sec: ACT, pt: P ? PT : "", m: String(er.message).slice(0, 200), s: String(er.stack || "").split("\n").slice(1, 3).join(" | ").slice(0, 300) }); localStorage.setItem("hub-errors", JSON.stringify(l.slice(-20))) } catch (x) {}
+ const a = ACT; setTimeout(() => avisFall(a), 400);
+}
+addEventListener("error", fallo); addEventListener("unhandledrejection", fallo);
 function show(id, o) {
  o = o || {};
  if (!SECTIONS.some(s => s.id === id)) id = "inicio";
@@ -141,11 +156,12 @@ function show(id, o) {
  pintaSub();
  if (o.refresca !== false) H.refresca && H.refresca();
  window.dispatchEvent(new CustomEvent("hub-sec", { detail: id }));
+ if (SFALL.has(s.src)) setTimeout(() => avisFall(id), 300);
 }
 // obrir un projecte (des del seu pòster) i canviar de pestanya
 const SEC_PT = { resum: "projecte", notes: "projecte", presskit: "projecte", fweb: "projecte", trt: "projecte", passos: "projecte", equip: "projecte", arxius: "projecte", guio: "desglossament" };
 function obreProjecte(id, pt) { P = id; PT = pt || "resum"; show(SEC_PT[PT] || PT, { proj: id, dins: true }) }
-window.HUB = { obreProjecte, mode: () => PT, show, amagades: () => AMAGA.slice(), posaAmaga, def: { GRUPS, PTABS, GUIO } };
+window.HUB = { obreProjecte, mode: () => PT, show, fallo, amagades: () => AMAGA.slice(), posaAmaga, def: { GRUPS, PTABS, GUIO } };
 window.hubShow = (id, o) => show(id, o || {});
 nav.onclick = e => { const b = e.target.closest("button[data-g]"); if (!b) return; const g = GRUPS.find(x => x.id === b.dataset.g); P = ""; show(tabsVis(g)[0][0]) };
 sub.onclick = e => {
@@ -241,7 +257,7 @@ document.getElementById("hsh").addEventListener("click", e => {
 async function menuSync() { try { const m = (await H.col("ajust")).find(x => x.id === "ajust:menu"); const l = (m && m.amaga) || []; if (JSON.stringify(l) !== JSON.stringify(AMAGA)) posaAmaga(l) } catch (e) {} }
 let ini = "inicio", iniP = "", iniPT = "resum"; try { ini = localStorage.getItem("hub-sec") || ini; iniP = localStorage.getItem("hub-proj") || ""; iniPT = localStorage.getItem("hub-pt") || "resum" } catch (e) {}
 if (iniP) { P = iniP; PT = iniPT; show(ini, { proj: iniP, dins: true, refresca: false }) } else show(ini, { refresca: false });
-(function carga(i) { if (i >= SECTIONS.length) { contar(); H.onChange(contar); menuSync(); return } const e = document.createElement("script"); e.src = SECTIONS[i].src; e.onload = e.onerror = () => carga(i + 1); document.body.appendChild(e) })(0);
+(function carga(i) { if (i >= SECTIONS.length) { contar(); H.onChange(contar); menuSync(); return } const e = document.createElement("script"); e.src = SECTIONS[i].src; e.onload = () => carga(i + 1); e.onerror = () => { SFALL.add(SECTIONS[i].src); if (ACT === SECTIONS[i].id) avisFall(ACT); carga(i + 1) }; document.body.appendChild(e) })(0);
 
 // Clar o fosc («Sala de muntatge»): segueix el sistema (iPhone, Mac). La lluna el canvia a mà; si el que tries
 // coincideix amb el sistema, torna a seguir-lo. Quan el sistema canvia, mana el sistema. Preferència a mà: localStorage «hub-tema-ma».

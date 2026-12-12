@@ -76,7 +76,7 @@ window.MED = (() => {
   // ---------- triar imatges de les referències (per als dossiers) ----------
   // Torna una promesa amb la llista d'ids d'imatge triats. o = {proj, multi}
   function tria(o = {}) {
-    return new Promise(async ok => {
+    return new Promise(ok => (async () => {
       const [refs, rc, ps] = await Promise.all([H.col("ref"), H.col("recce"), H.col("proyecto")]);
       let font = o.proj ? "proj" : "tot", sel = [], fet = false;
       const del = refs.filter(r => r.img);
@@ -97,7 +97,7 @@ window.MED = (() => {
       };
       box.addEventListener("click", fn);
       pinta();
-    });
+    })().catch(e => { console.error(e); H.toast("No s'han pogut carregar les imatges"); ok([]) }));
   }
   return { url, drive, puja, esborra, mini, gran, tria, redueix };
 })();

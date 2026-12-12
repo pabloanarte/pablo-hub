@@ -39,8 +39,8 @@ const wa=t=>{t=(t||"").replace(/\D/g,"");return t?"https://wa.me/"+(t.length===9
 const wb=u=>u?(/^https?:/.test(u)?u:"https://"+u):"";
 const sp=v=>(v||"").split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
 const sb=t=>{const m=t.match(/^(?:Asunto|Subject): (.*)\n+([\s\S]*)$/);return m?"subject="+encodeURIComponent(m[1])+"&body="+encodeURIComponent(m[2]):"body="+encodeURIComponent(t)};
-let C=[],cfg={tpl:{},mo:[]},view="hoy",flt="",q="",open=null,store=null,loc=0,started=0,cv="",tm,tm2,tt,undo,downloads=null;
-const cur=()=>C.find(x=>x.id===open);
+let C=[],cfg={tpl:{},mo:[]},view="hoy",flt="",q="",obert=null,store=null,loc=0,started=0,cv="",tm,tm2,tt,undo,downloads=null;
+const cur=()=>C.find(x=>x.id===obert);
 const tipos=()=>T.concat((cfg.tipos||[]).map(x=>x.n)),col=t=>CL[t]||((cfg.tipos||[]).find(x=>x.n===t)||{}).c||"#c7c7cc";
 const save=c=>store&&store.set(c.id,c);
 const flush=()=>{clearTimeout(tm);const c=cur();if(c)save(c)};window.addEventListener("pagehide",flush);
@@ -87,7 +87,7 @@ function side(c){
  $("#dl").innerHTML=C.filter(x=>x.id!==c.id).map(x=>`<option value="${E(x.nombre)}">`).join("");
  $("#ms").innerHTML=M(c).map((m,i)=>`<details class="m"><summary>${D(m.d)} · ${E(m.v)}${m.prog?" · programat":""}</summary><pre>${E(m.t)}</pre><label>Data de l'enviament</label><input type="date" data-md="${i}" value="${E(m.d)}"><button class="del" style="margin:0 0 6px" data-a="um" data-i="${i}">Desfer aquest enviament</button></details>`).reverse().join("")||"<small>Encara no hi ha enviaments.</small>"}
 function sheet(id){
- const c=C.find(x=>x.id===id);if(!c)return;open=id;const y=$("#shc").scrollTop,cm=c.motivos||[];
+ const c=C.find(x=>x.id===id);if(!c)return;obert=id;const y=$("#shc").scrollTop,cm=c.motivos||[];
  const inp=(f,p)=>`<input data-f="${f}" placeholder="${p}" value="${E(c[f])}">`;
  $("#shc").innerHTML=`<div class="top"><button class="t" data-a="x">Tancar</button></div>
  <input class="big" data-f="nombre" placeholder="Empresa o artista" value="${E(c.nombre)}">${inp("persona","Persona de contacte")}
@@ -103,8 +103,8 @@ function sheet(id){
 // Correus amb aquest contacte (Gmail, si està connectat)
 let corOk=null;
 async function correuOk(){if(corOk===null){try{corOk=(await H.api("GET","correu/config")).connectat}catch(e){corOk=false}}return corOk}
-async function correus(c){const em=sp(c.email);if(!em.length||!await correuOk()||open!==c.id)return;const el=$("#crr");if(!el)return;el.innerHTML=`<label>Correus</label><small>Carregant…</small>`;
- try{const r=await H.api("GET","correu/llista?max=8&q="+encodeURIComponent(em.map(x=>`from:${x} OR to:${x}`).join(" OR ")));if(open!==c.id||!$("#crr"))return;
+async function correus(c){const em=sp(c.email);if(!em.length||!await correuOk()||obert!==c.id)return;const el=$("#crr");if(!el)return;el.innerHTML=`<label>Correus</label><small>Carregant…</small>`;
+ try{const r=await H.api("GET","correu/llista?max=8&q="+encodeURIComponent(em.map(x=>`from:${x} OR to:${x}`).join(" OR ")));if(obert!==c.id||!$("#crr"))return;
   $("#crr").innerHTML=`<label>Correus</label>`+(r.fils.length?r.fils.map(f=>`<div class="r" data-a="fil" data-id="${f.id}"><i class="dot" style="background:${f.nollegit?"#000":"transparent"}"></i><div class="g"><b>${E(f.assumpte||"(sense assumpte)")}</b><small>${E(f.de)} · ${new Date(f.data).toLocaleDateString("ca-ES",{day:"numeric",month:"short",year:"numeric"})} · ${E(f.resum.slice(0,90))}</small></div></div>`).join(""):`<small>Encara no hi ha correus amb aquest contacte.</small>`)}catch(e){$("#crr").innerHTML=""}}
 let envOc=0;
 async function envia(c,quan){if(envOc)return;const t=$("#tx").value,m=t.match(/^(?:Asunto|Subject): (.*)\n+([\s\S]*)$/),a=sp(c.email)[0];if(!a)return toast("Aquest contacte no té email");
@@ -140,8 +140,8 @@ document.addEventListener("click",async e=>{
  const a=b.dataset.a,c=cur(),d=b.dataset;
  if(a==="nav"){view=d.v;draw()}
  else if(a==="o")sheet(d.id)
- else if(a==="x"){flush();open=null;$("#sh").hidden=true;render()}
- else if(a==="save"){clearTimeout(tm);Promise.resolve(save(c)).then(ok=>{if(ok!==false){toast("Desat");open=null;$("#sh").hidden=true;render()}})}
+ else if(a==="x"){flush();obert=null;$("#sh").hidden=true;render()}
+ else if(a==="save"){clearTimeout(tm);Promise.resolve(save(c)).then(ok=>{if(ok!==false){toast("Desat");obert=null;$("#sh").hidden=true;render()}})}
  else if(a==="f"){flt=d.t;draw()}
  else if(a==="new"){const n={id:"c_"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),nombre:"",persona:"",tipo:flt||"Productora",estado:"Pendent",motivos:[],email:"",ig:"",tel:"",web:"",dir:"",man:"",manId:"",notas:"",msgs:[]};C.push(n);save(n);sheet(n.id);render();$("#shc [data-f=nombre]").focus()}
  else if(a==="tp"){c.tipo=d.t;save(c);sheet(c.id)}
@@ -156,9 +156,9 @@ document.addEventListener("click",async e=>{
  else if(a==="cp")copy($("#tx").value)
  else if(a==="envia")envia(c)
  else if(a==="prog"){const v=$("#fq").value;if(!v)return toast("Tria el dia i l'hora");if(new Date(v)<=new Date())return toast("Ha de ser una hora futura");envia(c,new Date(v).toISOString())}
- else if(a==="fil"){$("#sh").hidden=true;open=null;window.CORREU&&CORREU.obre(d.id)}
- else if(a==="sent"){const id=c.id,pm=M(c),pe=c.estado;c.msgs=pm.concat({d:$("#fd").value||today(),v:cv,t:$("#tx").value});if((c.estado||"Pendent")==="Pendent")c.estado="Contactat";save(c);sheet(id);toast("Enviament registrat",()=>{const k=C.find(x=>x.id===id);k.msgs=pm;k.estado=pe;save(k);if(open===id)sheet(id)})}
- else if(a==="del"){if(!b.dataset.s){b.dataset.s=1;b.textContent="Prem un altre cop per eliminar"}else{store.del(c.id);C=C.filter(x=>x.id!==c.id);open=null;$("#sh").hidden=true;render()}}
+ else if(a==="fil"){$("#sh").hidden=true;obert=null;window.CORREU&&CORREU.obre(d.id)}
+ else if(a==="sent"){const id=c.id,pm=M(c),pe=c.estado;c.msgs=pm.concat({d:$("#fd").value||today(),v:cv,t:$("#tx").value});if((c.estado||"Pendent")==="Pendent")c.estado="Contactat";save(c);sheet(id);toast("Enviament registrat",()=>{const k=C.find(x=>x.id===id);k.msgs=pm;k.estado=pe;save(k);if(obert===id)sheet(id)})}
+ else if(a==="del"){if(!b.dataset.s){b.dataset.s=1;b.textContent="Prem un altre cop per eliminar"}else{store.del(c.id);C=C.filter(x=>x.id!==c.id);obert=null;$("#sh").hidden=true;render()}}
  else if(a==="ct")copy($(`textarea[data-k=${d.k}]`).value)
  else if(a==="rt"){delete cfg.tpl[d.k];store.set("cfg",cfg);draw()}
  else if(a==="ej")dl("pablo-contactos.json",JSON.stringify({contactos:C,config:cfg},null,1))
@@ -173,7 +173,7 @@ document.addEventListener("input",e=>{
  if(t.id==="q"){q=t.value;fill()}
  else if(t.id==="tx")ol(cur());
  else if(t.dataset.md!==undefined){const c=cur();c.msgs[+t.dataset.md].d=t.value;clearTimeout(tm);tm=setTimeout(()=>{save(c);render()},400)}
- else if(t.dataset.f){const c=cur(),pv=c[t.dataset.f];c[t.dataset.f]=t.value;if(t.dataset.f==="estado"){const id=c.id;$("#rs").hidden=!["Ha respost","Reunió"].includes(t.value);toast("Estat: "+t.value,()=>{const k=C.find(x=>x.id===id);k.estado=pv||"Pendent";save(k);if(open===id)sheet(id)})}if(t.dataset.f==="man"){const m=C.find(x=>x.id!==c.id&&x.nombre===t.value);c.manId=m?m.id:""}clearTimeout(tm);tm=setTimeout(()=>{save(c);side(c);render()},400)}
+ else if(t.dataset.f){const c=cur(),pv=c[t.dataset.f];c[t.dataset.f]=t.value;if(t.dataset.f==="estado"){const id=c.id;$("#rs").hidden=!["Ha respost","Reunió"].includes(t.value);toast("Estat: "+t.value,()=>{const k=C.find(x=>x.id===id);k.estado=pv||"Pendent";save(k);if(obert===id)sheet(id)})}if(t.dataset.f==="man"){const m=C.find(x=>x.id!==c.id&&x.nombre===t.value);c.manId=m?m.id:""}clearTimeout(tm);tm=setTimeout(()=>{save(c);side(c);render()},400)}
  else if(t.dataset.k){cfg.tpl[t.dataset.k]=t.value;clearTimeout(tm2);tm2=setTimeout(()=>store.set("cfg",cfg),400)}
 });
 document.addEventListener("keydown",e=>{

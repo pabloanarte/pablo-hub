@@ -130,7 +130,7 @@
     if (k === "pegar") H.sheet(`<h2 style="margin-top:0">Enganxar des de Google Sheets o Excel</h2><p class="em" style="margin-top:0">Selecciona al full les files <b>inclosa la fila de capçalera</b> (Esc, Pla, Subjecte, Escala…), copia (Cmd+C) i enganxa-ho aquí. Reconec les columnes pel nom en català, castellà o anglès.</p><textarea id="gt-paste" rows="12" placeholder="Enganxa aquí…"></textarea><button class="b" data-k="gtimport" style="margin-top:10px">Importar</button>`);
     if (k === "pdf") exportarPDF();
     if (k === "xls") exportarExcel();
-    if (k === "plan") { if (!planos().length) return H.toast("Afegeix plans primer"); hubShow("planes"); window.P && P.generar(doc.id) }
+    if (k === "plan") { if (!planos().length) return H.toast("Afegeix plans primer"); hubShow("planes"); window.P && window.P.generar(doc.id) }
   });
   // ---------- panell de columnes: mostrar/amagar, ordenar, afegir i eliminar columnes pròpies ----------
   function panell() {

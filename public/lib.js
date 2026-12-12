@@ -36,7 +36,9 @@ window.H = (() => {
   addEventListener("pagehide", buida); document.addEventListener("visibilitychange", () => { if (document.hidden) buida() });
   function del(d) { if (tipo(d) === "convocatoria") (d.carpeta || []).concat(d.poster || []).forEach(x => api("DELETE", "archivo/" + x.id).catch(() => {})); // carpetes de Laboratoris i residències
     const l = cache[tipo(d)] || []; const i = l.indexOf(d); if (i >= 0) l.splice(i, 1); clearTimeout(tSave[d.id]); delete pendD[d.id]; return api("DELETE", "doc/" + encodeURIComponent(d.id)).then(changed) }
-  function changed() { subs.forEach(f => f()) }
+  // cada secció es repinta per separat: si una falla, les altres (i feeSync, llorers…) continuen (12 des. 2026)
+  const fallo = e => (window.HUB && HUB.fallo ? HUB.fallo(e) : console.error(e));
+  function changed() { subs.forEach(f => { try { const r = f(); if (r && typeof r.catch === "function") r.catch(fallo) } catch (e) { fallo(e) } }) }
   const onChange = f => subs.push(f);
   const refrescaContactes = () => { cT = 0; changed() };
   let cT = 0, cC = [];
