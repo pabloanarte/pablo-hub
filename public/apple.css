@@ -301,7 +301,7 @@ html[data-accent="porpra"][data-tema="fosc"]{--tintT:#000}
   .hplus svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
   .hplus:active{transform:scale(.96)}
   .fab{display:none!important}
-  .bbar{display:grid!important;grid-template-columns:repeat(5,1fr);left:18px!important;right:18px!important;bottom:max(14px,calc(env(safe-area-inset-bottom,0px) - 12px))!important;
+  .bbar{display:grid!important;grid-template-columns:repeat(var(--bbn,5),1fr);left:18px!important;right:18px!important;bottom:max(14px,calc(env(safe-area-inset-bottom,0px) - 12px))!important;
     padding:4px 10px!important;border-radius:999px;
     background:var(--glass)!important;backdrop-filter:blur(22px) saturate(190%)!important;-webkit-backdrop-filter:blur(22px) saturate(190%)!important;
     border:.5px solid var(--bd)!important;box-shadow:0 8px 28px rgba(0,0,0,.10),0 1px 3px rgba(0,0,0,.06)!important}

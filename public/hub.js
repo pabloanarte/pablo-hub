@@ -78,11 +78,26 @@ const PTABS = [["resum","Resum"],["notes","Notes"],["passos","Passos"],["desenvo
 const ptabsDe = (p, P) => { const vc = !!(window.BRIEF && BRIEF.es(p)), fic = !!p && ["Llarg", "Curt"].includes(p.categoria);
  return PTABS.filter(t => !vc || !["desenvolupament", "festivales"].includes(t[0])).filter(t => t[0] !== "presskit" || fic).filter(t => t[0] !== "labs" || (!!p && p.categoria === "Llarg")).filter(t => t[0] !== "trt" || !!(window.TRT && TRT.es(p))).filter(t => !(p && p.categoria === "Llarg" && ["passos", "notes"].includes(t[0])))
   .filter(t => P !== "-" || !["resum", "notes", "passos", "equip", "arxius", "desenvolupament", "labs", "pressupost", "recce", "referencies", "presskit", "fweb", "trt"].includes(t[0]))
-  .map(t => vc && t[0] === "decks" ? ["decks", "Dossier"] : t) };
+  .map(t => vc && t[0] === "decks" ? ["decks", "Dossier"] : t)
+  .filter((t, i, l) => t[0] === "resum" || !amagat("p:" + t[0]) || l.every(x => amagat("p:" + x[0]))) };
 const GUIO = [["desglossament","Desglossament"],["guiones","Guió tècnic"],["storyboard","Storyboard"],["planes","Pla de rodatge"],["script","Part de script"]];
+// Seccions amagades (Configuració → Menú, 12 des. 2026): ids de grups (gent…), de pestanyes de grup (comptes…), de «Guió i pla» (script…)
+// i de pestanyes del projecte amb «p:» (p:presskit…). ajust:menu {amaga:[…]}; còpia a localStorage «hub-amaga» per pintar-ho de seguida.
+// Amagar no esborra res: la cerca global i els enllaços hi continuen portant. Avui i Configuració no s'amaguen mai.
+let AMAGA = []; try { AMAGA = JSON.parse(localStorage.getItem("hub-amaga") || "[]") || [] } catch (e) {}
+const amagat = id => AMAGA.includes(id);
+const tabsVis = g => { const v = g.tabs.filter(t => !amagat(t[0])); return v.length ? v : g.tabs };
+const grupVis = g => !g.sep && !amagat(g.id) && g.tabs.some(t => !amagat(t[0]));
+function pintaMenu() {
+ nav.querySelectorAll("button[data-g]").forEach(b => { const g = GRUPS.find(x => x.id === b.dataset.g); b.style.display = g && !grupVis(g) ? "none" : "" });
+ const bb = document.querySelector(".bbar"); if (!bb) return; let n = 0;
+ bb.querySelectorAll("button[data-g]").forEach(b => { const g = GRUPS.find(x => x.id === b.dataset.g), v = !g || grupVis(g); b.style.display = v ? "" : "none"; if (v) n++ });
+ bb.style.setProperty("--bbn", n);
+}
+function posaAmaga(l) { AMAGA = Array.isArray(l) ? l.filter(x => typeof x === "string" && !["avui", "inicio", "ajustos"].includes(x)) : []; try { localStorage.setItem("hub-amaga", JSON.stringify(AMAGA)) } catch (e) {} pintaMenu(); pintaSub() }
 const nav = document.getElementById("hubnav"), wrap = document.querySelector(".w"), sub = document.getElementById("subnav");
 SECTIONS.forEach(s => { if (!document.getElementById("s-" + s.id)) { const e = document.createElement("section"); e.id = "s-" + s.id; e.hidden = true; wrap.appendChild(e) } });
-nav.innerHTML = GRUPS.map(g => g.sep ? "<hr>" : `<button data-g="${g.id}"><svg viewBox="0 0 24 24"><path d="${I[g.ic] || I.inicio}"/></svg>${g.label}<span class="n" id="n-${g.id}" hidden></span></button>`).join("") + `<hr><button class="out" onclick="location.href='/salir'">Tancar la sessió</button>`;
+nav.innerHTML = GRUPS.map(g => g.sep ? "<hr>" : `<button data-g="${g.id}"><svg viewBox="0 0 24 24"><path d="${I[g.ic] || I.inicio}"/></svg>${g.label}<span class="n" id="n-${g.id}" hidden></span></button>`).join("") + `<hr><button class="out" onclick="location.href='/salir'">Tancar la sessió</button>`; pintaMenu();
 
 // Estat: secció visible, projecte obert (P) i pestanya del projecte (PT)
 let ACT = "inicio", P = "", PT = "resum", PNOM = "";
@@ -99,14 +114,14 @@ async function pintaSub() {
   const tabs = ptabsDe(p, P);
   if (!tabs.some(t => t[0] === PT)) { PT = P === "-" ? tabs[0][0] : "resum"; return show(SEC_PT[PT] || PT, { dins: true }) } // pestanya que aquest projecte ja no té
   sub.innerHTML = `<div class="ls" style="margin-bottom:12px"><button class="b2" data-go="tanca">← Projectes</button></div><div class="tabs ptabs">${tabs.map(t => `<button class="t ${PT === t[0] ? "on" : ""}" data-pt="${t[0]}">${t[1]}</button>`).join("")}</div>` +
-   (PT === "guio" ? `<div class="seg" style="margin:0 0 14px">${GUIO.map(t => `<button class="t ${ACT === t[0] ? "on" : ""}" data-sec="${t[0]}">${t[1]}</button>`).join("")}</div>` : "");
+   (PT === "guio" ? `<div class="seg" style="margin:0 0 14px">${GUIO.filter(t => !amagat(t[0]) || ACT === t[0]).map(t => `<button class="t ${ACT === t[0] ? "on" : ""}" data-sec="${t[0]}">${t[1]}</button>`).join("")}</div>` : "");
   sub.hidden = false;
   // si la barra no hi cap (mòbil): es veu la pestanya triada i la fila comença just a l'inici d'una pestanya (cap queda tallada a l'esquerra)
   { const on = sub.querySelector(".ptabs .on"), t = on && on.parentElement; if (on && t.scrollWidth > t.clientWidth + 1) { const x0 = t.getBoundingClientRect().left - t.scrollLeft, st = [...t.children].map(b => b.getBoundingClientRect().left - x0), dr = on.getBoundingClientRect().right - x0 + 30; t.scrollLeft = st.find(s => s + t.clientWidth >= dr && s <= on.getBoundingClientRect().left - x0) ?? (on.getBoundingClientRect().left - x0) } }
   return;
  }
- const gr = GRUPS.find(x => x.id === g) || GRUPS[0];
- sub.innerHTML = gr.tabs.length > 1 ? `<div class="seg" style="margin:0 0 16px">${gr.tabs.map(t => `<button class="t ${(ACT === "factura" ? "feines" : ACT) === t[0] ? "on" : ""}" data-sec="${t[0]}">${t[1]}</button>`).join("")}</div>` : "";
+ const gr = GRUPS.find(x => x.id === g) || GRUPS[0], gt = gr.tabs.filter(t => !amagat(t[0]) || t[0] === (ACT === "factura" ? "feines" : ACT));
+ sub.innerHTML = gt.length > 1 ? `<div class="seg" style="margin:0 0 16px">${gt.map(t => `<button class="t ${(ACT === "factura" ? "feines" : ACT) === t[0] ? "on" : ""}" data-sec="${t[0]}">${t[1]}</button>`).join("")}</div>` : "";
  sub.hidden = !sub.innerHTML;
 }
 function show(id, o) {
@@ -130,9 +145,9 @@ function show(id, o) {
 // obrir un projecte (des del seu pòster) i canviar de pestanya
 const SEC_PT = { resum: "projecte", notes: "projecte", presskit: "projecte", fweb: "projecte", trt: "projecte", passos: "projecte", equip: "projecte", arxius: "projecte", guio: "desglossament" };
 function obreProjecte(id, pt) { P = id; PT = pt || "resum"; show(SEC_PT[PT] || PT, { proj: id, dins: true }) }
-window.HUB = { obreProjecte, mode: () => PT, show };
+window.HUB = { obreProjecte, mode: () => PT, show, amagades: () => AMAGA.slice(), posaAmaga, def: { GRUPS, PTABS, GUIO } };
 window.hubShow = (id, o) => show(id, o || {});
-nav.onclick = e => { const b = e.target.closest("button[data-g]"); if (!b) return; const g = GRUPS.find(x => x.id === b.dataset.g); P = ""; show(g.tabs[0][0]) };
+nav.onclick = e => { const b = e.target.closest("button[data-g]"); if (!b) return; const g = GRUPS.find(x => x.id === b.dataset.g); P = ""; show(tabsVis(g)[0][0]) };
 sub.onclick = e => {
  const b = e.target.closest("[data-sec],[data-pt],[data-go]"); if (!b) return;
  if (b.dataset.go === "tanca") { P = ""; return show("proyectos") }
@@ -148,8 +163,8 @@ document.body.addEventListener("click", e => { if (document.body.classList.conta
 {
  const bb = document.createElement("nav"); bb.className = "bbar";
  bb.innerHTML = [["avui", "inicio", "Avui"], ["projectes", "proyectos", "Projectes"], ["gent", "contactos", "Gent"], ["brainstorm", "brainstorm", "Brainstorm"]].map(([g, ic, l]) => `<button data-g="${g}"><svg viewBox="0 0 24 24"><path d="${I[ic]}"/></svg><span>${l}</span></button>`).join("") + `<button data-g="mes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h.01 M12 12h.01 M16 12h.01"/></svg><span>Més</span></button>`;
- document.body.appendChild(bb);
- bb.onclick = e => { const b = e.target.closest("[data-g]"); if (!b) return; if (b.dataset.g === "mes") return document.body.classList.toggle("menu"); const g = GRUPS.find(x => x.id === b.dataset.g); P = ""; show(g.tabs[0][0]) };
+ document.body.appendChild(bb); pintaMenu();
+ bb.onclick = e => { const b = e.target.closest("[data-g]"); if (!b) return; if (b.dataset.g === "mes") return document.body.classList.toggle("menu"); const g = GRUPS.find(x => x.id === b.dataset.g); P = ""; show(tabsVis(g)[0][0]) };
  const fab = document.createElement("button"); fab.className = "fab"; fab.title = "Apuntar ràpid"; fab.textContent = "+"; document.body.appendChild(fab);
  // en mòbil el + va a la capçalera, al costat de la lluna (apple.css §13 amaga el flotant)
  const hp = document.createElement("button"); hp.className = "hplus"; hp.id = "hplus"; hp.title = "Apuntar ràpid"; hp.setAttribute("aria-label", "Apuntar ràpid");
@@ -222,9 +237,11 @@ document.getElementById("hsh").addEventListener("click", e => {
  t === "tarea" ? H.abrirTarea(id) : H.abrir(t, id);
 });
 
+// el que hi ha a ajust:menu mana (sincronitza aparells)
+async function menuSync() { try { const m = (await H.col("ajust")).find(x => x.id === "ajust:menu"); const l = (m && m.amaga) || []; if (JSON.stringify(l) !== JSON.stringify(AMAGA)) posaAmaga(l) } catch (e) {} }
 let ini = "inicio", iniP = "", iniPT = "resum"; try { ini = localStorage.getItem("hub-sec") || ini; iniP = localStorage.getItem("hub-proj") || ""; iniPT = localStorage.getItem("hub-pt") || "resum" } catch (e) {}
 if (iniP) { P = iniP; PT = iniPT; show(ini, { proj: iniP, dins: true, refresca: false }) } else show(ini, { refresca: false });
-(function carga(i) { if (i >= SECTIONS.length) { contar(); H.onChange(contar); return } const e = document.createElement("script"); e.src = SECTIONS[i].src; e.onload = e.onerror = () => carga(i + 1); document.body.appendChild(e) })(0);
+(function carga(i) { if (i >= SECTIONS.length) { contar(); H.onChange(contar); menuSync(); return } const e = document.createElement("script"); e.src = SECTIONS[i].src; e.onload = e.onerror = () => carga(i + 1); document.body.appendChild(e) })(0);
 
 // Clar o fosc («Sala de muntatge»): segueix el sistema (iPhone, Mac). La lluna el canvia a mà; si el que tries
 // coincideix amb el sistema, torna a seguir-lo. Quan el sistema canvia, mana el sistema. Preferència a mà: localStorage «hub-tema-ma».

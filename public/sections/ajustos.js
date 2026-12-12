@@ -177,11 +177,11 @@
     ["Cada dia i cada setmana", ["Resum d'avui per correu", "Objectius", "Vigilant de convocatòries"]],
     ["Diners", ["Dades per a les factures"]],
     ["iPhone i Mac", ["Dreceres de l'iPhone", "El hub com a app", "Calendari al mòbil (només lectura)"]],
-    ["Aspecte", ["Color d'accent"]],
+    ["Aspecte", ["Color d'accent", "Menú"]],
     ["Les teves dades", ["Còpia de seguretat"]]
   ];
   const NOM = { "Pont de Google": "Correu (pont de Google)", "Google Calendar (editable)": "Google Calendar", "Drive (Recce i Referències)": "Drive de fotos i vídeos", "Instagram (missatges)": "Instagram", "Resum d'avui per correu": "Resum diari per correu", "Calendari al mòbil (només lectura)": "Calendari al mòbil (antic)" };
-  const ICF = { "Color d'accent": "M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.4-1-2.5 0-.9.7-1.6 1.7-1.6H17a4 4 0 0 0 4-4c0-4.6-4-8.2-9-8.2z M7.5 11h.01 M9.5 7.5h.01 M14.5 7.5h.01 M16.5 11h.01", "Pont de Google": "M3 6h18v12H3z M3 7l9 6 9-6", "Google Calendar (editable)": "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5", "Drive (Recce i Referències)": "M3 7h7l2 2h9v10H3z", "Instagram (missatges)": "M4 4h16v16H4z M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M16.5 7h.01", "Resum d'avui per correu": "M12 7v5l3 2 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "Objectius": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z M12 11h.01", "Vigilant de convocatòries": "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", "Dades per a les factures": "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6", "Dreceres de l'iPhone": "M7 2h10v20H7z M11 18h2", "El hub com a app": "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z", "Calendari al mòbil (només lectura)": "M4 6h16v14H4z M4 10h16", "Còpia de seguretat": "M12 3v12 M7 10l5 5 5-5 M4 17v3h16v-3" };
+  const ICF = { "Menú": "M4 6h16 M4 12h16 M4 18h10", "Color d'accent": "M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.4-1-2.5 0-.9.7-1.6 1.7-1.6H17a4 4 0 0 0 4-4c0-4.6-4-8.2-9-8.2z M7.5 11h.01 M9.5 7.5h.01 M14.5 7.5h.01 M16.5 11h.01", "Pont de Google": "M3 6h18v12H3z M3 7l9 6 9-6", "Google Calendar (editable)": "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5", "Drive (Recce i Referències)": "M3 7h7l2 2h9v10H3z", "Instagram (missatges)": "M4 4h16v16H4z M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M16.5 7h.01", "Resum d'avui per correu": "M12 7v5l3 2 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "Objectius": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z M12 11h.01", "Vigilant de convocatòries": "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", "Dades per a les factures": "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6", "Dreceres de l'iPhone": "M7 2h10v20H7z M11 18h2", "El hub com a app": "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z", "Calendari al mòbil (només lectura)": "M4 6h16v14H4z M4 10h16", "Còpia de seguretat": "M12 3v12 M7 10l5 5 5-5 M4 17v3h16v-3" };
   const estat = t => { const r = RES[t] || ""; if (/No connectat|Cal connectar/.test(r)) return "off"; if (/avís|amb canvis|Encara no|Última: mai|Última: fa \d{2,} dies/.test(r)) return "av"; return /^Connectat|^Sincronitzat|^Última: (avui|ahir|fa [1-9] dies)|^Cada dia|^Instagram, /.test(r) ? "ok" : "" };
   const norm = x => String(x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   function plega() {
@@ -217,6 +217,19 @@
   });
   el.addEventListener("input", e => { if (!e.target.classList.contains("cfgq")) return; Q = e.target.value; const w = el.querySelector(".cfgw"); if (w) { const cards = [...w.querySelectorAll(".cfgd .card[data-t]")]; llista(w, cards, cards.map(c => c.dataset.t).sort((a, b) => GR.flatMap(g => g[1]).indexOf(a) - GR.flatMap(g => g[1]).indexOf(b))) } });
   el.addEventListener("keydown", e => { if (!e.target.classList.contains("cfgq")) return; if (e.key === "Enter") { const f = el.querySelector(".cfgl [data-cfg]"); if (f) tria(f.dataset.cfg) } if (e.key === "Escape" && Q) { e.target.value = Q = ""; e.target.dispatchEvent(new Event("input", { bubbles: true })) } });
+  // Menú (12 des. 2026): amagar seccions i pestanyes que no fas servir. No s'esborra res; ajust:menu {amaga} (vegeu hub.js).
+  function menuCard() {
+    if (!window.HUB || !HUB.def) return "";
+    const { GRUPS, PTABS, GUIO } = HUB.def, am = HUB.amagades();
+    const sw = (id, l, sub) => `<label class="fxr fxtot obj" style="margin-top:${sub ? 4 : 12}px!important${sub ? ";padding-left:22px" : ""}"><span>${sub ? E(l) : `<b>${E(l)}</b>`}</span><input type="checkbox" data-mn="${E(id)}" ${am.includes(id) ? "" : "checked"}><i class="fxsw"></i></label>`;
+    const grups = GRUPS.filter(g => !g.sep && !["avui", "ajustos"].includes(g.id)).map(g => sw(g.id, g.label) + (g.tabs.length > 1 ? g.tabs.map(t => sw(t[0], t[1], 1)).join("") : "")).join("");
+    return `<div class="card"><h3>Menú</h3>
+      <p class="em" style="margin-top:0">Desmarca el que no facis servir i desapareixerà del menú i de la barra del mòbil. No s'esborra res: ho pots tornar a activar quan vulguis i la cerca global continua trobant-ho. Es guarda per a tots els aparells.</p>
+      ${grups}
+      <h2 style="margin-top:22px">Guió i pla</h2>${GUIO.map(t => sw(t[0], t[1], 1)).join("")}
+      <h2 style="margin-top:22px">Pestanyes dels projectes</h2>${PTABS.filter(t => t[0] !== "resum").map(t => sw("p:" + t[0], t[1], 1)).join("")}
+    </div>`;
+  }
   async function extra(cor) {
     const box = document.getElementById("ajx"); if (!box) return;
     let [ob, vg, fc, ig] = await Promise.all([aj("ajust:objectius"), aj("ajust:vigila"), aj("ajust:factura"), H.api("GET", "instagram/estat").catch(() => ({}))]);
@@ -227,6 +240,7 @@
     const finp = (k, l, t = "text", ph = "") => `<div style="flex:1;min-width:160px"><label>${l}</label><input data-fc="${k}" type="${t}" value="${E(fc[k] ?? "")}" placeholder="${E(ph)}"></div>`;
     const vl = vg.llista || [];
     Object.assign(RES, { "Objectius": (l => l.length ? l.join(" i ") + " per setmana" : "Cap objectiu actiu")([(ob.actius || {}).contactes ? `${ob.contactes || 10} contactes` : "", (ob.actius || {}).pagines && ob.escriptura ? `${ob.pagines || 7} pàgines` : ""].filter(Boolean)), "Vigilant de convocatòries": `${vl.length} ${vl.length === 1 ? "pàgina" : "pàgines"}${vl.some(x => x.canvi && !x.vist) ? " · " + vl.filter(x => x.canvi && !x.vist).length + " amb canvis" : ""}`, "Dades per a les factures": fc.nom ? `${fc.nom} · IVA ${fc.iva === "" || fc.iva == null ? 0 : fc.iva} % · IRPF ${fc.irpf === "" || fc.irpf == null ? 15 : fc.irpf} %` : "Encara sense dades" });
+    const mn = window.HUB && HUB.amagades ? HUB.amagades().length : 0; RES["Menú"] = mn ? `${mn} ${mn === 1 ? "cosa amagada" : "coses amagades"}` : "Tot visible";
     RES["Instagram (missatges)"] = ig.connectat ? (ig.error ? "Connectat, amb un avís" : "Connectat" + (ig.usuari ? " · @" + ig.usuari : "")) : "No connectat";
     const hora = t => t ? new Date(t).toLocaleString("ca-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "mai";
     box.innerHTML = `
@@ -267,7 +281,8 @@
         <div class="ls" style="gap:12px">${finp("iban", "IBAN")}</div>
         <div class="ls" style="gap:12px">${finp("iva", "IVA per defecte (%)", "number", "0")}${finp("irpf", "IRPF per defecte (%)", "number", "15")}</div>
         <div class="ls" style="gap:12px">${finp("prefix", "Prefix del número", "text", "2026-")}${finp("seguent", "Següent número", "number", "1")}</div>
-      </div>`;
+      </div>
+      ${menuCard()}`;
     plega();
   }
   el.addEventListener("input", async e => {
@@ -276,6 +291,7 @@
     if (t.dataset.fc !== undefined) { const o = (await aj("ajust:factura")) || { id: "ajust:factura" }; o[t.dataset.fc] = t.type === "number" ? (t.value === "" ? "" : +t.value) : t.value; H.put(o) }
   });
   el.addEventListener("change", async e => { const t = e.target;
+    if (t.dataset.mn !== undefined) { const l = [...el.querySelectorAll("input[data-mn]")].filter(x => !x.checked).map(x => x.dataset.mn); HUB.posaAmaga(l); await H.put({ id: "ajust:menu", amaga: l }, 1); RES["Menú"] = l.length ? `${l.length} ${l.length === 1 ? "cosa amagada" : "coses amagades"}` : "Tot visible"; const r = el.querySelector('[data-cfg="Menú"] small'); if (r) r.textContent = RES["Menú"]; return }
     if (t.dataset.oa) { const o = (await aj("ajust:objectius")) || { id: "ajust:objectius" }; o.v = 2; o.actius = { ...(o.actius || {}), [t.dataset.oa]: t.checked }; await H.put(o, 1); const d = t.closest("label").nextElementSibling; if (d) d.hidden = !t.checked; return }
     if (t.tagName === "SELECT" && t.dataset.o !== undefined) { const o = (await aj("ajust:objectius")) || { id: "ajust:objectius" }; o[t.dataset.o] = t.value; H.put(o, 1) } });
   el.addEventListener("click", async e => {

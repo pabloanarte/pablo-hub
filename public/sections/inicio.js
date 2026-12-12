@@ -41,11 +41,11 @@
       (lim.length ? card("Dates límit", "festivales", lim.slice(0, 5).map(x => { const n = Math.round((new Date(x.limite) - new Date(hoy)) / 864e5); return `<div class="r" ${x.at}><i class="dot" style="background:${n <= 7 ? "#ff3b30" : "#ff9f0a"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E(x.sub.filter(Boolean).join(" · "))}</small></div><small style="white-space:nowrap;${n <= 7 ? "color:#ff3b30" : ""}">${n === 0 ? "avui" : n === 1 ? "demà" : "en " + n + " dies"}</small></div>` }).join("")) : "") +
       (OA.contactes ? card("Objectius", "", setmana(c)) : "") +
       (() => { const av = lim.map(x => [x, Math.round((new Date(x.limite) - new Date(hoy)) / 864e5)]).filter(([, n]) => n === 0 || n === 2 || n === 7); return av.length ? card("Recordatoris de terminis", "", av.map(([x, n]) => `<div class="r" ${x.at}><i class="dot" style="background:${n <= 2 ? "#ff3b30" : "#ff9f0a"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E(x.sub.concat(x.est).filter(Boolean).join(" · "))}</small></div><small style="white-space:nowrap;color:${n <= 2 ? "#ff3b30" : "#ff9f0a"}">${n === 0 ? "acaba avui" : "queden " + n + " dies"}</small></div>`).join("")) : "" })() +
-      `<div id="ifest" hidden></div><div id="iart" hidden></div><div id="itrt" hidden></div><div id="iclas" hidden></div><div id="iesc" hidden></div><div id="icob" hidden></div><div id="iren" hidden></div><div id="ivig" hidden></div><div id="icop" hidden></div><div id="icor" hidden></div>` +
+      `<div id="ifest" hidden></div><div id="iart" hidden></div><div id="itrt" hidden></div><div id="iclas" hidden></div><div id="iesc" hidden></div><div id="icob" hidden></div><div id="iren" hidden></div><div id="ivig" hidden></div><div id="icop" hidden></div><div id="icon" hidden></div><div id="icor" hidden></div>` +
       (vivos.length ? card("Projectes en marxa", "proyectos", vivos.slice(0, 5).map(x => `<div class="r" data-pj="${x.id}"><i class="dot" style="background:${PE[x.estado] || "#c7c7cc"}"></i><div class="g"><b>${E(x.titulo || "")}</b><small>${E([x.categoria, PXC && x.categoria !== "Llarg" ? PAS.faseActual(x, PXC) : x.estado].filter(Boolean).join(" · "))}</small>${PXC && x.categoria !== "Llarg" ? (pr => pr.tot ? `<span class="pbar" style="display:block;max-width:260px;margin-top:6px"><i style="width:${Math.round(pr.f * 100)}%;background:${H.progCol(pr.f)}"></i></span>` : "")(PAS.progres(x, PXC)) : ""}</div><small>${(n => n ? n + (n > 1 ? " tasques" : " tasca") : "")(pend.filter(y => y.proyecto === x.id).length)}</small></div>`).join("") + mes(vivos.length - 5, "proyectos")) : "") +
       `</div>`;
     if (window.AG) AG.pinta(document.getElementById("agbox"));
-    mur(); correu(c); copiaAvis(); festivals(); classes(); escriptura(); cobrar(); renovacions(); vigila(); artistes(); treatments();
+    mur(); correu(c); copiaAvis(); connexions(); festivals(); classes(); escriptura(); cobrar(); renovacions(); vigila(); artistes(); treatments();
   }
   const aj = async id => (await H.col("ajust")).find(x => x.id === id);
   if (window.AG) AG.connecta(el, () => AG.pinta(document.getElementById("agbox")));
@@ -57,7 +57,7 @@
     return `<div style="margin:-2px 0 12px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b>${n} de ${obj} contactes nous aquesta setmana</b><span class="em" style="white-space:nowrap;margin:0">${n >= obj ? "Fet ✓" : `en falten ${obj - n}`}</span></div><div class="pbar"><i style="width:${pc}%"></i></div></div>`;
   }
   // Avui en columnes que s'omplen soles (sense forats) i ordenat per urgència
-  const ORDRE = ["Per avui", "Reunions", "Classes", "Recordatoris de terminis", "Dates límit", "Novetats de festivals", "Missatges d'artistes", "Respostes als treatments", "Objectius", "Per reclamar", "Renovacions", "Correu", "Convocatòries amb novetats", "Escriptura", "Projectes en marxa", "Còpia de seguretat"];
+  const ORDRE = ["Per avui", "Reunions", "Classes", "Recordatoris de terminis", "Dates límit", "Novetats de festivals", "Missatges d'artistes", "Respostes als treatments", "Objectius", "Per reclamar", "Renovacions", "Correu", "Convocatòries amb novetats", "Escriptura", "Projectes en marxa", "Connexions", "Còpia de seguretat"];
   const lloc = c => { const t = (c.querySelector("h3") || {}).textContent || ""; const i = ORDRE.findIndex(o => t.startsWith(o)); return i < 0 ? 50 : i };
   let ro = null, mo = null, ocupat = false;
   function mur() {
@@ -161,6 +161,19 @@
     if (d !== null && d <= 10) return box.remove();
     box.outerHTML = `<div class="card"><h3>Còpia de seguretat</h3><p class="em" style="margin:0 0 10px">${d === null ? "Encara no has fet cap còpia de les dades del hub." : `Fa ${d} dies de l'última còpia.`}</p><div class="ls"><a class="b" href="/api/copia" download data-cop="1">Descarregar-la ara</a><button class="b2" data-ves="ajustos">Configuració</button></div></div>`;
   }
+  // Connexions (12 des. 2026): avisa només del que estava connectat i ha deixat de funcionar (pont de Google sense sincronitzar
+  // el calendari en 6 h, Drive sense revisar en 6 h, error d'Instagram). Clic → l'apartat de Configuració (localStorage cfg-sel).
+  async function connexions() {
+    const box = document.getElementById("icon"); if (!box) return;
+    const [cor, drv, ig, gc] = await Promise.all([H.api("GET", "correu/config").catch(() => ({})), H.api("GET", "drive/estat").catch(() => ({})), H.api("GET", "instagram/estat").catch(() => ({})), H.col("ajust").then(l => l.find(x => x.id === "ajust:gcal") || {}).catch(() => ({}))]);
+    const vell = t => !t || Date.now() - new Date(t) > 6 * 36e5, fa = t => { if (!t) return "mai"; const h = Math.floor((Date.now() - new Date(t)) / 36e5); return h < 24 ? `fa ${h} h` : `fa ${Math.floor(h / 24)} dies` };
+    const l = [];
+    if (cor.connectat && gc.ultima && vell(gc.ultima)) l.push(["Google Calendar (editable)", "Pont de Google", `No se sincronitza des de ${fa(gc.ultima)}. Pot ser que el pont s'hagi aturat.`]);
+    if (drv.connectat && drv.ultim && vell(drv.ultim)) l.push(["Drive (Recce i Referències)", "Drive", `No revisa les carpetes des de ${fa(drv.ultim)}.`]);
+    if (ig.connectat && ig.error) l.push(["Instagram (missatges)", "Instagram", ig.error]);
+    if (!l.length) return box.remove();
+    box.outerHTML = `<div class="card"><h3>Connexions</h3>${l.map(([k, n, t]) => `<div class="r" data-cfgves="${H.E(k)}" style="cursor:pointer"><i class="dot" style="background:#ff3b30"></i><div class="g"><b>${H.E(n)}</b><small>${H.E(t)}</small></div></div>`).join("")}</div>`;
+  }
   // Correu: qui t'ha respost (correus de contactes posteriors a l'últim enviament) i no llegits
   let cache = null;
   async function correu(c) {
@@ -181,6 +194,7 @@
   el.addEventListener("click", async e => {
     if (e.target.closest("[data-cop]")) { setTimeout(() => H.col("ajust", true).then(() => { const b = document.querySelector("#s-inicio [data-cop]"); b && b.closest(".card").remove() }), 1500); return }
     const vs = e.target.closest("[data-ves]"); if (vs) return hubShow(vs.dataset.ves);
+    const cv = e.target.closest("[data-cfgves]"); if (cv) { try { localStorage.setItem("cfg-sel", cv.dataset.cfgves) } catch (er) { } return hubShow("ajustos") }
     const pjb = e.target.closest("[data-pj]"); if (pjb && window.HUB) return HUB.obreProjecte(pjb.dataset.pj, pjb.dataset.pt);
     const sg = e.target.closest("[data-seg]"); if (sg) return seguiment(sg.dataset.seg);
     if (e.target.closest("[data-fest]")) { fcache = null; return FIMP.revisaCorreu((await FIMP.pendents(21)).r) }
