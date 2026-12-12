@@ -316,6 +316,7 @@
     if (k === "igdes") { if (!await H.confirma("Desconnectar Instagram del hub? Els missatges ja guardats es queden a cada contacte.")) return; await H.api("POST", "instagram/desconnecta", {}); H.toast("Desconnectat"); return pintar() }
     if (k === "vgtreu") { const v = await aj("ajust:vigila"); if (!v) return; v.llista = v.llista.filter(x => x.id !== b.dataset.id); await H.put(v, 1); return pintar() }
   });
-  window.addEventListener("hub-sec", e => { if (e.detail === "ajustos") { DET = false; pintar() } }); // en tornar-hi, primer la llista (mòbil)
+  // «cfg-obre» (sessionStorage, el posa Avui → Connexions): obrir directament l'apartat de cfg-sel, també en mòbil
+  window.addEventListener("hub-sec", e => { if (e.detail === "ajustos") { DET = false; try { if (sessionStorage.getItem("cfg-obre")) { sessionStorage.removeItem("cfg-obre"); SEL = localStorage.getItem("cfg-sel") || SEL; DET = true } } catch (er) { } pintar() } }); // en tornar-hi, primer la llista (mòbil)
   if (!el.hidden) pintar();
 })();

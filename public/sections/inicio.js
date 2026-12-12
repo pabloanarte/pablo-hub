@@ -166,10 +166,10 @@
   async function connexions() {
     const box = document.getElementById("icon"); if (!box) return;
     const [cor, drv, ig, gc] = await Promise.all([H.api("GET", "correu/config").catch(() => ({})), H.api("GET", "drive/estat").catch(() => ({})), H.api("GET", "instagram/estat").catch(() => ({})), H.col("ajust").then(l => l.find(x => x.id === "ajust:gcal") || {}).catch(() => ({}))]);
-    const vell = t => !t || Date.now() - new Date(t) > 6 * 36e5, fa = t => { if (!t) return "mai"; const h = Math.floor((Date.now() - new Date(t)) / 36e5); return h < 24 ? `fa ${h} h` : `fa ${Math.floor(h / 24)} dies` };
+    const vell = t => !t || Date.now() - new Date(t) > 6 * 36e5, fa = t => { if (!t) return "mai"; const h = Math.floor((Date.now() - new Date(t)) / 36e5); const d = Math.floor(h / 24); return h < 24 ? `fa ${h} h` : d === 1 ? "ahir" : `fa ${d} dies` };
     const l = [];
-    if (cor.connectat && gc.ultima && vell(gc.ultima)) l.push(["Google Calendar (editable)", "Pont de Google", `No se sincronitza des de ${fa(gc.ultima)}. Pot ser que el pont s'hagi aturat.`]);
-    if (drv.connectat && drv.ultim && vell(drv.ultim)) l.push(["Drive (Recce i Referències)", "Drive", `No revisa les carpetes des de ${fa(drv.ultim)}.`]);
+    if (cor.connectat && gc.ultima && vell(gc.ultima)) l.push(["Google Calendar (editable)", "Pont de Google", `No se sincronitza ${fa(gc.ultima) === "ahir" ? "des d'ahir" : "des de " + fa(gc.ultima)}. Pot ser que el pont s'hagi aturat.`]);
+    if (drv.connectat && drv.ultim && vell(drv.ultim)) l.push(["Drive (Recce i Referències)", "Drive", `No revisa les carpetes ${fa(drv.ultim) === "ahir" ? "des d'ahir" : "des de " + fa(drv.ultim)}.`]);
     if (ig.connectat && ig.error) l.push(["Instagram (missatges)", "Instagram", ig.error]);
     if (!l.length) return box.remove();
     box.outerHTML = `<div class="card"><h3>Connexions</h3>${l.map(([k, n, t]) => `<div class="r" data-cfgves="${H.E(k)}" style="cursor:pointer"><i class="dot" style="background:#ff3b30"></i><div class="g"><b>${H.E(n)}</b><small>${H.E(t)}</small></div></div>`).join("")}</div>`;
@@ -194,7 +194,7 @@
   el.addEventListener("click", async e => {
     if (e.target.closest("[data-cop]")) { setTimeout(() => H.col("ajust", true).then(() => { const b = document.querySelector("#s-inicio [data-cop]"); b && b.closest(".card").remove() }), 1500); return }
     const vs = e.target.closest("[data-ves]"); if (vs) return hubShow(vs.dataset.ves);
-    const cv = e.target.closest("[data-cfgves]"); if (cv) { try { localStorage.setItem("cfg-sel", cv.dataset.cfgves) } catch (er) { } return hubShow("ajustos") }
+    const cv = e.target.closest("[data-cfgves]"); if (cv) { try { localStorage.setItem("cfg-sel", cv.dataset.cfgves); sessionStorage.setItem("cfg-obre", "1") } catch (er) { } return hubShow("ajustos") }
     const pjb = e.target.closest("[data-pj]"); if (pjb && window.HUB) return HUB.obreProjecte(pjb.dataset.pj, pjb.dataset.pt);
     const sg = e.target.closest("[data-seg]"); if (sg) return seguiment(sg.dataset.seg);
     if (e.target.closest("[data-fest]")) { fcache = null; return FIMP.revisaCorreu((await FIMP.pendents(21)).r) }
