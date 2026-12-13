@@ -379,3 +379,27 @@ html[data-accent="porpra"][data-tema="fosc"]{--tintT:#000}
 .pcar .pcim{transition:transform .45s cubic-bezier(.34,1.45,.5,1),box-shadow .2s}
 .pcar.prem .pcim,.pcar:active .pcim{transform:scale(.94)!important;transition:transform .16s cubic-bezier(.3,.7,.4,1),box-shadow .2s}
 @media(prefers-reduced-motion:reduce){.pcar.prem .pcim,.pcar:active .pcim{transform:none!important}}
+
+/* 13 des. 2026 · Vidre nítid a tot el hub (el mateix de la barra del mòbil): menú lateral i capçalera d'escriptori, menús, desplegables, avisos i barra de les fitxes.
+   Al mòbil, la capçalera i el menú lateral es queden opacs a propòsit (difuminat de la vora de Safari i batzegades en obrir el menú, 11 i 13 des.). */
+:root{--lgBg:rgba(255,255,255,.42);--lgBgT:rgba(255,255,255,.66);--lgF:blur(9px) saturate(210%) brightness(1.06);--lgFT:blur(14px) saturate(210%) brightness(1.06);
+  --lgSh:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35),inset 0 0 0 .5px rgba(255,255,255,.45),0 0 0 .5px rgba(0,0,0,.06)}
+[data-tema="fosc"]{--lgBg:rgba(28,28,30,.4);--lgBgT:rgba(36,36,38,.66);--lgF:blur(9px) saturate(190%) brightness(.9);--lgFT:blur(14px) saturate(190%) brightness(.9);
+  --lgSh:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 .5px rgba(255,255,255,.07),0 0 0 .5px rgba(255,255,255,.12)}
+@media(min-width:901px){
+  .side,[data-tema="fosc"] .side{background:var(--lgBg)!important;backdrop-filter:var(--lgF)!important;-webkit-backdrop-filter:var(--lgF)!important;
+    box-shadow:var(--lgSh),0 10px 30px rgba(0,0,0,.10)!important}
+  [data-tema="fosc"] .side{box-shadow:var(--lgSh),0 10px 30px rgba(0,0,0,.5)!important}
+  .hdr.sota{background:var(--lgBg);backdrop-filter:var(--lgF);-webkit-backdrop-filter:var(--lgF);box-shadow:inset 0 -.5px 0 rgba(255,255,255,.5),0 .5px 0 var(--sep)}
+}
+/* amb text a dins: una mica més opac perquè es llegeixi bé */
+.hmenu,.hsel,#toast,#htoast{background:var(--lgBgT)!important;backdrop-filter:var(--lgFT)!important;-webkit-backdrop-filter:var(--lgFT)!important;
+  box-shadow:var(--lgSh),0 14px 40px rgba(0,0,0,.16)!important}
+[data-tema="fosc"] :is(.hmenu,.hsel,#toast,#htoast){box-shadow:var(--lgSh),0 14px 40px rgba(0,0,0,.5)!important}
+.sheet .top,.top2{background:var(--lgBgT)!important;backdrop-filter:var(--lgFT);-webkit-backdrop-filter:var(--lgFT)}
+.hplus{background:var(--lgBg)!important;backdrop-filter:var(--lgF);-webkit-backdrop-filter:var(--lgF);box-shadow:var(--lgSh)}
+@media(prefers-reduced-transparency:reduce){
+  .side,.hdr.sota,#toast,#htoast,.hmenu,.hsel,.sheet .top,.top2,.hplus{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .side,#toast,#htoast,.hmenu,.hsel,.sheet .top,.top2{background:var(--card)!important}.hdr.sota{background:var(--bg)}.hplus{background:var(--fill)!important}
+}
+@media(prefers-contrast:more){:root,[data-tema="fosc"]{--lgBg:var(--glass);--lgBgT:var(--card)}}
