@@ -183,3 +183,13 @@
   // el que hi hagi desat al hub mana (així el mòbil i l'ordinador van iguals)
   setTimeout(() => { try { window.H && H.col("ajust").then(l => { const d = (l || []).find(x => x.id === "ajust:aparenca"); if (d && d.accent && d.accent !== actual()) aplica(d.accent) }).catch(() => { }) } catch (e) { } }, 300);
 })();
+// Cartells que s'encongeixen en posar-hi el dit (13 des. 2026): en tàctil, :active es perd quan comença el scroll; la classe .prem es queda fins que s'aixeca el dit
+(() => {
+  let on = null;
+  const fi = () => { if (on) { on.classList.remove("prem"); on = null } };
+  const ini = e => { fi(); const c = e.target.closest && e.target.closest(".pcar"); if (c) { on = c; c.classList.add("prem") } };
+  document.addEventListener("touchstart", ini, { passive: true, capture: true });
+  ["touchend", "touchcancel"].forEach(t => document.addEventListener(t, fi, { passive: true, capture: true }));
+  document.addEventListener("mousedown", e => { if (e.button === 0) ini(e) }, true);
+  addEventListener("mouseup", fi, true); addEventListener("blur", fi);
+})();
