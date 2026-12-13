@@ -170,8 +170,8 @@
   // Configuració com els Ajustos del Mac: a l'esquerra la llista per grups (amb cercador i l'estat de cada cosa),
   // a la dreta l'apartat triat. En mòbil, primer la llista i, en tocar-ne un, l'apartat amb «‹ Configuració».
   // Cada targeta (.card amb <h3>) és un apartat; el títol del <h3> és la clau (RES = resum de sota el nom).
-  let RES = {}, SEL = "", DET = false, Q = "";
-  try { SEL = localStorage.getItem("cfg-sel") || "" } catch (e) { }
+  let RES = {}, SEL = "", DET = false, Q = "", VOL = "";
+  try { SEL = VOL = localStorage.getItem("cfg-sel") || "" } catch (e) { }
   const GR = [
     ["Connexions", ["Pont de Google", "Google Calendar (editable)", "Drive (Recce i Referències)", "Instagram (missatges)"]],
     ["Cada dia i cada setmana", ["Resum d'avui per correu", "Objectius", "Vigilant de convocatòries"]],
@@ -182,37 +182,54 @@
   ];
   const NOM = { "Pont de Google": "Correu (pont de Google)", "Google Calendar (editable)": "Google Calendar", "Drive (Recce i Referències)": "Drive de fotos i vídeos", "Instagram (missatges)": "Instagram", "Resum d'avui per correu": "Resum diari per correu", "Calendari al mòbil (només lectura)": "Calendari al mòbil (antic)" };
   const ICF = { "Menú": "M4 6h16 M4 12h16 M4 18h10", "Color d'accent": "M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.4-1-2.5 0-.9.7-1.6 1.7-1.6H17a4 4 0 0 0 4-4c0-4.6-4-8.2-9-8.2z M7.5 11h.01 M9.5 7.5h.01 M14.5 7.5h.01 M16.5 11h.01", "Pont de Google": "M3 6h18v12H3z M3 7l9 6 9-6", "Google Calendar (editable)": "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5", "Drive (Recce i Referències)": "M3 7h7l2 2h9v10H3z", "Instagram (missatges)": "M4 4h16v16H4z M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M16.5 7h.01", "Resum d'avui per correu": "M12 7v5l3 2 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "Objectius": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z M12 11h.01", "Vigilant de convocatòries": "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", "Dades per a les factures": "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6", "Dreceres de l'iPhone": "M7 2h10v20H7z M11 18h2", "El hub com a app": "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z", "Calendari al mòbil (només lectura)": "M4 6h16v14H4z M4 10h16", "Còpia de seguretat": "M12 3v12 M7 10l5 5 5-5 M4 17v3h16v-3" };
+  // Color de la rajola de cada apartat (com les icones dels Ajustos de l'iPhone i del Mac)
+  const ICC = { "Menú": "#8e8e93", "Color d'accent": "conic-gradient(from 200deg,#ff3b30,#ff9500,#ffcc00,#34c759,#00c7be,#007aff,#af52de,#ff2d55,#ff3b30)", "Pont de Google": "#007aff", "Google Calendar (editable)": "#ff3b30", "Drive (Recce i Referències)": "#34c759", "Instagram (missatges)": "linear-gradient(45deg,#f9a400,#ee2a7b 55%,#6228d7)", "Resum d'avui per correu": "#ff9500", "Objectius": "#ff2d55", "Vigilant de convocatòries": "#5856d6", "Dades per a les factures": "#30b0c7", "Dreceres de l'iPhone": "#af52de", "El hub com a app": "#007aff", "Calendari al mòbil (només lectura)": "#8e8e93", "Còpia de seguretat": "#5ac8fa" };
+  const rajola = (t, gran) => `<span class="cfgic${gran ? " gran" : ""}" style="--c:${ICC[t] || "#8e8e93"}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${ICF[t] || "M4 4h16v16H4z"}"/></svg></span>`;
+  const CHEV = `<svg class="cfgch" viewBox="0 0 8 14" aria-hidden="true"><path d="M1.5 1.5 6.5 7l-5 5.5"/></svg>`;
   const estat = t => { const r = RES[t] || ""; if (/No connectat|Cal connectar/.test(r)) return "off"; if (/avís|amb canvis|Encara no|Última: mai|Última: fa \d{2,} dies/.test(r)) return "av"; return /^Connectat|^Sincronitzat|^Última: (avui|ahir|fa [1-9] dies)|^Cada dia|^Instagram, /.test(r) ? "ok" : "" };
   const norm = x => String(x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  // Historial per a les fletxes ‹ › de la barra (escriptori, com els Ajustos del Mac)
+  let HI = [], HP = -1;
   function plega() {
     const cont = el.querySelector(".cfg"); if (!cont) return;
     let w = el.querySelector(".cfgw");
-    if (!w) { w = document.createElement("div"); w.className = "cfgw"; w.innerHTML = `<nav class="cfgn" aria-label="Apartats de Configuració"><input class="cfgq" type="search" placeholder="Cercar a Configuració…" aria-label="Cercar a Configuració" value="${E(Q)}"><div class="cfgl"></div></nav><div class="cfgd"><button class="cfgback" data-cfgb>‹ Configuració</button></div>`; cont.before(w) }
+    if (!w) { w = document.createElement("div"); w.className = "cfgw"; w.innerHTML = `<nav class="cfgn" aria-label="Apartats de Configuració"><div class="cfgs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input class="cfgq" type="search" placeholder="Cercar" aria-label="Cercar a Configuració" value="${E(Q)}" autocomplete="off"></div><div class="cfgl"></div></nav><div class="cfgd"><div class="cfgbar"><button class="cfgback" data-cfgb aria-label="Tornar a Configuració"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg></button><span class="cfgarr"><button data-cfgh="-1" aria-label="Enrere"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg></button><button data-cfgh="1" aria-label="Endavant"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="m2 2 8 8-8 8"/></svg></button></span><b class="cfgtit"></b></div></div>`; cont.before(w) }
     const det = w.querySelector(".cfgd");
     [...cont.querySelectorAll(".card")].forEach(c => {
       if (c.dataset.t) return; const h = c.querySelector(":scope > h3"); if (!h) return;
       const t = h.textContent.trim(); c.dataset.t = t;
-      h.outerHTML = `<div class="cfgh"><h2>${E(NOM[t] || t)}</h2><small data-res>${E(RES[t] || "")}</small></div>`;
+      // capçalera (rajola gran, nom i resum) i, a part, el contingut: dos grups, com una pàgina dels Ajustos
+      const hd = document.createElement("div"); hd.className = "cfgh";
+      hd.innerHTML = `${rajola(t, 1)}<h2>${E(NOM[t] || t)}</h2><small data-res>${E(RES[t] || "")}</small>`;
+      const cc = document.createElement("div"); cc.className = "cfgc";
+      h.remove(); while (c.firstChild) cc.appendChild(c.firstChild);
+      c.append(hd, cc);
       det.appendChild(c);
     });
     cont.hidden = true;
     const cards = [...det.querySelectorAll(".card[data-t]")], hi = t => cards.some(c => c.dataset.t === t);
     cards.forEach(c => { const r = c.querySelector("[data-res]"); if (r) r.textContent = RES[c.dataset.t] || "" });
     const tots = GR.flatMap(g => g[1]).filter(hi).concat(cards.map(c => c.dataset.t).filter(t => !GR.some(g => g[1].includes(t))));
-    if (!hi(SEL)) SEL = tots[0] || "";
+    // VOL = l'apartat guardat: alguns (Objectius, Instagram, Menú…) arriben en un segon pas (extra), no perdre'l
+    if (VOL && hi(VOL)) { SEL = VOL; VOL = "" } else if (!hi(SEL)) { VOL = VOL || SEL; SEL = tots[0] || "" }
+    if (HP < 0) { HI = [SEL]; HP = 0 } else if (HI[HP] !== SEL) HI[HP] = SEL;
     llista(w, cards, tots);
     cards.forEach(c => c.hidden = c.dataset.t !== SEL);
+    const tit = w.querySelector(".cfgtit"); if (tit) tit.textContent = NOM[SEL] || SEL;
+    const [ant, seg] = w.querySelectorAll("[data-cfgh]"); if (ant) { ant.disabled = HP <= 0; seg.disabled = HP >= HI.length - 1 }
     w.classList.toggle("det", DET);
   }
   function llista(w, cards, tots) {
     const q = norm(Q), coincideix = t => !q || norm((NOM[t] || t) + " " + t + " " + (RES[t] || "") + " " + ((cards.find(c => c.dataset.t === t) || {}).textContent || "")).includes(q);
-    const item = t => `<button class="cfgi ${t === SEL ? "on" : ""}" data-cfg="${E(t)}" ${t === SEL ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICF[t] || "M4 4h16v16H4z"}"/></svg><span><b>${E(NOM[t] || t)}</b>${RES[t] ? `<small>${E(RES[t])}</small>` : ""}</span>${estat(t) ? `<i class="cfgst ${estat(t)}" title="${estat(t) === "ok" ? "Funciona" : estat(t) === "off" ? "No connectat" : "Mira-ho"}"></i>` : ""}<em>›</em></button>`;
+    const item = t => { const st = estat(t); return `<button class="cfgi ${t === SEL ? "on" : ""}" data-cfg="${E(t)}" ${t === SEL ? 'aria-current="page"' : ""}>${rajola(t)}<span class="cfgtx"><b>${E(NOM[t] || t)}</b>${RES[t] ? `<small>${E(RES[t])}</small>` : ""}</span>${st && st !== "ok" ? `<i class="cfgst ${st}" title="${st === "off" ? "No connectat" : "Mira-ho"}"></i>` : ""}${CHEV}</button>` };
     const grups = GR.map(([g, ts]) => [g, ts.filter(t => tots.includes(t) && coincideix(t))]).concat([["Altres", tots.filter(t => !GR.some(g => g[1].includes(t)) && coincideix(t))]]).filter(g => g[1].length);
-    w.querySelector(".cfgl").innerHTML = grups.length ? grups.map(([g, ts]) => `<div class="cfgg"><h4>${E(g)}</h4>${ts.map(item).join("")}</div>`).join("") : `<p class="em" style="padding:8px 12px">No hi ha res amb «${E(Q)}».</p>`;
+    w.querySelector(".cfgl").innerHTML = grups.length ? grups.map(([g, ts]) => `<div class="cfgg" role="group" aria-label="${E(g)}">${ts.map(item).join("")}</div>`).join("") : `<p class="cfgno">No hi ha res amb «${E(Q)}».</p>`;
   }
-  const tria = t => { SEL = t; DET = true; try { localStorage.setItem("cfg-sel", t) } catch (e) { } plega(); const d = el.querySelector(".cfgd"); if (d && matchMedia("(max-width:760px)").matches) window.scrollTo(0, 0) };
+  const tria = t => { if (t !== SEL) { HI = HI.slice(0, HP + 1).concat(t); HP = HI.length - 1 } SEL = t; VOL = ""; DET = true; try { localStorage.setItem("cfg-sel", t) } catch (e) { } plega(); const d = el.querySelector(".cfgd"); if (d && matchMedia("(max-width:760px)").matches) window.scrollTo(0, 0) };
   el.addEventListener("click", e => {
     const b = e.target.closest("[data-cfg]"); if (b) return tria(b.dataset.cfg);
+    const hb = e.target.closest("[data-cfgh]");
+    if (hb) { const n = HP + (+hb.dataset.cfgh); if (n < 0 || n >= HI.length) return; HP = n; SEL = HI[n]; VOL = ""; DET = true; try { localStorage.setItem("cfg-sel", SEL) } catch (er) { } return plega() }
     if (e.target.closest("[data-cfgb]")) { DET = false; plega(); window.scrollTo(0, 0) }
   });
   el.addEventListener("input", e => { if (!e.target.classList.contains("cfgq")) return; Q = e.target.value; const w = el.querySelector(".cfgw"); if (w) { const cards = [...w.querySelectorAll(".cfgd .card[data-t]")]; llista(w, cards, cards.map(c => c.dataset.t).sort((a, b) => GR.flatMap(g => g[1]).indexOf(a) - GR.flatMap(g => g[1]).indexOf(b))) } });
@@ -221,7 +238,7 @@
   function menuCard() {
     if (!window.HUB || !HUB.def) return "";
     const { GRUPS, PTABS, GUIO } = HUB.def, am = HUB.amagades();
-    const sw = (id, l, sub) => `<label class="fxr fxtot obj" style="margin-top:${sub ? 4 : 12}px!important${sub ? ";padding-left:22px" : ""}"><span>${sub ? E(l) : `<b>${E(l)}</b>`}</span><input type="checkbox" data-mn="${E(id)}" ${am.includes(id) ? "" : "checked"}><i class="fxsw"></i></label>`;
+    const sw = (id, l, sub) => `<label class="fxr fxtot obj${sub ? " sub" : ""}"><span>${sub ? E(l) : `<b>${E(l)}</b>`}</span><input type="checkbox" data-mn="${E(id)}" ${am.includes(id) ? "" : "checked"}><i class="fxsw"></i></label>`;
     const grups = GRUPS.filter(g => !g.sep && !["avui", "ajustos"].includes(g.id)).map(g => sw(g.id, g.label) + (g.tabs.length > 1 ? g.tabs.map(t => sw(t[0], t[1], 1)).join("") : "")).join("");
     return `<div class="card"><h3>Menú</h3>
       <p class="em" style="margin-top:0">Desmarca el que no facis servir i desapareixerà del menú i de la barra del mòbil. No s'esborra res: ho pots tornar a activar quan vulguis i la cerca global continua trobant-ho. Es guarda per a tots els aparells.</p>
@@ -317,6 +334,6 @@
     if (k === "vgtreu") { const v = await aj("ajust:vigila"); if (!v) return; v.llista = v.llista.filter(x => x.id !== b.dataset.id); await H.put(v, 1); return pintar() }
   });
   // «cfg-obre» (sessionStorage, el posa Avui → Connexions): obrir directament l'apartat de cfg-sel, també en mòbil
-  window.addEventListener("hub-sec", e => { if (e.detail === "ajustos") { DET = false; try { if (sessionStorage.getItem("cfg-obre")) { sessionStorage.removeItem("cfg-obre"); SEL = localStorage.getItem("cfg-sel") || SEL; DET = true } } catch (er) { } pintar() } }); // en tornar-hi, primer la llista (mòbil)
+  window.addEventListener("hub-sec", e => { if (e.detail === "ajustos") { DET = false; try { if (sessionStorage.getItem("cfg-obre")) { sessionStorage.removeItem("cfg-obre"); SEL = VOL = localStorage.getItem("cfg-sel") || SEL; DET = true } } catch (er) { } pintar() } }); // en tornar-hi, primer la llista (mòbil)
   if (!el.hidden) pintar();
 })();

@@ -222,11 +222,7 @@ input[type=checkbox]{accent-color:var(--tint)}
 .hmenu button:hover,.hmenu button:focus-visible{background:var(--tint);color:var(--tintT)}
 @keyframes menuIn{from{opacity:0;transform:scale(.96) translateY(-4px)}}
 
-/* ---------- 11. Configuració, estil Ajustos del Mac ---------- */
-.cfgi{border-radius:10px;min-height:44px}
-.cfgi.on{background:var(--fill);box-shadow:none}
-.cfgi svg{color:var(--tint)}
-.cfgd .card{border-radius:var(--r-card)}
+/* ---------- 11. Configuració: l'estil (Mac a l'ordinador, iOS a l'iPhone) és tot a index.html, bloc «Configuració (13 des. 2026)» ---------- */
 
 /* ---------- 12. Accessibilitat ---------- */
 @media(prefers-reduced-motion:reduce){
