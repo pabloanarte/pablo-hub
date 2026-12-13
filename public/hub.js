@@ -146,10 +146,11 @@ function show(id, o) {
  else if (!o.dins && !(P && GUIO.some(t => t[0] === id))) P = ""; // anar a qualsevol altra part del hub tanca el projecte obert (dins de «Guió i pla» s'hi queda)
  ACT = id;
  const s = SECTIONS.find(x => x.id === id);
- SECTIONS.forEach(x => { document.getElementById("s-" + x.id).hidden = x.id !== id });
+ // primer la triada del menú (la pastilla comença a lliscar de seguida) i després el contingut; només es toca el que canvia (13 des. 2026)
  const g = grupDe(id);
- nav.querySelectorAll("button[data-g]").forEach(b => b.classList.toggle("on", b.dataset.g === g));
- document.querySelectorAll(".bbar [data-g]").forEach(b => b.classList.toggle("on", b.dataset.g === g));
+ nav.querySelectorAll("button[data-g]").forEach(b => { const on = b.dataset.g === g; if (b.classList.contains("on") !== on) b.classList.toggle("on", on) });
+ document.querySelectorAll(".bbar [data-g]").forEach(b => { const on = b.dataset.g === g; if (b.classList.contains("on") !== on) b.classList.toggle("on", on) });
+ SECTIONS.forEach(x => { const e = document.getElementById("s-" + x.id), am = x.id !== id; if (e.hidden !== am) e.hidden = am });
  document.getElementById("stitle").textContent = s.label; document.getElementById("sdesc").textContent = s.desc;
  try { localStorage.setItem("hub-sec", id); localStorage.setItem("hub-proj", P); localStorage.setItem("hub-pt", PT) } catch (e) {}
  document.body.classList.remove("menu"); window.scrollTo(0, 0);
@@ -257,7 +258,7 @@ document.getElementById("hsh").addEventListener("click", e => {
 async function menuSync() { try { const m = (await H.col("ajust")).find(x => x.id === "ajust:menu"); const l = (m && m.amaga) || []; if (JSON.stringify(l) !== JSON.stringify(AMAGA)) posaAmaga(l) } catch (e) {} }
 let ini = "inicio", iniP = "", iniPT = "resum"; try { ini = localStorage.getItem("hub-sec") || ini; iniP = localStorage.getItem("hub-proj") || ""; iniPT = localStorage.getItem("hub-pt") || "resum" } catch (e) {}
 if (iniP) { P = iniP; PT = iniPT; show(ini, { proj: iniP, dins: true, refresca: false }) } else show(ini, { refresca: false });
-(function carga(i) { if (i >= SECTIONS.length) { contar(); H.onChange(contar); menuSync(); return } const e = document.createElement("script"); e.src = SECTIONS[i].src; e.onload = () => carga(i + 1); e.onerror = () => { SFALL.add(SECTIONS[i].src); if (ACT === SECTIONS[i].id) avisFall(ACT); carga(i + 1) }; document.body.appendChild(e) })(0);
+(function carga(i) { if (i >= SECTIONS.length) { contar(); H.onChange(contar, 1); menuSync(); return } const e = document.createElement("script"); e.src = SECTIONS[i].src; e.onload = () => carga(i + 1); e.onerror = () => { SFALL.add(SECTIONS[i].src); if (ACT === SECTIONS[i].id) avisFall(ACT); carga(i + 1) }; document.body.appendChild(e) })(0);
 
 // Clar o fosc («Sala de muntatge»): segueix el sistema (iPhone, Mac). La lluna el canvia a mà; si el que tries
 // coincideix amb el sistema, torna a seguir-lo. Quan el sistema canvia, mana el sistema. Preferència a mà: localStorage «hub-tema-ma».

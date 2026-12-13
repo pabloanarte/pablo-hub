@@ -38,8 +38,11 @@ window.H = (() => {
     const l = cache[tipo(d)] || []; const i = l.indexOf(d); if (i >= 0) l.splice(i, 1); clearTimeout(tSave[d.id]); delete pendD[d.id]; return api("DELETE", "doc/" + encodeURIComponent(d.id)).then(changed) }
   // cada secció es repinta per separat: si una falla, les altres (i feeSync, llorers…) continuen (12 des. 2026)
   const fallo = e => (window.HUB && HUB.fallo ? HUB.fallo(e) : console.error(e));
-  function changed() { subs.forEach(f => { try { const r = f(); if (r && typeof r.catch === "function") r.catch(fallo) } catch (e) { fallo(e) } }) }
-  const onChange = f => subs.push(f);
+  const crida = l => l.forEach(f => { try { const r = f(); if (r && typeof r.catch === "function") r.catch(fallo) } catch (e) { fallo(e) } });
+  function changed() { crida(subs); crida(fons) }
+  // fons = feines de segon pla (comptadors, llorers, tasques automàtiques…): en canviar de secció no es fan al moment sinó quan s'acaba l'animació (13 des. 2026)
+  const fons = [];
+  const onChange = (f, deFons) => (deFons ? fons : subs).push(f);
   const refrescaContactes = () => { cT = 0; changed() };
   let cT = 0, cC = [];
   async function contactos() { if (Date.now() - cT > 30000) { try { cC = (await api("GET", "all")).contacts; cT = Date.now() } catch (e) { } } return cC }
@@ -166,7 +169,8 @@ window.H = (() => {
   // projecte obert a Projectes (o "-" = sense projecte); serveix per filtrar les seccions d'un projecte
   const pj = () => window.HUBP ? window.HUBP() : "";
   const dePj = d => { const p = pj(); return !p || (p === "-" ? !d.proyecto : d.proyecto === p) };
-  const refresca = () => changed();
+  let tFons = 0;
+  const refresca = () => { crida(subs); clearTimeout(tFons); tFons = setTimeout(() => (window.requestIdleCallback || setTimeout)(() => crida(fons)), 700) };
   async function abrir(tipo, id) { const c = reg[tipo], d = (await col(tipo)).find(x => x.id === id); if (c && d) c.abre(d) }
   // Canviar l'ordre a mà (camp «ord»): arrossegant per la nansa ⠿ o amb ↑ ↓
   let OR = null;

@@ -298,7 +298,7 @@
       if (s > 0 && perFactura(p) && cts(s) !== cts(num(p.fee) > 0 ? num(p.fee) : 0)) { p.fee = s; H.put(p) } }
     Object.keys(VIST).forEach(k => { if (!(k in ara)) delete VIST[k] });
   }
-  H.onChange(() => { clearTimeout(tSinc); tSinc = setTimeout(() => feeSync().catch(() => {}), 800) });
+  H.onChange(() => { clearTimeout(tSinc); tSinc = setTimeout(() => feeSync().catch(() => {}), 800) }, 1);
   feeSync().catch(() => {});
 
   const st = document.createElement("style");

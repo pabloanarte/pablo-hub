@@ -36,7 +36,7 @@
     fila: d => { const nec = (d.necessitats || []).filter(x => !(d.enviat || []).includes(x)); return { t: d.titulo, s: [PS[d.proyecto], d.estado === "Per presentar" && d.limite && "Límit " + H.fecha(d.limite), d.premi || (d.estado !== "Per presentar" && (d.estado === "Sense obrir" ? "Encara no oberta" : d.estado)), d.plataforma, [].concat(d.classe || []).join(", "), d.estado !== "Rebutjat" && d.estado !== "Descartat" && nec.length && "Falta: " + nec.join(", ")].filter(Boolean).join(" · "), c: CE[d.estado] } }
   });
 
-  carregaPS(); H.onChange(carregaPS);
+  carregaPS(); H.onChange(carregaPS, 1);
 
   // Seleccions noves → tasques soles (només festivals, no labs): «Enviar X a F» per al que demanen i encara no s'ha enviat
   // (camp `nec` de la tasca) i «Confirmar assistència i projeccions a F». Data: 21 dies abans del festival (o d'aquí a 7 dies), mai abans d'avui;
@@ -79,7 +79,7 @@
       }
     } catch (e) { } finally { tselOcupat = false; if (tselAltre) { tselAltre = false; setTimeout(tasquesSeleccio, 300) } }
   }
-  tasquesSeleccio(); H.onChange(tasquesSeleccio);
+  tasquesSeleccio(); H.onChange(tasquesSeleccio, 1);
   // Un sol cop: omple la plataforma dels festivals importats abans que existís el camp
   (async () => {
     const aj = await H.col("ajust"); if (aj.some(x => x.id === "ajust:migplat")) return;

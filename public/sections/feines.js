@@ -38,5 +38,5 @@
     const jor = l.filter(d => (d.ini || "").startsWith(any) && d.estado !== "Pressupostat").reduce((a, d) => a + (+d.jornades || 0), 0);
     document.getElementById("fres").innerHTML = `<div class="kpi" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px"><div><b>${eur(pend)}</b><small>Per cobrar</small></div><div><b>${eur(cob)}</b><small>Cobrat el ${any}</small></div><div><b>${jor}</b><small>Jornades el ${any}</small></div></div>`;
   }
-  H.onChange(resum); resum();
+  H.onChange(resum, 1); resum();
 })();

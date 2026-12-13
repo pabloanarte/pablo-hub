@@ -111,6 +111,6 @@ window.LLOR = (() => {
     return (await projectes()).filter(x => x.p.id !== menys && !(cfg[x.p.id] || {}).off).map(x => linia(x, l, cfg)).join("\n");
   }
 
-  H.onChange(sincronitza); setTimeout(sincronitza, 1500);
+  H.onChange(sincronitza, 1); setTimeout(sincronitza, 1500);
   return { SEL, de, items, linies, textDossier, posaDossiers, sincronitza, projectes, linia, filmografia, T, tr, premiat, ANY };
 })();

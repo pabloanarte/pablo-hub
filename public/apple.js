@@ -82,8 +82,22 @@
   }
   let pend = 0;
   const aviat = () => { if (!pend) pend = requestAnimationFrame(() => { pend = 0; totes() }) };
-  new MutationObserver(ms => { if (ms.some(m => !(m.target.classList && m.target.classList.contains("selp")))) aviat() })
-    .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+  // Només es recalcula quan canvia alguna cosa dels menús o de les pestanyes (abans, a qualsevol canvi de la pàgina: el reproductor,
+  // el calendari… i a cada pas es forçava el càlcul de la pàgina sencera; en iPhone feia anar a batzegades el canvi de secció; 13 des. 2026)
+  const MEN = ".bbar,#hubnav,.ptabs,#subnav,#nav";
+  const toca = m => {
+    const t = m.target; if (t.nodeType !== 1 || t.classList.contains("selp")) return false;
+    if (m.type === "attributes") {
+      if (t === document.body) return true; // menu, trtfocus… poden mostrar o amagar el menú
+      if (m.attributeName === "hidden") return !!(t.closest(MEN) || t.querySelector(MEN));
+      if (!t.closest(MEN)) return false;
+      const a = new Set((m.oldValue || "").split(/\s+/)), b = new Set(t.classList); a.delete("pop"); b.delete("pop"); a.delete(""); // el bot de la icona no compta
+      return a.size !== b.size || [...a].some(c => !b.has(c));
+    }
+    return !!(t.closest(MEN) || t.querySelector(MEN) || [...m.addedNodes].some(n => n.nodeType === 1 && (n.matches(MEN) || n.querySelector(MEN))));
+  };
+  new MutationObserver(ms => { if (ms.some(toca)) aviat() })
+    .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "hidden"], attributeOldValue: true });
   addEventListener("resize", () => { for (const k in ULT) delete ULT[k]; document.querySelectorAll(".selp").forEach(p => { p._cur = null }); aviat() });
 
   // ---------- 2. Barra d'eines: vidre només quan hi ha contingut per sota ----------
