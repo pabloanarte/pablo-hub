@@ -5,10 +5,10 @@
 
 /* ---------- 1. Colors del sistema (clar / fosc) ---------- */
 :root{
-  --tint:#0071e3;                 /* color d'accent (blau d'Apple). Per a grafit: #1d1d1f */
+  --tint:#007aff;                 /* color d'accent (blau d'Apple). Per a grafit: #1d1d1f */
   --tintT:#fff;
-  --tintS:rgba(0,113,227,.14);    /* fons suau de l'accent */
-  --ring:0 0 0 4px rgba(0,113,227,.28);
+  --tintS:rgba(0,122,255,.14);    /* fons suau de l'accent */
+  --ring:0 0 0 4px rgba(0,122,255,.28);
   --bg:#f5f5f7; --card:#fff; --ink:#1d1d1f; --ink2:#424245; --mut:#6e6e73;
   --on:#1d1d1f; --onT:#fff;
   --bd:rgba(60,60,67,.13); --sep:rgba(60,60,67,.12);
@@ -69,7 +69,7 @@ label{font-size:var(--f-sub);font-weight:500;color:var(--ink2);letter-spacing:-.
 }
 /* fons de la finestra amb una llum molt suau perquè el vidre tingui alguna cosa a sota */
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(900px 600px at -10% -10%,rgba(0,113,227,.07),transparent 60%),radial-gradient(700px 500px at 110% 110%,rgba(175,82,222,.05),transparent 60%)}
+  background:radial-gradient(900px 600px at -10% -10%,rgba(0,122,255,.07),transparent 60%),radial-gradient(700px 500px at 110% 110%,rgba(175,82,222,.05),transparent 60%)}
 [data-tema="fosc"] body::before{background:radial-gradient(900px 600px at -10% -10%,rgba(10,132,255,.12),transparent 60%),radial-gradient(700px 500px at 110% 110%,rgba(191,90,242,.08),transparent 60%)}
 
 /* elements del menú */
@@ -275,7 +275,7 @@ html[data-accent]:not([data-accent="grafit"]) body::before,html[data-accent="gra
 [data-tema="fosc"] .accw button.on[data-accent="grafit"] i{box-shadow:0 0 0 2px var(--card),0 0 0 4px #8e8e93}
 .accw button.on span{color:var(--ink);font-weight:600}
 /* els documents es queden com paper també en fosc: també les variables noves */
-[data-tema="fosc"] :is(table.gt,table.pdr,table.dsg,.shw,.gantt,.dkcth,.dkw,#dkprev,.sbstage,.anpap,#printzone){--fill:rgba(118,118,128,.12);--fill2:rgba(118,118,128,.08);--sep:rgba(60,60,67,.12);--glass:rgba(250,250,252,.72);--tint:#0071e3;--tintT:#fff;--ring:0 0 0 4px rgba(0,113,227,.28);--red:#ff3b30}
+[data-tema="fosc"] :is(table.gt,table.pdr,table.dsg,.shw,.gantt,.dkcth,.dkw,#dkprev,.sbstage,.anpap,#printzone){--fill:rgba(118,118,128,.12);--fill2:rgba(118,118,128,.08);--sep:rgba(60,60,67,.12);--glass:rgba(250,250,252,.72);--tint:#007aff;--tintT:#fff;--ring:0 0 0 4px rgba(0,122,255,.28);--red:#ff3b30}
 [data-tema="fosc"] .accw button[data-accent="blau"]{--c:#0a84ff}[data-tema="fosc"] .accw button[data-accent="porpra"]{--c:#bf5af2}[data-tema="fosc"] .accw button[data-accent="taronja"]{--c:#ff9f0a}[data-tema="fosc"] .accw button[data-accent="vermell"]{--c:#ff6961}
 /* revisió: arranjaments */
 @media(max-width:700px){#subnav .seg,.segc{display:flex!important;max-width:100%;overflow-x:auto;scrollbar-width:none}#subnav .seg::-webkit-scrollbar{display:none}#subnav .seg .t{flex:none}.accw{gap:10px}.accw button{min-width:50px}}
@@ -403,3 +403,7 @@ html[data-accent="porpra"][data-tema="fosc"]{--tintT:#000}
   .side,#toast,#htoast,.hmenu,.hsel,.sheet .top,.top2{background:var(--card)!important}.hdr.sota{background:var(--bg)}.hplus{background:var(--fill)!important}
 }
 @media(prefers-contrast:more){:root,[data-tema="fosc"]{--lgBg:var(--glass);--lgBgT:var(--card)}}
+
+/* 13 des. 2026 · Blau del sistema d'iOS (#007AFF clar, #0A84FF fosc), com el de les apps d'Apple. Amb el blau, la triada de la barra i del menú va en el blau pur (sense enfosquir ni aclarir). */
+html:not([data-accent]),html[data-accent="blau"]{--tintOn:var(--tint)}
+@media(prefers-contrast:more){html:not([data-accent]),html[data-accent="blau"]{--tintOn:color-mix(in srgb,var(--tint) 80%,#000)}html:not([data-accent])[data-tema="fosc"],html[data-accent="blau"][data-tema="fosc"]{--tintOn:color-mix(in srgb,var(--tint) 75%,#fff)}}

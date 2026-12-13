@@ -158,7 +158,7 @@
 
 
   // ---------- 4. Color d'accent (Configuració → Aspecte). Es desa al hub (ajust:aparenca) i a l'aparell (hub-accent) ----------
-  const ACC = [["blau", "Blau", "#0071e3"], ["grafit", "Grafit", "#1d1d1f"], ["porpra", "Porpra", "#8944ab"], ["taronja", "Taronja", "#e8590c"], ["vermell", "Vermell fosc", "#b3261e"]];
+  const ACC = [["blau", "Blau", "#007aff"], ["grafit", "Grafit", "#1d1d1f"], ["porpra", "Porpra", "#8944ab"], ["taronja", "Taronja", "#e8590c"], ["vermell", "Vermell fosc", "#b3261e"]];
   const actual = () => document.documentElement.dataset.accent || "blau";
   function aplica(a) {
     if (!ACC.some(x => x[0] === a)) a = "blau";
