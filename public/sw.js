@@ -59,6 +59,7 @@ self.addEventListener("fetch", e => {
     if (r.method === "GET" && (p === "/api/all" || p.startsWith("/api/col/"))) return e.respondWith(dades(r, u, x => e.waitUntil(x)));
     if (r.method === "GET" && /^\/api\/archivo\/[^/]+$/.test(p)) return e.respondWith(arxiu(r, e));
     if ((r.method === "PUT" || r.method === "DELETE") && p.startsWith("/api/doc/")) return e.respondWith(escriu(r, decodeURIComponent(p.slice(9)), e));
+    if (r.method === "POST" && (p === "/api/archivo" || p === "/api/drive/puja")) return; // pujades: directes a la xarxa, així la pàgina veu el progrés (barra de baix)
     return e.respondWith(fetch(r).catch(() => senseXarxa()));
   }
   if (r.method !== "GET") return;

@@ -2,8 +2,47 @@
 // Una sección nueva normalmente solo necesita H.coleccion({...}) con su lista de campos.
 window.H = (() => {
   const E = s => String(s ?? "").replace(/[&<>"]/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
-  const api = (m, p, b) => fetch("/api/" + p, { method: m, headers: { "content-type": b instanceof Blob ? (b.type || "application/octet-stream") : "application/json" }, body: b === undefined ? undefined : b instanceof Blob ? b : JSON.stringify(b) })
-    .then(async r => { if (r.status === 401) { location.reload(); throw 0 } const d = await r.json().catch(() => ({})); if (!r.ok) throw d; return d });
+  // Pujades grans (arxius o JSON de més de 300 KB): amb XMLHttpRequest per veure el progrés a la barra de baix (PUJ)
+  const api = (m, p, b) => {
+    const blob = b instanceof Blob, cos = b === undefined ? undefined : blob ? b : JSON.stringify(b), mida = cos == null ? 0 : blob ? cos.size : cos.length, ct = blob ? (b.type || "application/octet-stream") : "application/json";
+    if (mida > 300 * 1024 && m !== "GET") return apiXHR(m, p, cos, ct, mida, blob ? decodeURIComponent((p.match(/[?&]nombre=([^&]*)/) || [])[1] || b.name || "") : (b && (b.nom || b.nombre)) || "");
+    return fetch("/api/" + p, { method: m, headers: { "content-type": ct }, body: cos })
+      .then(async r => { if (r.status === 401) { location.reload(); throw 0 } const d = await r.json().catch(() => ({})); if (!r.ok) throw d; return d });
+  };
+  const PUJ = (() => {
+    const l = new Map(); let el = null, tAmaga = 0;
+    const fmt = n => n >= 1048576 ? (n / 1048576).toFixed(n >= 10485760 ? 0 : 1).replace(".", ",") + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+    const temps = s => s < 60 ? Math.max(1, Math.round(s)) + " s" : Math.floor(s / 60) + " min " + String(Math.round(s % 60)).padStart(2, "0") + " s";
+    function pinta() {
+      const vius = [...l.values()].filter(x => !x.fet);
+      if (!vius.length) { clearTimeout(tAmaga); tAmaga = setTimeout(() => { if (el && ![...l.values()].some(x => !x.fet)) { el.classList.remove("on"); l.clear() } }, 700); if (el) { el.querySelector("i").style.width = "100%"; el.querySelector("span").textContent = "Pujat" } return }
+      if (!vius.some(x => Date.now() - x.t0 > 350)) return; // les ràpides no la mostren
+      if (!el) { el = document.createElement("div"); el.id = "hpuj"; el.setAttribute("role", "status"); el.innerHTML = `<span></span><b><i></i></b>`; document.body.appendChild(el) }
+      clearTimeout(tAmaga);
+      const tot = vius.reduce((a, x) => a + x.tot, 0), fet = vius.reduce((a, x) => a + x.fet0, 0), pc = tot ? fet / tot : 0, t = Math.min(...vius.map(x => x.t0)), seg = (Date.now() - t) / 1000, vel = fet / Math.max(.3, seg), queda = vel > 0 ? (tot - fet) / vel : 0;
+      const nom = vius.length > 1 ? vius.length + " arxius" : "«" + (vius[0].nom || "arxiu").replace(/^(.{28}).+(\.\w+)$/, "$1…$2") + "»";
+      el.querySelector("span").textContent = `Pujant ${nom} · ${Math.floor(pc * 100)} % · ${fmt(fet)} de ${fmt(tot)}${pc < .99 && seg > 1.5 && fet > 0 ? " · queden " + temps(queda) : pc >= .99 ? " · acabant…" : ""}`;
+      el.querySelector("i").style.width = (pc * 100).toFixed(1) + "%"; el.classList.add("on");
+    }
+    return { nou(nom, tot) { const k = Symbol(); l.set(k, { nom, tot, fet0: 0, t0: Date.now() }); setTimeout(pinta, 360); return { prog(n) { const x = l.get(k); if (x) { x.fet0 = n; pinta() } }, fi() { const x = l.get(k); if (x) { x.fet = 1; x.fet0 = x.tot } pinta() } } } };
+  })();
+  function apiXHR(m, p, cos, ct, mida, nom) {
+    return new Promise((ok, ko) => {
+      const x = new XMLHttpRequest(), pr = PUJ.nou(nom, mida);
+      x.open(m, "/api/" + p); x.setRequestHeader("content-type", ct);
+      x.upload.onprogress = e => pr.prog(e.loaded);
+      x.onload = () => { pr.fi(); if (x.status === 401) { location.reload(); return ko(0) } let d = {}; try { d = JSON.parse(x.responseText || "{}") } catch (e) { } (x.status >= 200 && x.status < 300 ? ok : ko)(d) };
+      x.onerror = () => { pr.fi(); ko({ error: "Sense connexió", offline: 1 }) };
+      x.onabort = () => { pr.fi(); ko({ error: "Cancel·lat" }) };
+      x.send(cos);
+    });
+  }
+  const pujCss = document.createElement("style");
+  pujCss.textContent = `#hpuj{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,12px);opacity:0;pointer-events:none;z-index:9500;min-width:240px;max-width:min(460px,calc(100vw - 32px));padding:9px 14px 10px;border-radius:14px;background:var(--lgBgT,rgba(30,30,32,.86));color:var(--ink,#fff);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:var(--lgSh,0 0 0 .5px rgba(255,255,255,.2)),0 8px 28px rgba(0,0,0,.18);font-size:12px;font-weight:500;transition:opacity .25s,transform .3s cubic-bezier(.2,.9,.3,1)}
+  #hpuj.on{opacity:1;transform:translate(-50%,0)}#hpuj span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  #hpuj b{display:block;height:4px;border-radius:2px;background:var(--fill,rgba(127,127,127,.25));margin-top:7px;overflow:hidden}#hpuj i{display:block;height:100%;width:0;border-radius:2px;background:var(--tint,#007aff);transition:width .2s}
+  @media(max-width:760px){#hpuj{bottom:calc(96px + env(safe-area-inset-bottom))}}`;
+  document.head.appendChild(pujCss);
   const iso = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   const today = () => iso(new Date());
   const addDays = (s, n) => { const d = new Date(s + "T12:00"); d.setDate(d.getDate() + n); return iso(d) };
