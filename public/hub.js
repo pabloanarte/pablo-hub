@@ -20,6 +20,7 @@ const I = {
  feines: "M3 8h18v12H3z M8 8V5h8v3 M3 13h18",
  ajustos: "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M4.9 4.9l2.1 2.1 M17 17l2.1 2.1 M4.9 19.1L7 17 M17 7l2.1-2.1",
  perfil: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M6.5 18c1.2-2 3.2-3 5.5-3s4.3 1 5.5 3",
+ localitzacions: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z M12 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
  web: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3c3.5 3.5 3.5 14.5 0 18 M12 3c-3.5 3.5-3.5 14.5 0 18"
 };
 // Seccions internes (cada una pinta la seva <section>). El menú no les mostra totes: les agrupa a GRUPS.
@@ -52,6 +53,7 @@ const SECTIONS = [
  {id:"comptes",label:"Diners",desc:"Despeses, ingressos, despeses fixes i límits",src:"sections/comptes.js"},
  {id:"pressupost",label:"Pressupost",desc:"Partides, despesa real i finançament del projecte",src:"sections/pressupost.js"},
  {id:"brainstorm",label:"Brainstorm",desc:"Idees, notes i enllaços",src:"sections/brainstorm.js"},
+ {id:"localitzacions",label:"Localitzacions",desc:"Llocs de Google Maps i Apple Maps amb fotos, vinculats al guió tècnic i al pla de rodatge",src:"sections/localitzacions.js"},
  {id:"perfil",label:"El meu perfil",desc:"Dades, xarxes, biofilmografia i CV",src:"sections/perfil.js"},
  {id:"web",label:"pabloanarte.com",desc:"La meva web",src:"sections/web.js"},
  {id:"ajustos",label:"Configuració",desc:"Connexions, avisos, factures, iPhone i còpies",src:"sections/ajustos.js"}
@@ -61,6 +63,7 @@ const GRUPS = [
  {id:"avui",label:"Avui",ic:"inicio",tabs:[["inicio","Avui"]],amag:["tareas"]},
  {id:"gent",label:"Gent",ic:"contactos",tabs:[["contactos","Contactes"],["persones","Equip i repartiment"],["reuniones","Reunions"]]},
  {id:"projectes",label:"Projectes",ic:"proyectos",tabs:[["proyectos","Projectes"],["festivales","Festivals"],["decks","Dossiers"],["referencies","Referències"]]},
+ {id:"localitzacions",label:"Localitzacions",ic:"localitzacions",tabs:[["localitzacions","Localitzacions"]]},
  {id:"brainstorm",label:"Brainstorm",ic:"brainstorm",tabs:[["brainstorm","Brainstorm"]]},
  {id:"correu",label:"Correu",ic:"correu",tabs:[["correu","Correu"]]},
  {id:"docencia",label:"Docència",ic:"docencia",tabs:[["docencia","Docència"]]},
@@ -195,7 +198,7 @@ document.body.addEventListener("click", e => { if (document.body.classList.conta
   if (k === "tasca") {
    document.getElementById("qaf").hidden = false; document.getElementById("qat").focus();
    // projecte: es pot triar i es detecta sol pel text (H.projecteDe)
-   const ps = (await H.col("proyecto")).filter(H.meu).sort((a, b) => (a.titulo || "").localeCompare(b.titulo || "")), sel = document.getElementById("qap"); let tocat = false;
+   const ps = (await H.col("proyecto")).sort((a, b) => (H.meu(b) - H.meu(a)) || (a.titulo || "").localeCompare(b.titulo || "")), sel = document.getElementById("qap"); let tocat = false;
    sel.innerHTML = `<option value="">Sense projecte</option>` + ps.map(p => `<option value="${H.E(p.id)}">${H.E(p.titulo || "Sense títol")}</option>`).join("");
    sel.onchange = () => { tocat = true; document.getElementById("qah").textContent = "" };
    document.getElementById("qat").oninput = e => { if (tocat) return; const p = H.projecteDe(ps, e.target.value); sel.value = p ? p.id : ""; document.getElementById("qah").textContent = p ? `S'afegirà a ${p.titulo}` : "" };
@@ -231,11 +234,11 @@ async function contar() {
 document.getElementById("gq").addEventListener("keydown", async e => {
  if (e.key !== "Enter" || !e.target.value.trim()) return;
  const q = e.target.value.trim().toLowerCase(), E = H.E, txt = d => H.valors(d).toLowerCase();
- const T = [["proyecto", "Projectes"], ["reunion", "Reunions"], ["tarea", "Tasques"], ["convocatoria", "Festivals"], ["idea", "Brainstorm"], ["pre", "Preproducció"], ["post", "Postproducció"], ["gt", "Guions tècnics", "guiones"], ["sb", "Storyboards", "storyboard"], ["pdr", "Plans de rodatge", "planes"], ["persona", "Equip i repartiment"], ["ref", "Referències"], ["feina", "Diners"], ["desg", "Desglossament", "desglossament"], ["curs", "Cursos"], ["visionat", "Visionats"]];
+ const T = [["proyecto", "Projectes"], ["reunion", "Reunions"], ["tarea", "Tasques"], ["convocatoria", "Festivals"], ["idea", "Brainstorm"], ["pre", "Preproducció"], ["post", "Postproducció"], ["gt", "Guions tècnics", "guiones"], ["sb", "Storyboards", "storyboard"], ["pdr", "Plans de rodatge", "planes"], ["persona", "Equip i repartiment"], ["ref", "Referències"], ["loc", "Localitzacions"], ["feina", "Diners"], ["desg", "Desglossament", "desglossament"], ["curs", "Cursos"], ["visionat", "Visionats"]];
  const ls = await Promise.all(T.map(([t]) => H.col(t))), cs = await H.contactos();
  const data = (t, d) => t === "convocatoria" ? (d.limite ? "Límit " + H.fecha(d.limite) : "") : t === "pre" || t === "post" ? H.fecha(d.ini) : t === "pdr" ? (d.dias && d.dias[0] && d.dias[0].fecha ? H.fecha(d.dias[0].fecha) : "") : d.fecha ? H.fecha(d.fecha) : "";
  let h = `<h2 style="margin-top:0">Resultats de «${E(q)}»</h2>`, n = 0;
- T.forEach(([t, l], i) => { const m = ls[i].filter(d => txt(d).includes(q)); n += m.length; if (m.length) h += `<h2>${l} <span>${m.length}</span></h2>` + m.map(d => `<div class="r" data-k="gq" data-t="${t}" data-id="${d.id}"><div class="g"><b>${E(d.titulo || "Sense títol")}</b><small>${E(data(t, d))}</small></div></div>`).join("") });
+ T.forEach(([t, l], i) => { const m = ls[i].filter(d => txt(d).includes(q)); n += m.length; if (m.length) h += `<h2>${l} <span>${m.length}</span></h2>` + m.map(d => `<div class="r" data-k="gq" data-t="${t}" data-id="${d.id}"><div class="g"><b>${E(d.titulo || d.nom || "Sense títol")}</b><small>${E(data(t, d))}</small></div></div>`).join("") });
  const mc = cs.filter(c => txt(c).includes(q)); n += mc.length;
  if (mc.length) h += `<h2>Contactes <span>${mc.length}</span></h2>` + mc.map(c => `<div class="r" data-k="gc" data-id="${c.id}"><div class="g"><b>${E(c.nombre)}</b><small>${E([c.persona, c.tipo, c.estado].filter(Boolean).join(" · "))}</small></div></div>`).join("");
  H.sheet(n ? h : h + `<p class="em">No s'ha trobat res.</p>`);
@@ -251,6 +254,7 @@ document.getElementById("hsh").addEventListener("click", e => {
  if (t === "desg") { show("desglossament", { proj: "" }); return window.DESG && DESG.obre(id) }
  if (t === "pre" || t === "post") { show(t === "pre" ? "preproduccion" : "postproduccion"); return window.CronoAbrir && CronoAbrir[t] && CronoAbrir[t](id) }
  if (t === "ref") { show("referencies", { proj: "" }); return }
+ if (t === "loc") { show("localitzacions", { proj: "" }); return window.LOC && LOC.fitxa(id) }
  t === "tarea" ? H.abrirTarea(id) : H.abrir(t, id);
 });
 

@@ -9,7 +9,9 @@
   ];
   const BANDAS = { set: "SET", proceso: "PROCÉS", comida: "DINAR", wrap: "WRAP" };
   const DEF_ESC = "GPG 45, PG 40, PS 35, PA 30, PM 30, PMC 25, PP 20, PPP 15, PD 15";
-  let doc = null, dia = 0;
+  let doc = null, dia = 0, GTS = [];
+  // localització d'una banda de SET (la triada o la dels plans del GT que té a sota)
+  const lset = (f, d) => LOC.setLoc(f, d || doc.dias.find(j => j.filas.includes(f)) || D(), doc, GTS);
   const save = () => H.put(doc);
   const D = () => doc.dias[dia];
 
@@ -88,8 +90,9 @@
   }
 
   // ---------- editor ----------
-  async function abrir(id) { ++ver; doc = (await H.col("pdr")).find(x => x.id === id); dia = 0; if (doc) pintar() }
+  async function abrir(id) { ++ver; doc = (await H.col("pdr")).find(x => x.id === id); dia = 0; if (!doc) return; try { [GTS] = await Promise.all([H.col("gt"), LOC.carrega()]) } catch (e) { } pintar() }
   function pintar() {
+    if (!GTS.length && doc && doc.gt) H.col("gt").then(l => { if (l.length && !GTS.length && doc) { GTS = l; pintar() } }).catch(() => { });
     const d = D(), hs = horas(d), bl = bloques(d, hs), pl = d.filas.filter(f => f.tipo === "plano"), n = COLS.length + 3;
     const fin = hs.length ? hs.at(-1).fin : aMin(d.ready);
     el.innerHTML = `<div class="bar tb"><button class="b2" data-k="volver">← Plans de rodatge</button><input data-d="titulo" value="${E(doc.titulo || "")}" placeholder="Títol" style="max-width:300px;font-weight:700"><input data-d="ad" value="${E(doc.ad || "")}" placeholder="AD i telèfon" style="max-width:240px"><label class="hj" title="Hores de rodatge per jornada: el resum es posa en vermell si una jornada en passa"><input data-d="horas" type="number" min="1" step="0.5" value="${E(doc.horas || "")}" placeholder="10" style="width:72px">h per jornada</label></div>
@@ -97,6 +100,7 @@
       <div class="tabs">${doc.dias.map((x, i) => { const n = x.filas.filter(f => f.tipo === "plano").length; return `<button class="t ${i === dia ? "on" : ""}" data-k="dia" data-i="${i}">Jornada ${i + 1}<small>${x.fecha ? " " + H.fecha(x.fecha) : ""}</small><small class="n">${n} ${n === 1 ? "pla" : "plans"}${x.lugar ? " · " + E(x.lugar.split(",")[0]) : ""}</small></button>` }).join("")}<button class="t" data-k="adddia">+ Jornada</button></div>
       <div class="dhead2"><div><label>Data</label><input type="date" data-j="fecha" value="${E(d.fecha || "")}"></div><div><label>Ready to shoot</label><input type="time" data-j="ready" value="${E(d.ready || "09:00")}"></div>
       <div><label>Localització / adreça</label><input data-j="lugar" value="${E(d.lugar || "")}"></div><div><label>Citacions (una per línia)</label><textarea data-j="calls" rows="${Math.max(1, (d.calls || "").split("\n").length)}">${E(d.calls || "")}</textarea></div></div>
+      ${(() => { const ls = [...new Set(d.filas.filter(f => f.tipo === "set").map(f => lset(f, d)).filter(Boolean))].map(LOC.get).filter(Boolean); return ls.length ? `<div class="pdlocs"><span class="em" style="margin:0">Localitzacions</span>${ls.map(l => `<button class="lcbt" data-k="lfitxa" data-id="${l.id}" title="${E(l.adreca || "")}">${LOC.chip(l.id)}</button><a class="pdlm" href="${E(LOC.gmaps(l))}" target="_blank" rel="noopener" title="Obrir a Google Maps">Maps ↗</a>`).join("")}</div>` : "" })()}
       ${resum(d, pl, fin)}
       <div class="shw"><table class="gt pdr" style="table-layout:fixed;width:${70 + 96 + 92 + COLS.reduce((x, c) => x + c.w, 0) + 80}px"><colgroup><col style="width:70px"><col style="width:96px"><col style="width:92px">${COLS.map(c => `<col style="width:${c.w}px">`).join("")}<col style="width:80px"></colgroup><thead><tr><th></th><th>Horari</th><th>Hora</th>${COLS.map(c => `<th>${c.l}</th>`).join("")}<th></th></tr></thead><tbody>` +
       d.filas.map((f, i) => {
@@ -104,7 +108,7 @@
         const acc = `<td class="acc"><select data-k="mover" data-i="${i}" title="Moure a una altra jornada"><option>→</option>${doc.dias.map((x, j) => j === dia ? "" : `<option value="${j}">J${j + 1}</option>`).join("")}</select><button data-k="del" data-i="${i}" title="Esborrar">×</button></td>`;
         if (f.tipo !== "plano") {
           const c = BANDA[f.tipo] || "#eee", dur = ["proceso", "comida"].includes(f.tipo);
-          return `<tr class="pr band" data-i="${i}" style="background:${c};${f.tipo === "wrap" ? "color:#fff" : ""}">${mano}<td colspan="2" class="hora">${f.tipo === "set" ? "" : aHora(h.ini) + (dur ? " – " + aHora(h.fin) : "")}</td><td colspan="${COLS.length - 2}"><input class="cel bt" data-i="${i}" data-f="texto" value="${E(f.texto || "")}" placeholder="${BANDAS[f.tipo]}" style="${f.tipo === "set" ? "text-align:center;font-weight:700" : "font-weight:600"}"></td><td>${dur ? `<input class="cel" data-i="${i}" data-f="dur" value="${E(f.dur || "")}" style="text-align:center">` : ""}</td><td><input class="cel" data-i="${i}" data-f="fija" value="${E(f.fija || "")}" placeholder="hora fixa" title="Hora fixa (opcional)" style="font-size:11px"></td>${acc}</tr>`;
+          return `<tr class="pr band" data-i="${i}" style="background:${c};${f.tipo === "wrap" ? "color:#fff" : ""}">${mano}<td colspan="2" class="hora">${f.tipo === "set" ? "" : aHora(h.ini) + (dur ? " – " + aHora(h.fin) : "")}</td><td colspan="${COLS.length - 2}">${f.tipo === "set" ? `<div class="pdset">` : ""}<input class="cel bt" data-i="${i}" data-f="texto" value="${E(f.texto || "")}" placeholder="${BANDAS[f.tipo]}" style="${f.tipo === "set" ? "text-align:center;font-weight:700" : "font-weight:600"}">${f.tipo === "set" ? `<button class="lcbt" data-k="sloc" data-i="${i}" title="${f.loc ? "Localització del set" : lset(f, d) ? "Ve del guió tècnic (clica per canviar-la)" : "Vincular una localització"}">${LOC.chip(lset(f, d), "📍 Localització", !f.loc)}</button></div>` : ""}</td><td>${dur ? `<input class="cel" data-i="${i}" data-f="dur" value="${E(f.dur || "")}" style="text-align:center">` : ""}</td><td><input class="cel" data-i="${i}" data-f="fija" value="${E(f.fija || "")}" placeholder="hora fixa" title="Hora fixa (opcional)" style="font-size:11px"></td>${acc}</tr>`;
         }
         const b = bl[i];
         return `<tr class="pr" data-i="${i}" style="${f.color ? "background:" + FILA[f.color] : ""}${f.rodado ? ";opacity:.45" : ""}">${mano}${b ? `<td class="blk" rowspan="${b.n}">${aHora(b.ini)} – ${aHora(b.fin)}</td>` : ""}<td class="hora">${aHora(h.ini)}–${aHora(h.fin)}</td>` +
@@ -128,6 +132,8 @@
   // ---------- eventos ----------
   el.addEventListener("click", async e => {
     const b = e.target.closest("[data-k]"); if (!b) return; const k = b.dataset.k, i = +b.dataset.i;
+    if (k === "lfitxa") return LOC.fitxa(b.dataset.id, () => doc && pintar());
+    if (k === "sloc" && doc) { const f = D().filas[i], her = !f.loc && lset(f), v = await LOC.tria({ actual: f.loc, proj: doc.proyecto, hered: her && LOC.nom(her), titol: "Localització d'aquest set" }); if (v === null) return; v ? f.loc = v : delete f.loc; if (v && !f.texto) f.texto = LOC.nom(v).toUpperCase(); save(); return refresca() }
     if (k === "desdegt") return generar((await H.col("gt"))[0]?.id);
     if (k === "vacio") { const d = { id: H.uid("pdr"), titulo: "", proyecto: H.pj() === "-" ? "" : H.pj(), dias: [{ id: uid(), fecha: H.today(), ready: "09:00", calls: "08:00 Crew call", filas: [{ id: uid(), tipo: "set", texto: "" }, { id: uid(), tipo: "plano", dur: 30 }, { id: uid(), tipo: "wrap", texto: "WRAP" }] }] }; await H.put(d, 1); doc = d; dia = 0; return pintar() }
     if (k === "abre") return abrir(b.dataset.id);
@@ -206,7 +212,7 @@
   const lb = c => R.t("p_" + c.k, R.t("c_" + c.k, c.l));
   const DEFS = ["COMIDA", "DINAR", "LUNCH", "WRAP", "PROCESO", "PROCÉS", "PROCESS", ""];
   const gen = t => R.tv(String(t || "").replace(" (continuació)", "")) + (String(t || "").includes("(continuació)") ? " " + R.tv("(continuació)") : "");
-  const txt = f => f.tipo === "set" ? R.t("set") + ": " + gen(f.texto) : DEFS.includes(String(f.texto || "").toUpperCase()) ? R.t(f.tipo) : gen(f.texto);
+  const txt = f => f.tipo === "set" ? R.t("set") + ": " + gen(f.texto) + (() => { const l = LOC.get(lset(f)); return l ? " · " + [l.nom && l.nom.toUpperCase() !== String(f.texto || "").toUpperCase() ? l.nom : "", l.adreca].filter(Boolean).join(", ") : "" })().replace(/ · $/, "") : DEFS.includes(String(f.texto || "").toUpperCase()) ? R.t(f.tipo) : gen(f.texto);
   const cab = (d, i) => [doc.titulo ? doc.titulo.toUpperCase() : R.t("pdr"), `${d.fecha ? new Date(d.fecha + "T12:00").toLocaleDateString(R.loc()) + " · " : ""}${R.t("jornada")} ${i + 1}/${doc.dias.length}${d.lugar ? " · " + d.lugar : ""}`];
   const hb = (f, h) => f.tipo === "set" ? "" : aHora(h.ini) + (["proceso", "comida"].includes(f.tipo) ? " – " + aHora(h.fin) : "") + " · ";
   function exportarPDF() {

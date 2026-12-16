@@ -7,11 +7,11 @@
     { k: "angulo", l: "Ang. vertical", w: 112, dl: "dl-av" }, { k: "posicion", l: "Ang. horitzontal", w: 124, dl: "dl-ah" }, { k: "mov", l: "Moviment", w: 104 },
     { k: "soporte", l: "Suport", w: 90 }, { k: "lente", l: "Òptica", w: 64 }, { k: "sonido", l: "So", w: 74 }, { k: "fps", l: "FPS", w: 50 },
     { k: "desc", l: "Descripció", w: 230 }, { k: "accion", l: "Acció / diàleg", w: 210 }, { k: "notas", l: "Notes", w: 160 },
-    { k: "set", l: "Set", w: 110 }, { k: "dur", l: "Min. rodatge", w: 64 }, { k: "img", l: "Imatge", w: 140, t: "img" }
+    { k: "set", l: "Set", w: 110 }, { k: "loc", l: "Localització", w: 150, t: "loc" }, { k: "dur", l: "Min. rodatge", w: 64 }, { k: "img", l: "Imatge", w: 140, t: "img" }
   ];
   const AMB_MIN = ["Videoclip", "Publicitat"]; // tipus de projecte que mostren "Min. rodatge" per defecte
   let doc = null;
-  const totes = () => { const o = (doc.cols || []).filter(k => BASE.some(c => c.k === k) || (doc.custom || {})[k]); BASE.forEach(c => { if (!o.includes(c.k)) o.push(c.k) }); Object.keys(doc.custom || {}).forEach(k => { if (!o.includes(k)) o.push(k) }); return o.map(k => BASE.find(c => c.k === k) || { k, l: doc.custom[k], w: (doc.customW || {})[k] || 150 }) };
+  const totes = () => { const o = (doc.cols || []).filter(k => BASE.some(c => c.k === k) || (doc.custom || {})[k]); BASE.forEach((c, i) => { if (o.includes(c.k)) return; const a = i && o.indexOf(BASE[i - 1].k); a >= 0 && i ? o.splice(a + 1, 0, c.k) : o.push(c.k) }); Object.keys(doc.custom || {}).forEach(k => { if (!o.includes(k)) o.push(k) }); return o.map(k => BASE.find(c => c.k === k) || { k, l: doc.custom[k], w: (doc.customW || {})[k] || 150 }) };
   const vis = () => totes().filter(c => !(doc.ocultas || []).includes(c.k));
   // Columnes per defecte: les desades com a predeterminades o, si no, totes menys FPS (i Min. rodatge si el projecte no és videoclip ni publicitat)
   async function perDefecte(d) {
@@ -36,10 +36,11 @@
   }
 
   // ---------- editor ----------
-  async function abrir(id) { ++ver; doc = (await H.col("gt")).find(x => x.id === id); if (!doc) return; if (!doc.ocultas || !doc.cols) { await perDefecte(doc); save() } pintar() }
+  async function abrir(id) { ++ver; doc = (await H.col("gt")).find(x => x.id === id); if (!doc) return; await LOC.carrega().catch(() => { }); if (!doc.ocultas || !doc.cols) { await perDefecte(doc); save() } pintar() }
   function celda(c, p, ei, pi) {
     const d = `data-e="${ei}" data-p="${pi}" data-f="${c.k}"`;
     if (c.t === "img") return `<td class="ci" ${d}>${p.img ? `<div class="thumb"><img src="${R.imgUrl(p.img)}" data-k="ver" alt=""><button data-k="qimg" ${d} title="Treure">×</button></div>` : `<label class="addimg">＋ imatge<input type="file" accept="image/*" data-k="img" ${d} hidden></label>`}</td>`;
+    if (c.t === "loc") { const e = doc.escenas[ei]; return `<td class="cloc"><button class="lcbt" data-k="ploc" data-e="${ei}" data-p="${pi}" title="${p.loc ? "Localització d'aquest pla" : e.loc ? "La de l'escena (clica per canviar-la només en aquest pla)" : "Vincular una localització"}">${LOC.chip(p.loc || e.loc, "＋", !p.loc)}</button></td>` }
     if (c.t === "escala") return `<td class="esct"><input class="cel esc" list="dl-esc" value="${E(p.escala || "")}" ${d} style="${pastilla(p.escala)}" placeholder="—"></td>`;
     if (c.dl) return `<td><input class="cel" list="${c.dl}" ${d} value="${E(p[c.k] || "")}"></td>`;
     return `<td><textarea class="cel" rows="1" ${d}>${E(p[c.k] || "")}</textarea></td>`;
@@ -88,7 +89,7 @@
       doc.escenas.map((e, ei) => `<tr class="eh" data-e="${ei}" style="--c:${e.color || BANDA.escena}"><td colspan="${cs.length + 2}"><div class="ehd">
         <span class="hd" draggable="true" data-dragesc="${ei}">⋮⋮</span><i class="scol" data-k="cesc" data-e="${ei}" title="Canviar el color de l'escena"></i><b class="num">ESC</b><input data-se="${ei}" data-f="num" value="${E(e.num || "")}" style="width:46px;font-weight:700">
         <select data-se="${ei}" data-f="intext">${["", "INT", "EXT", "INT/EXT"].map(o => `<option ${o === (e.intext || "") ? "selected" : ""}>${o}</option>`).join("")}</select>
-        <input data-se="${ei}" data-f="lugar" value="${E(e.lugar || "")}" placeholder="Lloc / set" style="width:200px"><input data-se="${ei}" data-f="momento" list="dl-mom" value="${E(e.momento || "")}" placeholder="Dia / nit" style="width:110px">
+        <input data-se="${ei}" data-f="lugar" value="${E(e.lugar || "")}" placeholder="Lloc / set" style="width:200px"><button class="lcbt" data-k="eloc" data-e="${ei}" title="Localització de l'escena (base de dades de Localitzacions)">${LOC.chip(e.loc, "📍 Localització")}</button><input data-se="${ei}" data-f="momento" list="dl-mom" value="${E(e.momento || "")}" placeholder="Dia / nit" style="width:110px">
         <input data-se="${ei}" data-f="paginas" value="${E(e.paginas || "")}" placeholder="Pàg." style="width:64px"><input data-se="${ei}" data-f="sinopsis" value="${E(e.sinopsis || "")}" placeholder="Sinopsi de l'escena" style="flex:1;min-width:160px">
         <small class="meta">${e.planos.filter(p => p.ok).length ? e.planos.filter(p => p.ok).length + "/" : ""}${e.planos.length} ${e.planos.length === 1 ? "pla" : "plans"}${minTot(e.planos) ? " · " + minTot(e.planos) + " min" : ""}</small>
         <button class="x" data-k="delesc" data-e="${ei}" title="Esborrar escena">×</button></div></td></tr>` +
@@ -109,6 +110,8 @@
     const b = e.target.closest("[data-k]"); if (!b) return; const k = b.dataset.k, ei = +b.dataset.e, pi = +b.dataset.p;
     if (k === "nuevo") { const d = { id: H.uid("gt"), titulo: "", proyecto: H.pj() === "-" ? "" : H.pj(), escenas: [{ id: uid(), num: "1", intext: "INT", lugar: "", planos: [] }] }; d.escenas[0].planos.push(nuevoPlano(d.escenas[0])); await perDefecte(d); await H.put(d, 1); doc = d; pintar(); el.querySelector(".tt").focus(); return }
     if (k === "abre") return abrir(b.dataset.id);
+    if (k === "eloc" && doc) { const es = doc.escenas[ei], v = await LOC.tria({ actual: es.loc, proj: doc.proyecto, titol: `Localització de l'escena ${es.num || ""}` }); if (v === null) return; v ? es.loc = v : delete es.loc; save(); return pintar() }
+    if (k === "ploc" && doc) { const es = doc.escenas[ei], p = es.planos[pi], v = await LOC.tria({ actual: p.loc, proj: doc.proyecto, hered: es.loc && LOC.nom(es.loc), titol: `Localització del pla ${p.num || ""}` }); if (v === null) return; v && v !== es.loc ? p.loc = v : delete p.loc; save(); return pintar() }
     if (k === "importar") return IMP.dialeg("gt", async escenes => { const d = { id: H.uid("gt"), titulo: "Guió importat", proyecto: H.pj() === "-" ? "" : H.pj(), escenas: escenes }; await perDefecte(d); if (escenes.some(e => e.planos.some(p => p.dur))) d.ocultas = d.ocultas.filter(x => x !== "dur"); if (escenes.some(e => e.planos.some(p => p.img))) d.ocultas = d.ocultas.filter(x => x !== "img"); await H.put(d, 1); doc = d; pintar(); H.toast(escenes.reduce((a, e) => a + e.planos.length, 0) + " plans importats"); const t = el.querySelector(".tt"); t && (t.focus(), t.select()) });
     if (!doc) return;
     if (k === "gtnous" || k === "gtcap" || k === "gtrevisat") return aplicaAvis(k);
@@ -204,7 +207,7 @@
     const cs = vis();
     R.pdf(`<div class="pz"><h1>${E(doc.titulo || R.t("gt"))}</h1><p>${E([R.t("gt"), doc.version].filter(Boolean).join(" · "))}</p><table><tbody>` +
       doc.escenas.map(e => `<tr><td colspan="${cs.length}" class="band" style="background:${e.color || BANDA.escena};color:#fff">${E(banda(e))}</td></tr><tr>${cs.map(c => `<th>${E(lb(c))}</th>`).join("")}</tr>` +
-        e.planos.map(p => `<tr style="${p.color ? "background:" + FILA[p.color] : ""}">${cs.map(c => c.t === "img" ? `<td>${p.img ? `<img src="${R.imgUrl(p.img)}">` : ""}</td>` : c.t === "escala" ? `<td style="background:${p.escala ? escColor(p.escala) : ""};color:${p.escala ? "#fff" : ""};font-weight:700">${E(R.escX(p.escala))}</td>` : `<td>${E(p[c.k] || "")}</td>`).join("")}</tr>`).join("")).join("") + `</tbody></table></div>`);
+        e.planos.map(p => `<tr style="${p.color ? "background:" + FILA[p.color] : ""}">${cs.map(c => c.t === "img" ? `<td>${p.img ? `<img src="${R.imgUrl(p.img)}">` : ""}</td>` : c.t === "loc" ? `<td>${E(LOC.nom(p.loc || e.loc))}</td>` : c.t === "escala" ? `<td style="background:${p.escala ? escColor(p.escala) : ""};color:${p.escala ? "#fff" : ""};font-weight:700">${E(R.escX(p.escala))}</td>` : `<td>${E(p[c.k] || "")}</td>`).join("")}</tr>`).join("")).join("") + `</tbody></table></div>`);
   }
   function exportarExcel() {
     const cs = vis(), ie = cs.findIndex(c => c.t === "escala"), ii = cs.findIndex(c => c.t === "img");
@@ -212,7 +215,7 @@
       nombre: R.t("gt"), titulo: R.t("gt") + " · " + (doc.titulo || "").toUpperCase(), sub: doc.version ? [doc.version] : [],
       cols: cs.map(c => ({ l: lb(c), w: c.t === "img" ? 18 : Math.round(c.w / 7), izq: ["desc", "accion", "notas"].includes(c.k) })),
       sinCab: 1, filas: doc.escenas.flatMap(e => [{ banda: banda(e), color: e.color || BANDA.escena, blanco: 1 }, { cab: 1 }]
-        .concat(e.planos.map(p => ({ celdas: cs.map(c => c.t === "img" ? "" : c.t === "escala" ? R.escX(p.escala) : p[c.k] || ""), color: FILA[p.color] || "", colores: ie >= 0 && p.escala ? { [ie]: escColor(p.escala) } : {}, img: ii >= 0 ? p.img : null, imgCol: ii }))))
+        .concat(e.planos.map(p => ({ celdas: cs.map(c => c.t === "img" ? "" : c.t === "loc" ? LOC.nom(p.loc || e.loc) : c.t === "escala" ? R.escX(p.escala) : p[c.k] || ""), color: FILA[p.color] || "", colores: ie >= 0 && p.escala ? { [ie]: escColor(p.escala) } : {}, img: ii >= 0 ? p.img : null, imgCol: ii }))))
     }]);
   }
 

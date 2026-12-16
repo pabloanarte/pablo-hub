@@ -40,6 +40,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
     if (p === "archivo" || p.startsWith("archivo/")) return archivo(p, m, request, env, j);
     if (p === "importar" && m === "GET") return importar(request);
     if (p === "oembed" && m === "GET") return oembed(request, j);
+    if (p === "maps" && m === "GET") return mapsMeta(request, j);
     if (p.startsWith("correu/")) return correu(p.slice(7), m, request, db, j);
     if (p.startsWith("public/arxiu/")) { const [, , id, sig] = p.split("/"); if (id && sig && sig === await signa(db, id)) return archivo("archivo/" + id, "GET", request, env, j) } // si no és un enllaç signat, pot ser una imatge d'un dossier compartit (publica)
     if (p === "arxius-publics" && m === "POST") { const b = await request.json().catch(() => ({})), o = {}, base = new URL(request.url).origin; for (const id of (b.ids || []).slice(0, 100)) if (/^[a-z0-9]{6,40}$/.test(id)) o[id] = base + "/api/public/arxiu/" + id + "/" + await signa(db, id); return j(o) }
@@ -111,6 +112,47 @@ async function oembed(request, j) {
   return j({ titol: String(o.title || ""), autor: String(o.author_name || ""), thumb: /^https:\/\//.test(o.thumbnail_url || "") ? o.thumbnail_url : "", durada: +o.duration || 0 });
 }
 // Títol i imatge d'un enllaç qualsevol (referències): Google Drive (miniatura de l'arxiu si és públic) o les etiquetes og: de la pàgina
+// Localitzacions: llegeix un enllaç de Google Maps o Apple Maps (també els curts maps.app.goo.gl i maps.apple)
+// i en treu nom, adreça, coordenades i la imatge (og:image: sovint una foto del lloc a Google). /api/maps?url=
+async function mapsMeta(request, j) {
+  let u; try { u = new URL(new URL(request.url).searchParams.get("url") || "") } catch (e) { return j({ error: "Enllaç no vàlid" }, 400) }
+  if (!/^https?:$/.test(u.protocol)) return j({ error: "Enllaç no vàlid" }, 400);
+  const net = t => String(t || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\\u0026/g, "&").replace(/\s+/g, " ").trim().slice(0, 240);
+  const dec = t => { try { return decodeURIComponent(String(t || "").replace(/\+/g, " ")) } catch (e) { return String(t || "") } };
+  const H0 = { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15", "accept-language": "es-ES,es;q=0.9,ca;q=0.8,en;q=0.7", cookie: "CONSENT=YES+cb; SOCS=CAESHAgBEhJnd3NfMjAyNDA5MTAtMF9SQzIaAmVzIAEaBgiA_LW3Bg" };
+  let fin = u.href, html = "";
+  try {
+    // seguir les redireccions a mà per quedar-nos amb l'adreça final (on hi ha les coordenades)
+    let cur = u.href;
+    for (let i = 0; i < 6; i++) {
+      const r = await fetch(cur, { redirect: "manual", headers: H0 }), loc = r.headers.get("location");
+      if (r.status >= 300 && r.status < 400 && loc) { cur = new URL(loc, cur).href; if (/consent\.google/.test(cur)) { const c = new URL(cur).searchParams.get("continue"); if (c) cur = c } continue }
+      fin = cur; if (r.ok && /html/i.test(r.headers.get("content-type") || "")) html = (await r.text()).slice(0, 600000); break;
+    }
+  } catch (e) { }
+  const f = new URL(fin), sp = f.searchParams, plat = /apple/.test(f.hostname) ? "Apple" : /google|goo\.gl/.test(f.hostname) ? "Google" : "";
+  let lat = null, lng = null, nom = "", adreca = "";
+  const pos = (a, b) => { a = +a; b = +b; if (isFinite(a) && isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180 && (a || b)) { lat = a; lng = b; return true } };
+  const h = dec(fin);
+  (h.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) && pos(...h.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/).slice(1)))
+    || (h.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) && pos(...h.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/).slice(1)));
+  for (const k of ["coordinate", "ll", "sll", "center", "q", "query", "daddr"]) { const v = sp.get(k); if (lat == null && v && /^\s*-?\d+\.\d+\s*,\s*-?\d+\.\d+\s*$/.test(v)) pos(...v.split(",")) }
+  const pl = h.match(/\/maps\/place\/([^/@?]+)/); if (pl) nom = dec(pl[1]);
+  nom = nom || sp.get("name") || (sp.get("q") && !/^-?\d+\.\d+,/.test(sp.get("q")) ? sp.get("q") : "") || sp.get("query") || "";
+  adreca = sp.get("address") || "";
+  if (html) {
+    const meta = k => { const m = html.match(new RegExp(`<meta[^>]+(?:property|name|itemprop)=["']${k}["'][^>]*>`, "i")); return m ? net((m[0].match(/content=["']([^"']*)["']/i) || [])[1]) : "" };
+    const ti = meta("og:title"), de = meta("og:description");
+    if (ti && !/^google maps$/i.test(ti)) { const [a, ...b] = ti.split(/\s+[·-]\s+/); nom = nom || a; if (!adreca && b.length) adreca = b.join(", ") }
+    if (!adreca && de && !/find local businesses|encuentra negocios|busca negocis/i.test(de)) adreca = de;
+    var thumb = meta("og:image") || meta("twitter:image");
+    if (lat == null) { const c = html.match(/center=(-?\d+\.\d+)%2C(-?\d+\.\d+)/) || html.match(/"latitude"\s*:\s*(-?\d+\.\d+)[^}]*?"longitude"\s*:\s*(-?\d+\.\d+)/); if (c) pos(c[1], c[2]) }
+  }
+  try { if (thumb) thumb = new URL(thumb, fin).href } catch (e) { thumb = "" }
+  // la imatge de Google sense foto és un mapa estàtic que demana clau: no serveix
+  if (thumb && /staticmap|maps\.googleapis|\/maps\/api\//i.test(thumb)) thumb = "";
+  return j({ plat, url: u.href, fin, nom: net(nom), adreca: net(adreca), lat, lng, thumb: thumb && /^https:/.test(thumb) ? thumb : "" });
+}
 async function paginaMeta(u, j) {
   const h = u.hostname.replace(/^www\./, ""), drv = /^(drive|docs)\.google\.com$/.test(h) && (u.href.match(/\/d\/([\w-]{20,})/) || [])[1] || (h === "drive.google.com" && u.searchParams.get("id")) || "";
   const net = t => String(t || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim().slice(0, 200);

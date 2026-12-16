@@ -8,7 +8,7 @@
     { f: "hora", l: "Comença (buit = tot el dia)", tipo: "time" },
     { f: "horafi", l: "Acaba", tipo: "time" },
     { f: "hecha", l: "Feta", tipo: "check" },
-    { f: "proyecto", l: "Projecte", tipo: "proyecto" },
+    { f: "proyecto", l: "Projecte", tipo: "proyecto", tots: 1 },
     { f: "notas", l: "Notes", tipo: "textarea" }
   ];
   const COL = { tarea: "#000", reunion: "#0a84ff", limite: "#ff3b30", evento: "#30b27a", rodatge: "#0e8fb8", feina: "#af52de" };

@@ -107,7 +107,7 @@ window.AG = (() => {
  // ---------- Nou / editar (com el full d'esdeveniment de l'Apple) ----------
  // src: {d0, d1, tipus, pid, titol} per a un de nou; {pid, cid} per a una data d'un projecte; {eid} per a un esdeveniment propi.
  async function fitxa(src = {}, fet) {
-  const ps = (await H.col("proyecto")).filter(p => H.meu(p) || p.id === src.pid).sort((a, b) => (a.titulo || "").localeCompare(b.titulo || ""));
+  const ps = (await H.col("proyecto")).sort((a, b) => (H.meu(b) - H.meu(a)) || (a.titulo || "").localeCompare(b.titulo || "")); // tots: també els que no dirigeixo
   let ve = null, c;
   // hora per defecte d'un de nou: la propera hora en punt (com l'Apple)
   const propera = () => { const a = new Date(); return hm(Math.min(23 * 60, (a.getHours() + 1) * 60)) };
