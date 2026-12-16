@@ -75,12 +75,12 @@ const GRUPS = [
 ];
 // Dins d'un projecte: pestanyes amb només el que és d'aquell projecte
 // (Preproducció i Postproducció ja no hi són: les dates van al calendari del Resum; els passos tenen pestanya pròpia)
-const PTABS = [["resum","Resum"],["notes","Notes"],["passos","Passos"],["desenvolupament","Desenvolupament"],["labs","Laboratoris i residències"],["referencies","Referències"],["decks","Dossiers"],["trt","Treatment"],["recce","Recce"],["guio","Guió i pla"],["pressupost","Pressupost"],["festivales","Festivals"],["equip","Equip"],["presskit","Presskit"],["fweb","Web"],["arxius","Arxius"]];
+const PTABS = [["resum","Resum"],["notes","Notes"],["passos","Passos"],["desenvolupament","Desenvolupament"],["labs","Laboratoris i residències"],["referencies","Referències"],["decks","Dossiers"],["trt","Treatment"],["localitzacions","Localitzacions"],["recce","Recce"],["guio","Guió i pla"],["pressupost","Pressupost"],["festivales","Festivals"],["equip","Equip"],["presskit","Presskit"],["fweb","Web"],["arxius","Arxius"]];
 // pestanyes que es veuen al projecte p (P = "-" és «Sense projecte»). Videoclips: sense Desenvolupament ni Festivals, i «Dossier».
 // Videoclips i publicitat: Treatment (trt.js). Llargs i curts: Presskit. Només llargs: Laboratoris i residències; els llargs no tenen Passos ni Notes (4 des. 2026). Tots: Web (fitxa per a pabloanarte.com) i Notes (des del 2 des. 2026, en lloc del Briefing; als llargs, vegeu sota).
 const ptabsDe = (p, P) => { const vc = !!(window.BRIEF && BRIEF.es(p)), fic = !!p && ["Llarg", "Curt"].includes(p.categoria);
  return PTABS.filter(t => !vc || !["desenvolupament", "festivales"].includes(t[0])).filter(t => t[0] !== "presskit" || fic).filter(t => t[0] !== "labs" || (!!p && p.categoria === "Llarg")).filter(t => t[0] !== "trt" || !!(window.TRT && TRT.es(p))).filter(t => !(p && p.categoria === "Llarg" && ["passos", "notes"].includes(t[0])))
-  .filter(t => P !== "-" || !["resum", "notes", "passos", "equip", "arxius", "desenvolupament", "labs", "pressupost", "recce", "referencies", "presskit", "fweb", "trt"].includes(t[0]))
+  .filter(t => P !== "-" || !["resum", "notes", "passos", "equip", "arxius", "desenvolupament", "labs", "pressupost", "recce", "localitzacions", "referencies", "presskit", "fweb", "trt"].includes(t[0]))
   .map(t => vc && t[0] === "decks" ? ["decks", "Dossier"] : t)
   .filter((t, i, l) => t[0] === "resum" || !amagat("p:" + t[0]) || l.every(x => amagat("p:" + x[0]))) };
 const GUIO = [["desglossament","Desglossament"],["guiones","Guió tècnic"],["storyboard","Storyboard"],["planes","Pla de rodatge"],["script","Part de script"]];
