@@ -11,7 +11,7 @@
     const pn = id => (ps.find(x => x.id === id) || {}).titulo || "";
     // dins d'un projecte (pestanya «Localitzacions»): només les del projecte o les que fan servir el seu GT o pla de rodatge
     const pj = H.pj() && H.pj() !== "-" ? H.pj() : "", delPj = new Set();
-    if (pj) { gts.filter(g => g.proyecto === pj).forEach(g => (g.escenas || []).forEach(e => [e.loc, ...(e.planos || []).map(x => x.loc)].forEach(x => x && delPj.add(x)))); pdrs.filter(d => d.proyecto === pj).forEach(d => (d.dias || []).forEach(j => (j.filas || []).forEach(f => { if (f.tipo === "set") { const l = LOC.setLoc(f, j, d, gts); l && delPj.add(l) } })))  (await H.col("recce").catch(() => [])).filter(r => r.id === "recce:" + pj.split(":")[1]).forEach(r => (r.llocs || []).forEach(l => l.loc && delPj.add(l.loc))) }
+    if (pj) { gts.filter(g => g.proyecto === pj).forEach(g => (g.escenas || []).forEach(e => [e.loc, ...(e.planos || []).map(x => x.loc)].forEach(x => x && delPj.add(x)))); pdrs.filter(d => d.proyecto === pj).forEach(d => (d.dias || []).forEach(j => (j.filas || []).forEach(f => { if (f.tipo === "set") { const l = LOC.setLoc(f, j, d, gts); l && delPj.add(l) } }))); (await H.col("recce").catch(() => [])).filter(r => r.id === "recce:" + pj.split(":")[1]).forEach(r => (r.llocs || []).forEach(l => l.loc && delPj.add(l.loc))) }
     // quantes escenes i jornades la fan servir
     const n = {}; const suma = id => { if (id) n[id] = (n[id] || 0) + 1 };
     gts.forEach(g => (g.escenas || []).forEach(e => { const s = new Set([e.loc, ...(e.planos || []).map(p => p.loc)].filter(Boolean)); s.forEach(suma) }));
