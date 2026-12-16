@@ -111,6 +111,7 @@ window.LOC = (() => {
       try {
         let r = null; try { r = await MED.redueix(f) } catch (e) { }
         const nm = (f.name || "foto").replace(/\.\w+$/, "") + ".jpg", id = (await H.api("POST", "archivo?nombre=" + encodeURIComponent(nm), r ? new File([r.blob], nm, { type: "image/jpeg" }) : f)).id;
+        if (H.esUsuari && H.esUsuari(f)) H.registraArxiu({ id, tipo: "image/jpeg" }, { nombre: nm, de: "Localitzacions" });
         d.fotos = (d.fotos || []).concat({ id: uid(), img: id, nom: f.name || "", ...(r ? { w: r.w, h: r.h } : {}), data: H.today(), ...(font ? { font } : {}) }); n++;
       } catch (e) { if (e && e.offline) { H.toast("Sense connexió: per pujar fotos cal internet"); break } }
     }

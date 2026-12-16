@@ -79,8 +79,8 @@
     const pl = planos();
     el.innerHTML = `<div class="bar tb"><button class="b2" data-k="volver">← Guions</button><input class="tt" data-d="titulo" value="${E(doc.titulo || "")}" placeholder="Títol del guió" style="max-width:320px;font-weight:700">
       <select id="gt-proy" data-d="proyecto" style="width:auto"></select><input data-d="version" value="${E(doc.version || "")}" placeholder="Versió" style="width:110px">
-      </div>
-      <div class="bar tb"><button class="b2" data-k="pegar">Enganxar des de Sheets</button><button class="b2" data-k="cols">Columnes</button><button class="b2" data-k="renum">Renumerar</button><span style="flex:1"></span>
+      </div>${doc.font ? `<p class="em" style="margin:-4px 0 8px">Importat de ${doc.font.id ? `<a href="#" data-k="fontv">«${E(doc.font.nombre || "arxiu")}»</a>` : doc.font.url ? `<a href="${E(doc.font.url)}" target="_blank" rel="noopener">Google Sheets ↗</a>` : "un arxiu"}${doc.font.data ? " · " + H.fecha(doc.font.data) : ""}</p>` : ""}
+      <div class="bar tb"><button class="b2" data-k="pegar">Enganxar des de Sheets</button><button class="b2" data-k="nova" title="Torna a importar el GT des d'una versió nova (PDF, Excel o Sheets) i manté localitzacions, fets i vincles amb el pla">${doc.font ? "Actualitzar amb una versió nova" : "Importar una versió nova"}</button><button class="b2" data-k="cols">Columnes</button><button class="b2" data-k="renum">Renumerar</button><span style="flex:1"></span>
       ${R.selLang()}<button class="b2" data-k="pdf">PDF</button><button class="b2" data-k="xls">Excel</button><button class="b" data-k="plan">Crear pla de rodatge →</button></div>
       <div id="gtav"></div>
       <div class="gtsum"><span><b>${doc.escenas.length}</b>${doc.escenas.length === 1 ? "escena" : "escenes"}</span><span><b>${pl.length}</b>${pl.length === 1 ? "pla" : "plans"}</span>${minTot(pl) ? `<span><b>${String(Math.round(minTot(pl) / 6) / 10).replace(".", ",")} h</b>de rodatge</span>` : ""}<span><b>${pl.filter(p => p.ok).length}/${pl.length}</b>fets</span><span class="gtbar"><i style="width:${pl.length ? Math.round(pl.filter(p => p.ok).length / pl.length * 100) : 0}%"></i></span>
@@ -120,7 +120,20 @@
       save(); return pintar();
     }
     if (k === "ploc" && doc) { const es = doc.escenas[ei], p = es.planos[pi], v = await LOC.tria({ actual: p.loc, proj: doc.proyecto, hered: es.loc && LOC.nom(es.loc), titol: `Localització del pla ${p.num || ""}` }); if (v === null) return; v && v !== es.loc ? p.loc = v : delete p.loc; save(); return pintar() }
-    if (k === "importar") return IMP.dialeg("gt", async escenes => { const d = { id: H.uid("gt"), titulo: "Guió importat", proyecto: H.pj() === "-" ? "" : H.pj(), escenas: escenes }; await perDefecte(d); if (escenes.some(e => e.planos.some(p => p.dur))) d.ocultas = d.ocultas.filter(x => x !== "dur"); if (escenes.some(e => e.planos.some(p => p.img))) d.ocultas = d.ocultas.filter(x => x !== "img"); await H.put(d, 1); doc = d; pintar(); H.toast(escenes.reduce((a, e) => a + e.planos.length, 0) + " plans importats"); const t = el.querySelector(".tt"); t && (t.focus(), t.select()) });
+    if (k === "fontv" && doc && doc.font) { e.preventDefault(); return window.PDFV && /\.pdf$/i.test(doc.font.nombre || "") ? PDFV.obre(doc.font.id, doc.font.nombre) : window.open("/api/archivo/" + doc.font.id, "_blank") }
+    if (k === "nova" && doc) return IMP.dialeg("gt", async (escenes, font) => {
+      // versió nova: el contingut nou, però els plans amb el mateix número (de la mateixa escena) conserven id (vincles amb el pla de rodatge, storyboard i script), localització, «fet» i la imatge si la nova no en porta
+      const vellE = new Map(doc.escenas.map(e => [String(e.num), e])); let mant = 0;
+      for (const e of escenes) {
+        const v = vellE.get(String(e.num)); if (!v) continue; if (v.loc && !e.loc) e.loc = v.loc; if (v.color && !e.color) e.color = v.color;
+        const vp = new Map((v.planos || []).map(p => [String(p.num), p]));
+        for (const p of e.planos) { const q = vp.get(String(p.num)); if (!q) continue; p.id = q.id; mant++; ["loc", "ok", "storyboard"].forEach(k => { if (q[k] != null && p[k] == null) p[k] = q[k] }); if (!p.img && q.img) p.img = q.img }
+      }
+      doc.escenas = escenes; if (font) doc.font = { ...font, data: H.today() }; doc.versions = (doc.versions || 0) + 1;
+      if (escenes.some(e => e.planos.some(p => p.img))) doc.ocultas = (doc.ocultas || []).filter(x => x !== "img");
+      await H.put(doc, 1); pintar(); H.toast(`Actualitzat: ${escenes.reduce((a, e) => a + e.planos.length, 0)} plans (${mant} ja hi eren i mantenen els vincles)`);
+    }, { titol: "Versió nova del guió tècnic", avis: "Substitueix el contingut per la versió nova. Els plans amb el mateix número mantenen la localització, si estan fets i els vincles amb el pla de rodatge, el storyboard i el part de script." });
+    if (k === "importar") return IMP.dialeg("gt", async (escenes, font) => { const d = { id: H.uid("gt"), titulo: "Guió importat", proyecto: H.pj() === "-" ? "" : H.pj(), escenas: escenes, ...(font ? { font: { ...font, data: H.today() } } : {}) }; await perDefecte(d); if (escenes.some(e => e.planos.some(p => p.dur))) d.ocultas = d.ocultas.filter(x => x !== "dur"); if (escenes.some(e => e.planos.some(p => p.img))) d.ocultas = d.ocultas.filter(x => x !== "img"); await H.put(d, 1); doc = d; pintar(); H.toast(escenes.reduce((a, e) => a + e.planos.length, 0) + " plans importats"); const t = el.querySelector(".tt"); t && (t.focus(), t.select()) });
     if (!doc) return;
     if (k === "gtnous" || k === "gtcap" || k === "gtrevisat") return aplicaAvis(k);
     if (k === "gtvincula") return vincula();

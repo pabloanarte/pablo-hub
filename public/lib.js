@@ -5,10 +5,30 @@ window.H = (() => {
   // Pujades grans (arxius o JSON de més de 300 KB): amb XMLHttpRequest per veure el progrés a la barra de baix (PUJ)
   const api = (m, p, b) => {
     const blob = b instanceof Blob, cos = b === undefined ? undefined : blob ? b : JSON.stringify(b), mida = cos == null ? 0 : blob ? cos.size : cos.length, ct = blob ? (b.type || "application/octet-stream") : "application/json";
-    if (mida > 300 * 1024 && m !== "GET") return apiXHR(m, p, cos, ct, mida, blob ? decodeURIComponent((p.match(/[?&]nombre=([^&]*)/) || [])[1] || b.name || "") : (b && (b.nom || b.nombre)) || "");
-    return fetch("/api/" + p, { method: m, headers: { "content-type": ct }, body: cos })
-      .then(async r => { if (r.status === 401) { location.reload(); throw 0 } const d = await r.json().catch(() => ({})); if (!r.ok) throw d; return d });
+    const pr = mida > 300 * 1024 && m !== "GET" ? apiXHR(m, p, cos, ct, mida, blob ? decodeURIComponent((p.match(/[?&]nombre=([^&]*)/) || [])[1] || b.name || "") : (b && (b.nom || b.nombre)) || "")
+      : fetch("/api/" + p, { method: m, headers: { "content-type": ct }, body: cos }).then(async r => { if (r.status === 401) { location.reload(); throw 0 } const d = await r.json().catch(() => ({})); if (!r.ok) throw d; return d });
+    // un arxiu triat per Pablo (input, arrossegat o enganxat) dins d'un projecte queda també a la pestanya Arxius
+    if (m === "POST" && /^archivo\?/.test(p) && blob && USR.has(b)) pr.then(a => registraArxiu(a, { nombre: b.name })).catch(() => { });
+    return pr;
   };
+  // ---------- arxius de Pablo → Arxius del projecte (16 des. 2026) ----------
+  const USR = new WeakSet();
+  const marca = fs => { for (const f of fs || []) try { USR.add(f) } catch (e) { } };
+  document.addEventListener("change", e => { const t = e.target; if (t && t.type === "file" && t.files) marca(t.files) }, true);
+  document.addEventListener("drop", e => { if (e.dataTransfer && e.dataTransfer.files) marca(e.dataTransfer.files) }, true);
+  document.addEventListener("paste", e => { if (e.clipboardData && e.clipboardData.files) marca(e.clipboardData.files) }, true);
+  const esUsuari = f => !!f && USR.has(f);
+  // o = {nombre, de}; només amb un projecte obert (no «Sense projecte») i fora de la mateixa pestanya Arxius (ja ho fa ella)
+  async function registraArxiu(a, o = {}) {
+    try {
+      const pj = pj0(); if (!a || !a.id || !pj || pj === "-" || (window.HUB && HUB.mode && HUB.mode() === "arxius")) return;
+      const p = (await col("proyecto")).find(x => x.id === pj); if (!p) return;
+      const l = p.archivos || []; if (l.some(x => x.id === a.id)) return;
+      const de = o.de || ((document.querySelector("#subnav .ptabs .on") || {}).textContent || "").trim();
+      p.archivos = l.concat({ id: a.id, nombre: o.nombre || a.nombre || "Arxiu", tipo: a.tipo || "", size: a.size || 0, data: today(), de, auto: 1 });
+      await put(p, 1);
+    } catch (e) { }
+  }
   const PUJ = (() => {
     const l = new Map(); let el = null, tAmaga = 0;
     const fmt = n => n >= 1048576 ? (n / 1048576).toFixed(n >= 10485760 ? 0 : 1).replace(".", ",") + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
@@ -206,7 +226,7 @@ window.H = (() => {
   const reg = {};
   const nou = tipo => reg[tipo] && reg[tipo].nou();
   // projecte obert a Projectes (o "-" = sense projecte); serveix per filtrar les seccions d'un projecte
-  const pj = () => window.HUBP ? window.HUBP() : "";
+  const pj = () => window.HUBP ? window.HUBP() : "", pj0 = pj;
   const dePj = d => { const p = pj(); return !p || (p === "-" ? !d.proyecto : d.proyecto === p) };
   let tFons = 0;
   const refresca = () => { crida(subs); clearTimeout(tFons); tFons = setTimeout(() => (window.requestIdleCallback || setTimeout)(() => crida(fons)), 700) };
@@ -309,7 +329,7 @@ window.H = (() => {
   { let rq = 0; new MutationObserver(ms => { if (rq || !ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.classList.contains("lbgen") || n.querySelector(".lbgen"))))) return;
     rq = requestAnimationFrame(() => { rq = 0; ajustaCartells() }) }).observe(document.documentElement, { childList: true, subtree: true }) }
   const progCol = f => { f = Math.max(0, Math.min(1, +f || 0)); return `hsl(${Math.round(f * 130)} ${f > .45 && f < .7 ? 85 : 70}% ${f > .35 && f < .65 ? 48 : 46}%)` };
-  return { cartellGen, ajustaCartells, etqProj, progCol, meu, rols, pj, dePj, nou, refresca, titols, projecteDe, valors, refrescaContactes, llistes, opsDe, MIG, E, api, today, addDays, fecha, uid, url, col, put, del, contactos, onChange, toast, sheet, cerrar, editar, coleccion, abrir, relacionados };
+  return { esUsuari, registraArxiu, cartellGen, ajustaCartells, etqProj, progCol, meu, rols, pj, dePj, nou, refresca, titols, projecteDe, valors, refrescaContactes, llistes, opsDe, MIG, E, api, today, addDays, fecha, uid, url, col, put, del, contactos, onChange, toast, sheet, cerrar, editar, coleccion, abrir, relacionados };
 })();
 
 // Departaments de rodatge (ordre de crèdits): els fan servir l'equip del projecte i Gent → Equip i repartiment.

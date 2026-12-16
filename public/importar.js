@@ -414,18 +414,32 @@ window.IMP = (() => {
 
   // ---------- diàleg comú ----------
   // tipus: "gt" o "pdr". fet(resultat) rep les escenes (gt) o les jornades (pdr).
-  function dialeg(tipus, fet) {
-    H.sheet(`<h2 style="margin-top:0;font-size:20px;color:#000;text-transform:none;letter-spacing:0">Importar ${tipus === "gt" ? "un guió tècnic" : "un pla de rodatge"}</h2>
+  // fet(resultat, font): font = {id, nombre} de l'arxiu (pujat a Arxius del projecte o triat d'allà) o {url} del full de Google
+  function dialeg(tipus, fet, o = {}) {
+    H.sheet(`<h2 style="margin-top:0;font-size:20px;color:#000;text-transform:none;letter-spacing:0">${o.titol || "Importar " + (tipus === "gt" ? "un guió tècnic" : "un pla de rodatge")}</h2>${o.avis ? `<p class="em" style="margin-top:0">${o.avis}</p>` : ""}
       <p class="em" style="margin-top:0">Puja un PDF, un Excel (.xlsx) o un CSV${tipus === "pdr" ? " (pots pujar-ne un per jornada, en ordre)" : ""}, o enganxa l'enllaç d'un full de Google Sheets compartit com a «Qualsevol amb l'enllaç». El converteixo a la plantilla del hub i després el pots retocar.</p>
       <label class="b" style="display:inline-flex;cursor:pointer;color:#fff">Triar arxius<input type="file" id="imp-f" accept=".pdf,.xlsx,.csv,.tsv,.txt" ${tipus === "pdr" ? "multiple" : ""} hidden></label>
       <label>O enllaç de Google Sheets</label><div class="row"><input id="imp-u" placeholder="https://docs.google.com/spreadsheets/d/…"><button class="b2" id="imp-ub">Importar</button></div>
+      <div id="imp-arx"></div>
       <p class="em" id="imp-st"></p>`);
+    // arxius que ja són al projecte (pestanya Arxius i versions del guió): no cal tornar-los a pujar
+    (async () => {
+      const pj = H.pj && H.pj(); if (!pj || pj === "-") return;
+      const [ps, devs] = await Promise.all([H.col("proyecto"), H.col("dev")]), p = ps.find(x => x.id === pj); if (!p) return;
+      const dv = devs.find(x => x.id === "dev:" + pj.split(":")[1]) || {}, vist = new Set();
+      const ls = (p.archivos || []).concat((dv.versions || []).filter(x => x.arxiu).map(x => x.arxiu)).filter(a => a && a.id && /\.(pdf|xlsx|xlsm|csv|tsv|txt)$/i.test(a.nombre || "") && !vist.has(a.id) && vist.add(a.id)).reverse();
+      const box = document.getElementById("imp-arx"); if (!box || !ls.length) return;
+      box.innerHTML = `<label>O un arxiu que ja és al projecte</label>${ls.slice(0, 30).map(a => `<div class="r" data-impa="${H.E(a.id)}" data-nom="${H.E(a.nombre || "")}" style="cursor:pointer"><i class="dot" style="background:${/\.pdf$/i.test(a.nombre) ? "#ff3b30" : "#34c759"}"></i><div class="g"><b>${H.E(a.nombre || "Arxiu")}</b><small>${H.E([a.de, a.data && H.fecha(a.data)].filter(Boolean).join(" · "))}</small></div></div>`).join("")}`;
+      box.onclick = async e => { const r = e.target.closest("[data-impa]"); if (!r) return; st("Obrint " + r.dataset.nom + "…"); try { const res = await fetch("/api/archivo/" + r.dataset.impa); if (!res.ok) throw new Error("arxiu"); const f = new File([await res.blob()], r.dataset.nom || "arxiu.pdf"); fer([f], { id: r.dataset.impa, nombre: r.dataset.nom }) } catch (er) { st("No s'ha pogut obrir l'arxiu") } };
+    })();
     const st = t => { const e = document.getElementById("imp-st"); if (e) e.textContent = t };
-    const fer = async fonts => {
+    // l'arxiu de la font: si és nou i hi ha un projecte obert, es puja (queda a Arxius del projecte)
+    const font = async (fonts, ja) => { if (ja) return ja; const f = fonts[0]; if (typeof f === "string") return { url: f }; const pj = H.pj && H.pj(); if (!f || !pj || pj === "-") return null; try { st("Desant l'arxiu a Arxius del projecte…"); const a = await H.api("POST", "archivo?nombre=" + encodeURIComponent(f.name), f); return { id: a.id, nombre: f.name } } catch (e) { return null } };
+    const fer = async (fonts, ja) => {
       try {
         st("Llegint…"); const fulls = []; for (const f of fonts) fulls.push(...await llegir(f));
-        if (tipus === "gt") { let e = aGT(fulls); if (!e.some(x => x.planos.length)) for (const f of fulls) if (f.linies && f.linies.doc) { const s2 = await story(f.linies.doc, st); if (s2.length) { e = s2; break } } if (!e.length || !e.some(x => x.planos.length)) return st("No he trobat cap taula de plans. Comprova que l'arxiu té una fila de capçalera (Pla, Escala, Descripció…)."); await imatges(e, st); H.cerrar(); fet(e) }
-        else { const ds = fulls.flatMap(jornades).map(aDia).filter(d => d.filas.some(f => f.tipo === "plano")).sort((a, b) => (a.fecha || "9").localeCompare(b.fecha || "9")); if (!ds.length) return st("No he trobat cap taula de plans. Comprova que l'arxiu té una fila de capçalera (Hora, Pla, Escala, Descripció…)."); await imatges(ds.map(d => ({ planos: d.filas.filter(f => f._ref) })), st); H.cerrar(); fet(ds) }
+        if (tipus === "gt") { let e = aGT(fulls); if (!e.some(x => x.planos.length)) for (const f of fulls) if (f.linies && f.linies.doc) { const s2 = await story(f.linies.doc, st); if (s2.length) { e = s2; break } } if (!e.length || !e.some(x => x.planos.length)) return st("No he trobat cap taula de plans. Comprova que l'arxiu té una fila de capçalera (Pla, Escala, Descripció…)."); await imatges(e, st); const fo = await font(fonts, ja); H.cerrar(); fet(e, fo) }
+        else { const ds = fulls.flatMap(jornades).map(aDia).filter(d => d.filas.some(f => f.tipo === "plano")).sort((a, b) => (a.fecha || "9").localeCompare(b.fecha || "9")); if (!ds.length) return st("No he trobat cap taula de plans. Comprova que l'arxiu té una fila de capçalera (Hora, Pla, Escala, Descripció…)."); await imatges(ds.map(d => ({ planos: d.filas.filter(f => f._ref) })), st); const fo = await font(fonts, ja); H.cerrar(); fet(ds, fo) }
       } catch (e) { st("No s'ha pogut llegir: " + (e.message || e)) }
     };
     document.getElementById("imp-f").onchange = e => e.target.files.length && fer([...e.target.files]);

@@ -57,6 +57,7 @@ window.MED = (() => {
       else H.toast(file.name + " és massa gran per enviar-lo des d'aquí: puja'l directament a la carpeta del Drive i arribarà sol");
     } else if (!o.drive && d.connectat && file.size > MAXD) H.toast(file.name + ": puja l'original directament a la carpeta del Drive");
     if (!o.img && !o.video && !o.drive) { H.toast("No s'ha pogut pujar " + file.name); return null }
+    if (H.esUsuari && H.esUsuari(file)) { const id = o.video || o.img; if (id) H.registraArxiu({ id, tipo: o.video ? (file.type || "video/mp4") : "image/jpeg", size: o.video ? file.size : 0 }, { nombre: o.video ? file.name : file.name.replace(/\.\w+$/, "") + ".jpg" }) } // també a Arxius del projecte
     return o;
   }
   // esborra la còpia del hub (l'original del Drive va a la paperera del Drive)
