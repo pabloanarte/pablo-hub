@@ -413,3 +413,21 @@ html:not([data-accent]),html[data-accent="blau"]{--tintOn:var(--tint)}
   .hdr.sota{box-shadow:var(--lgSh),0 10px 30px rgba(0,0,0,.08)}
   [data-tema="fosc"] .hdr.sota{box-shadow:var(--lgSh),0 10px 30px rgba(0,0,0,.45)}
 }
+
+/* Selecció ben visible en clar i en fosc (16 des. 2026, Pablo: «que TODO se vea bien lo seleccionado»)
+   - xips i filtres (.t): el triat, ple de l'accent amb el text blanc
+   - pestanyes amb pastilla que llisca (.ptabs, .tabs, #nav): pastilla tenyida de l'accent i text de l'accent
+   - controls segmentats (Gent, Setmana/Mes…): polze blanc en clar, gris clar en fosc, text en negreta */
+.t.on:not(.has-selp .t):not(#subnav .seg .t):not(.segc .t):not(.ptabs .t):not(.tabs .t):not(#nav .t),
+.seg:not(#subnav .seg) .t.on:not(.has-selp .t){background:var(--tint)!important;color:var(--tintT,#fff)!important;font-weight:600;box-shadow:none}
+.t.on:not(.has-selp .t) span,.t.on:not(.has-selp .t) .dot{color:inherit;opacity:.85}
+.ptabs .t.on,.tabs .t.on,#nav .t.on{color:var(--tintOn)!important;font-weight:600}
+.ptabs:not(.has-selp) .t.on,.tabs:not(.has-selp) .t.on,#nav:not(.has-selp) .t.on,.ptabs .selp,.tabs .selp,#nav .selp{background:color-mix(in srgb,var(--tint) 16%,transparent)!important}
+[data-tema="fosc"] :is(.ptabs:not(.has-selp) .t.on,.tabs:not(.has-selp) .t.on,#nav:not(.has-selp) .t.on,.ptabs .selp,.tabs .selp,#nav .selp){background:color-mix(in srgb,var(--tint) 32%,transparent)!important}
+[data-tema="fosc"] :is(#subnav .seg,.segc,.agseg){background:rgba(118,118,128,.18)}
+[data-tema="fosc"] :is(#subnav .seg:not(.has-selp) .t.on,.segc .t.on,#subnav .seg .selp,.agseg button.on){background:#76767b!important;color:#fff!important;font-weight:600}
+:is(#subnav .seg,.segc) .t.on{color:var(--ink)!important;font-weight:650}
+.agseg button.on{color:var(--ink);font-weight:650}
+.hselo.on{color:var(--tint);font-weight:600}.hselo.on i{color:var(--tint)}
+.anl.on{background:var(--fill)}
+@media(prefers-contrast:more){.t.on:not(.has-selp .t){outline:2px solid var(--ink);outline-offset:1px}}
