@@ -431,3 +431,4 @@ html:not([data-accent]),html[data-accent="blau"]{--tintOn:var(--tint)}
 .hselo.on{color:var(--tint);font-weight:600}.hselo.on i{color:var(--tint)}
 .anl.on{background:var(--fill)}
 @media(prefers-contrast:more){.t.on:not(.has-selp .t){outline:2px solid var(--ink);outline-offset:1px}}
+[data-tema="fosc"] :is(.ptabs .t.on,.tabs .t.on,#nav .t.on){color:color-mix(in srgb,var(--tint) 45%,#fff)!important}
