@@ -3,7 +3,7 @@
 // Arrossegar fotos a una targeta les hi afegeix. Es vinculen a escenes i plans del guió tècnic i a les bandes de SET del pla de rodatge.
 (() => {
   const { E } = H, el = document.getElementById("s-localitzacions");
-  let ver = 0, q = "", fp = "";
+  let ver = 0, q = "", fp = "", fc = sessionStorage.getItem("loc-cat") || "";
 
   async function pintar() {
     if (el.hidden) return; const v = ++ver;
@@ -18,9 +18,12 @@
     pdrs.forEach(d => (d.dias || []).forEach(j => new Set((j.filas || []).filter(f => f.tipo === "set").map(f => LOC.setLoc(f, j, d, gts)).filter(Boolean)).forEach(suma)));
     const usats = [...new Set(ls0.flatMap(l => l.proyectos || []))].filter(pn).sort((a, b) => pn(a).localeCompare(pn(b)));
     if (fp && fp !== "cap" && !usats.includes(fp)) fp = "";
-    const ls = ls0.filter(l => (!pj || (l.proyectos || []).includes(pj) || delPj.has(l.id)) && (pj || !fp || (fp === "cap" ? !(l.proyectos || []).length : (l.proyectos || []).includes(fp))) && (!q || [l.nom, l.adreca, l.notes, l.contacte, ...(l.proyectos || []).map(pn)].join(" ").toLowerCase().includes(q)))
+    const cl = await LOC.cats(); if (v !== ver) return; if (fc && fc !== "_" && !cl.includes(fc)) fc = "";
+    const nc = c => ls0.filter(l => c === "_" ? !(l.cats || []).length : (l.cats || []).includes(c)).length;
+    const ls = ls0.filter(l => (pj || !fc || (fc === "_" ? !(l.cats || []).length : (l.cats || []).includes(fc)))).filter(l => (!pj || (l.proyectos || []).includes(pj) || delPj.has(l.id)) && (pj || !fp || (fp === "cap" ? !(l.proyectos || []).length : (l.proyectos || []).includes(fp))) && (!q || [l.nom, l.adreca, l.notes, l.contacte, ...(l.cats || []), ...(l.proyectos || []).map(pn)].join(" ").toLowerCase().includes(q)))
       .sort((a, b) => (b.data || "").localeCompare(a.data || "") || (a.nom || "").localeCompare(b.nom || ""));
     el.innerHTML = `<div class="bar"><input class="hq" id="lcsq" placeholder="Cerca…" value="${E(q)}" style="max-width:320px">${pj ? `<button class="b2" data-lk="altres" title="Afegir al projecte una localització que ja és a la base de dades">+ De la base de dades</button>` : usats.length ? `<select id="lcfp" style="width:auto"><option value="">Tots els projectes</option><option value="cap" ${fp === "cap" ? "selected" : ""}>Sense projecte</option>${usats.map(id => `<option value="${id}" ${fp === id ? "selected" : ""}>${E(pn(id))}</option>`).join("")}</select>` : ""}<span style="flex:1"></span><button class="b2" data-lk="pdf" title="Treure les fotos d'un PDF i posar-les en una localització">Fotos d'un PDF</button><button class="b" data-lk="nova">+ Localització</button></div>
+      ${pj ? "" : `<div class="seg lccats" style="margin:0 0 14px"><button class="t ${fc ? "" : "on"}" data-lc="">Totes <span>${ls0.length}</span></button>${cl.map(c => `<button class="t ${fc === c ? "on" : ""}" data-lc="${E(c)}">${E(c)}${nc(c) ? ` <span>${nc(c)}</span>` : ""}</button>`).join("")}${nc("_") && ls0.length !== nc("_") ? `<button class="t ${fc === "_" ? "on" : ""}" data-lc="_">Sense categoria <span>${nc("_")}</span></button>` : ""}<button class="t" data-lk="cats" title="Canviar el nom, l'ordre o treure categories">Editar…</button></div>`}
       ${ls.length ? `<div class="lcgr">${ls.map(l => `<div class="lccard" data-lk="obre" data-id="${l.id}"><div class="lcth">${LOC.thumb(l)}${(l.fotos || []).length > 1 ? `<i class="lcn">${l.fotos.length + (l.img ? 1 : 0)} fotos</i>` : ""}</div>
           <div class="lcct2"><b>${E(LOC.nom(l.id) || "Sense nom")}</b><small>${E((l.adreca || "").split(",").slice(0, 2).join(",") || (l.lat != null ? "" : "Sense adreça"))}</small>
           ${(l.proyectos || []).length || n[l.id] ? `<small class="lcmt">${E([(l.proyectos || []).map(pn).filter(Boolean).join(" · "), n[l.id] && (n[l.id] + (n[l.id] === 1 ? " escena o jornada" : " escenes o jornades"))].filter(Boolean).join(" — "))}</small>` : ""}</div>
@@ -28,10 +31,13 @@
         : `<div class="card"><p class="em" style="margin:6px 0">${pj ? "Aquest projecte encara no té localitzacions. Enganxa l'enllaç d'un lloc de Google Maps o Apple Maps, fes servir «+ Localització» o afegeix-ne una de la base de dades." : ls0.length ? "Res amb aquest filtre." : "Encara no hi ha cap localització. Copia l'enllaç d'un lloc a Google Maps o Apple Maps (Compartir → Copiar l'enllaç) i enganxa'l aquí, o fes servir «+ Localització». Després la pots vincular a escenes i plans del guió tècnic i al pla de rodatge."}</p></div>`}`;
     const i = el.querySelector("#lcsq"); if (i && q) { i.focus(); i.setSelectionRange(q.length, q.length) }
   }
-  const extra = () => { const pj = H.pj() && H.pj() !== "-" ? H.pj() : fp && fp !== "cap" ? fp : ""; return pj ? { proyectos: [pj] } : {} };
+  // una localització nova entra a la categoria triada (fora dels projectes) i al projecte obert o filtrat
+  const extra = () => { const pj = H.pj() && H.pj() !== "-" ? H.pj() : fp && fp !== "cap" ? fp : "", o = pj ? { proyectos: [pj] } : {}; if (!(H.pj() && H.pj() !== "-") && fc && fc !== "_") o.cats = [fc]; return o };
 
   el.addEventListener("click", async e => {
+    const c = e.target.closest("[data-lc]"); if (c) { fc = c.dataset.lc; sessionStorage.setItem("loc-cat", fc); return pintar() }
     const b = e.target.closest("[data-lk]"); if (!b || e.target.closest("a")) return;
+    if (b.dataset.lk === "cats") return LOC.editaCats(pintar);
     if (b.dataset.lk === "nova") { const d = await LOC.nova(extra()); await pintar(); if (d) LOC.fitxa(d.id, pintar, 1); return }
     if (b.dataset.lk === "pdf") return PDFIMG.tria({ fet: (n, d) => { pintar(); if (n && d && d.t === "loc") H.col("loc", true).then(() => pintar()) } });
     if (b.dataset.lk === "altres") { const pj = H.pj(), v = await LOC.tria({ titol: "Afegir al projecte" }); const d = v && LOC.get(v); if (d && !(d.proyectos || []).includes(pj)) { d.proyectos = (d.proyectos || []).concat(pj); await H.put(d, 1) } return pintar() }
@@ -53,6 +59,7 @@
 
   const css = document.createElement("style");
   css.textContent = `
+  .lccats{flex-wrap:wrap}.lccats .t span{opacity:.55;margin-left:3px;font-weight:400}
   .lcgr{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
   .lccard{background:var(--card);border-radius:14px;overflow:hidden;box-shadow:var(--sh);cursor:pointer;display:flex;flex-direction:column;transition:transform .2s}
   .lccard:active{transform:scale(.98)}.lccard.drop{box-shadow:var(--sh),0 0 0 2px var(--tint,#007aff)}

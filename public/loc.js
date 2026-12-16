@@ -14,6 +14,35 @@ window.LOC = (() => {
   carrega().catch(() => { });
   const get = id => id && N[id], nom = id => { const n = (get(id) || {}).nom || ""; return esUrlTxt(n) ? "Sense nom" : n };
 
+  // ---------- categories (Cases, Carreteres…) ----------
+  // `d.cats` = [noms]; la llista i l'ordre a `ajust:loccats` {l:[noms]} (si no existeix, DEFC; no es desa fins que es toca)
+  const DEFC = ["Cases", "Pisos", "Carreteres", "Bars i restaurants", "Natura", "Platges", "Carrers i places", "Naus i indústria"];
+  const cats = async () => { const a = (await H.col("ajust")).find(x => x.id === "ajust:loccats"); const l = a ? (a.l || []).slice() : DEFC.slice(); (await H.col("loc")).forEach(x => (x.cats || []).forEach(c => { if (!l.includes(c)) l.push(c) })); return l };
+  const desaCats = l => H.put({ id: "ajust:loccats", l }, 1);
+  async function novaCat() { const t = ((await H.pregunta("Nom de la categoria nova (p. ex. Cases, Carreteres)")) || "").trim(); if (!t) return ""; const l = await cats(); if (!l.some(x => x.toLowerCase() === t.toLowerCase())) await desaCats(l.concat(t)); return l.find(x => x.toLowerCase() === t.toLowerCase()) || t }
+  // full per canviar el nom, ordenar o treure categories (canviar-ne el nom o treure-la s'aplica a totes les localitzacions)
+  async function editaCats(fet) {
+    const pinta = async () => {
+      const l = await cats(), ls = await H.col("loc"), n = c => ls.filter(x => (x.cats || []).includes(c)).length;
+      H.sheet(`<h2 style="margin-top:0;font-size:20px;color:var(--ink);text-transform:none;letter-spacing:0">Categories</h2>
+        ${l.map((c, i) => `<div class="row" style="margin-bottom:6px"><input data-lcc="${i}" value="${E(c)}"><span class="em" style="margin:0 6px;white-space:nowrap">${n(c) || ""}</span><button class="b2" data-lcm="${i}" ${i ? "" : "disabled"} title="Pujar">↑</button><button class="b2" data-lcd="${i}" title="Treure">×</button></div>`).join("")}
+        <button class="b2" data-lcn style="margin-top:6px">+ Categoria</button>
+        <div class="sfoot"><span></span><button class="b" data-k="cerrar">Fet</button></div>`, () => { const b = document.getElementById("hshc"); b.onclick = b.onchange = null; fet && fet() });
+      const box = document.getElementById("hshc");
+      box.onchange = async e => { const i = e.target.dataset.lcc; if (i == null) return; const l = await cats(), vell = l[+i], nou = e.target.value.trim(); if (!nou || nou === vell) return pinta(); if (l.includes(nou)) { l.splice(+i, 1) } else l[+i] = nou; await desaCats(l); for (const x of await H.col("loc")) if ((x.cats || []).includes(vell)) { x.cats = [...new Set(x.cats.map(c => c === vell ? nou : c))]; await H.put(x, 1) } pinta() };
+      box.onclick = async e => {
+        const b = e.target.closest("[data-lcm],[data-lcd],[data-lcn]"); if (!b) return; const l = await cats();
+        if (b.dataset.lcn != null) { await novaCat(); return pinta() }
+        if (b.dataset.lcm != null) { const i = +b.dataset.lcm; [l[i - 1], l[i]] = [l[i], l[i - 1]]; await desaCats(l); return pinta() }
+        const c = l[+b.dataset.lcd], ls = (await H.col("loc")).filter(x => (x.cats || []).includes(c));
+        if (ls.length && !await H.confirma(`Treure la categoria «${c}»? Les ${ls.length} localitzacions que la tenen es queden, però sense aquesta categoria.`, { ok: "Treure" })) return;
+        for (const x of ls) { x.cats = x.cats.filter(y => y !== c); await H.put(x, 1) }
+        await desaCats(l.filter(y => y !== c)); pinta();
+      };
+    };
+    pinta();
+  }
+
   // ---------- mapes ----------
   const gmaps = l => l.lat != null ? `https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}` : l.plat === "Google" && l.url ? l.url : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.adreca || l.nom || "")}`;
   const amaps = l => l.lat != null ? `https://maps.apple.com/?ll=${l.lat},${l.lng}&q=${encodeURIComponent(l.nom || "Localització")}` : l.plat === "Apple" && l.url ? l.url : `https://maps.apple.com/?q=${encodeURIComponent(l.adreca || l.nom || "")}`;
@@ -132,7 +161,7 @@ window.LOC = (() => {
     let nouNom = !!nova;
     const d = (await carrega()).find(x => x.id === id); if (!d) return H.toast("No l'he trobada");
     const ps = (await H.col("proyecto")).sort((a, b) => (H.meu(b) - H.meu(a)) || (a.titulo || "").localeCompare(b.titulo || ""));
-    const us = await usos(id);
+    const us = await usos(id); let cl = await cats();
     const totes = () => (d.img ? [{ id: "_enllac", img: d.img, nom: "De l'enllaç" }] : []).concat(d.fotos || []);
     const pinta = () => {
       const box = document.getElementById("hshc"), y = box.scrollTop, fs = totes(), pr = portada(d);
@@ -147,6 +176,7 @@ window.LOC = (() => {
         ${d.lat != null && pr ? `<h2>Mapa</h2><a class="lcmw" href="${E(gmaps(d))}" target="_blank" rel="noopener">${mapa(d, 16)}</a>` : ""}
         <label>Contacte i permisos</label><textarea data-lf="contacte" rows="2" placeholder="Propietari, telèfon, permisos, preu…">${E(d.contacte || "")}</textarea>
         <label>Notes</label><textarea data-lf="notes" rows="3" placeholder="Llum, horaris, endolls, so, aparcament…">${E(d.notes || "")}</textarea>
+        <label>Categories</label><div class="seg">${cl.map(c => `<button class="t ${(d.cats || []).includes(c) ? "on" : ""}" data-lx="cat" data-v="${E(c)}">${E(c)}</button>`).join("")}<button class="t" data-lx="ncat">+ Categoria</button></div>
         <label>Projectes</label><div class="seg">${ps.filter(p => H.meu(p) || (d.proyectos || []).includes(p.id) || p.estado !== "Acabat").map(p => `<button class="t ${(d.proyectos || []).includes(p.id) ? "on" : ""}" data-lx="proj" data-v="${p.id}">${E(p.titulo || "Sense títol")}</button>`).join("")}</div>
         <h2>Al guió tècnic i al pla de rodatge</h2>${us.length ? us.map(u => `<div class="r" data-lx="us" data-t="${u.t}" data-id="${u.id}"><i class="dot" style="background:${u.t === "gt" ? "#3b4a5a" : "#0e8fb8"}"></i><div class="g"><b>${E(u.txt)}</b><small>${E(u.sub)}</small></div></div>`).join("") : `<p class="em" style="margin:6px 0">Encara no està vinculada a cap escena ni jornada. Vincula-la des del guió tècnic (escena o pla) o des d'una banda de SET del pla de rodatge.</p>`}
         <div class="sfoot"><button class="del" data-lx="del">Eliminar</button><button class="b" data-k="cerrar">Fet</button></div>`, () => { const b = document.getElementById("hshc"); b.onclick = b.oninput = b.onchange = null; onTanca && onTanca() });
@@ -161,6 +191,8 @@ window.LOC = (() => {
         if (k === "delf") { if (!await H.confirma("Treure aquesta foto de la localització?", { ok: "Treure" })) return; if (f.id === "_enllac") delete d.img; else d.fotos = d.fotos.filter(x => x !== f); await H.put(d, 1); return pinta() }
         if (k === "proj") { const l = d.proyectos || [], v = b.dataset.v; d.proyectos = l.includes(v) ? l.filter(x => x !== v) : l.concat(v); b.classList.toggle("on"); return H.put(d, 1) }
         if (k === "rellegeix") return rellegeix();
+        if (k === "cat") { const l = d.cats || [], v = b.dataset.v; d.cats = l.includes(v) ? l.filter(x => x !== v) : l.concat(v); b.classList.toggle("on"); return H.put(d, 1) }
+        if (k === "ncat") { const c = await novaCat(); if (!c) return; d.cats = [...new Set((d.cats || []).concat(c))]; await H.put(d, 1); cl = await cats(); return pinta() }
         if (k === "pdf") return PDFIMG.tria({ desti: { t: "loc", id: d.id }, fet: () => fitxa(d.id, onTanca) });
         if (k === "us") { H.cerrar(); if (b.dataset.t === "gt") { hubShow("guiones", { proj: "" }); return window.GT && GT.abrir(b.dataset.id) } hubShow("planes", { proj: "" }); return window.P && window.P.abrir && window.P.abrir(b.dataset.id) }
         if (k === "del") {
@@ -220,5 +252,5 @@ window.LOC = (() => {
   .pdlocs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 0 10px}.pdlm{font-size:12px;color:var(--mut);text-decoration:none;margin-right:6px}`;
   document.head.appendChild(css);
 
-  return { esUrlTxt, carrega, get, nom, thumb, mapa, chip, gmaps, amaps, crea, nova, afegeixFotos, tria, fitxa, usos, deGT, setLoc, esUrl, portada };
+  return { cats, editaCats, esUrlTxt, carrega, get, nom, thumb, mapa, chip, gmaps, amaps, crea, nova, afegeixFotos, tria, fitxa, usos, deGT, setLoc, esUrl, portada };
 })();
