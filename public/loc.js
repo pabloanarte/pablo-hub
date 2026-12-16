@@ -12,7 +12,7 @@ window.LOC = (() => {
   const carrega = force => H.col("loc", force).then(omple);
   H.onChange(() => { H.col("loc").then(omple).catch(() => { }) }, 1);
   carrega().catch(() => { });
-  const get = id => id && N[id], nom = id => (get(id) || {}).nom || "";
+  const get = id => id && N[id], nom = id => { const n = (get(id) || {}).nom || ""; return esUrlTxt(n) ? "Sense nom" : n };
 
   // ---------- mapes ----------
   const gmaps = l => l.lat != null ? `https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}` : l.plat === "Google" && l.url ? l.url : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.adreca || l.nom || "")}`;
@@ -28,7 +28,7 @@ window.LOC = (() => {
   // miniatura: la primera foto, la imatge de l'enllaç o el mapa
   const thumb = l => { const p = l && portada(l); return p ? `<img src="${url(p.img)}" alt="" loading="lazy">` : l && l.lat != null ? mapa(l) : `<span class="lcno">📍</span>` };
   // xip petit per al GT i el pla de rodatge
-  const chip = (id, buit, hered) => { const l = get(id); return l ? `<span class="lcchip${hered ? " her" : ""}"><span class="lcct">${thumb(l)}</span><span class="lccn">${E(l.nom || "Sense nom")}</span></span>` : `<span class="lcchip buit">${E(buit || "📍 Localització")}</span>` };
+  const chip = (id, buit, hered) => { const l = get(id); return l ? `<span class="lcchip${hered ? " her" : ""}"><span class="lcct">${thumb(l)}</span><span class="lccn">${E(nom(id) || "Sense nom")}</span></span>` : `<span class="lcchip buit">${E(buit || "📍 Localització")}</span>` };
 
   // ---------- crear ----------
   async function baixaImg(src) {
@@ -36,11 +36,16 @@ window.LOC = (() => {
     const bl = await r.blob(); let x = null; try { x = await MED.redueix(new File([bl], "l.jpg", { type: bl.type || "image/jpeg" })) } catch (e) { }
     return (await H.api("POST", "archivo?nombre=" + encodeURIComponent("localitzacio.jpg"), new File([x ? x.blob : bl], "localitzacio.jpg", { type: "image/jpeg" }))).id;
   }
+  const esUrlTxt = t => /^(https?:\/\/|www\.)|\.(com|gl|app|es|cat)\//i.test(String(t || "").trim());
   const esUrl = u => /^https?:\/\/\S+$/i.test(u) || /^(maps\.app\.goo\.gl|goo\.gl\/maps|maps\.apple(\.com)?|(www\.)?google\.[a-z.]+\/maps)\//i.test(u);
   // a partir d'un enllaç de Maps (o d'un nom): torna el doc (nou o el que ja hi era)
   async function crea(text, extra = {}) {
     let u = String(text || "").trim(); if (!u) return null;
-    if (!/^https?:/i.test(u) && esUrl(u)) u = "https://" + u;
+    // el text compartit des de Maps sol ser «Nom\nAdreça\nhttps://…»: l'enllaç va a part i la resta pot ser el nom
+    const tros = u.split(/\s+/), lk = tros.find(x => /^https?:\/\//i.test(x)) || tros.find(esUrl);
+    let pista = "";
+    if (lk) { pista = u.replace(lk, " ").split(/\n/).map(x => x.trim()).filter(Boolean)[0] || ""; u = /^https?:/i.test(lk) ? lk : "https://" + lk }
+    if (esUrlTxt(pista)) pista = "";
     const ls = await carrega();
     if (!/^https?:/i.test(u)) { const d = { id: H.uid("loc"), nom: u, fotos: [], proyectos: [], data: H.today(), ...extra }; await H.put(d, 1); N[d.id] = d; return d }
     const ja = ls.find(x => x.url === u); if (ja) { H.toast("Ja era a Localitzacions"); return afegeixProj(ja, extra) }
@@ -49,7 +54,7 @@ window.LOC = (() => {
     const prop = m.lat != null && ls.find(x => x.lat != null && Math.abs(x.lat - m.lat) < .00015 && Math.abs(x.lng - m.lng) < .0002);
     if (prop) { H.toast("Ja hi era: " + (prop.nom || "la mateixa localització")); return afegeixProj(prop, extra) }
     let img = ""; if (m.thumb) try { img = await baixaImg(m.thumb) } catch (e) { }
-    const d = { id: H.uid("loc"), nom: m.nom || "", adreca: m.adreca || "", url: u, plat: m.plat || "", lat: m.lat ?? null, lng: m.lng ?? null, ...(img ? { img } : {}), fotos: [], proyectos: [], notes: "", data: H.today(), ...extra };
+    const d = { id: H.uid("loc"), nom: pista || (esUrlTxt(m.nom) ? "" : m.nom) || "", adreca: m.adreca || "", url: u, plat: m.plat || "", lat: m.lat ?? null, lng: m.lng ?? null, ...(img ? { img } : {}), fotos: [], proyectos: [], notes: "", data: H.today(), ...extra };
     if (!d.nom) d.nom = d.adreca.split(",")[0] || "Localització nova";
     await H.put(d, 1); N[d.id] = d; H.toast(m.lat == null && !img ? "Afegida (no he pogut llegir el mapa de l'enllaç: posa l'adreça a mà)" : "Afegida");
     return d;
@@ -103,7 +108,7 @@ window.LOC = (() => {
         const ls = (await carrega()).slice().sort((a, b) => (a.nom || "").localeCompare(b.nom || ""));
         const del = o.proj ? ls.filter(l => (l.proyectos || []).includes(o.proj)) : [], resta = ls.filter(l => !del.includes(l));
         const f = l => !q || [l.nom, l.adreca, l.notes].join(" ").toLowerCase().includes(q);
-        const g = l => `<button class="lcpk ${l.id === o.actual ? "on" : ""}" data-lt="${l.id}"><span class="lcth">${thumb(l)}</span><b>${E(l.nom || "Sense nom")}</b><small>${E((l.adreca || "").split(",").slice(0, 2).join(","))}</small></button>`;
+        const g = l => `<button class="lcpk ${l.id === o.actual ? "on" : ""}" data-lt="${l.id}"><span class="lcth">${thumb(l)}</span><b>${E(nom(l.id) || "Sense nom")}</b><small>${E((l.adreca || "").split(",").slice(0, 2).join(","))}</small></button>`;
         const box = document.getElementById("hshc"), y = box.scrollTop;
         H.sheet(`<h2 style="margin-top:0;font-size:20px;color:var(--ink);text-transform:none;letter-spacing:0">${E(o.titol || "Quina localització?")}</h2>
           <div class="bar"><input id="lcq" placeholder="Cerca…" value="${E(q)}"><button class="b" data-lt="+">+ Nova (enllaç de Maps)</button></div>
@@ -123,7 +128,8 @@ window.LOC = (() => {
   }
 
   // ---------- fitxa ----------
-  async function fitxa(id, onTanca) {
+  async function fitxa(id, onTanca, nova) {
+    let nouNom = !!nova;
     const d = (await carrega()).find(x => x.id === id); if (!d) return H.toast("No l'he trobada");
     const ps = (await H.col("proyecto")).sort((a, b) => (H.meu(b) - H.meu(a)) || (a.titulo || "").localeCompare(b.titulo || ""));
     const us = await usos(id);
@@ -131,7 +137,7 @@ window.LOC = (() => {
     const pinta = () => {
       const box = document.getElementById("hshc"), y = box.scrollTop, fs = totes(), pr = portada(d);
       H.sheet(`<div class="lcfh">${pr ? `<img src="${url(pr.img)}" alt="">` : d.lat != null ? mapa(d, 17) : `<span class="lcno">📍</span>`}</div>
-        <input class="big" data-lf="nom" value="${E(d.nom || "")}" placeholder="Nom de la localització" style="margin-top:12px">
+        <input class="big" data-lf="nom" value="${E(esUrlTxt(d.nom) ? "" : d.nom || "")}" placeholder="Nom de la localització (escriu-lo)" style="margin-top:12px">
         <div class="ls" style="margin:8px 0 2px"><a class="b" href="${E(gmaps(d))}" target="_blank" rel="noopener" style="text-decoration:none">Google Maps ↗</a><a class="b2" href="${E(amaps(d))}" target="_blank" rel="noopener" style="text-decoration:none">Apple Maps ↗</a></div>
         <label>Adreça</label><input data-lf="adreca" value="${E(d.adreca || "")}" placeholder="Carrer, número, població">
         <label>Enllaç de Maps</label><div class="row"><input data-lf="url" value="${E(d.url || "")}" placeholder="https://maps.app.goo.gl/… o https://maps.apple/…"><button class="b2" data-lx="rellegeix" ${d.url ? "" : "hidden"}>Tornar a llegir</button></div>
@@ -145,6 +151,7 @@ window.LOC = (() => {
         <h2>Al guió tècnic i al pla de rodatge</h2>${us.length ? us.map(u => `<div class="r" data-lx="us" data-t="${u.t}" data-id="${u.id}"><i class="dot" style="background:${u.t === "gt" ? "#3b4a5a" : "#0e8fb8"}"></i><div class="g"><b>${E(u.txt)}</b><small>${E(u.sub)}</small></div></div>`).join("") : `<p class="em" style="margin:6px 0">Encara no està vinculada a cap escena ni jornada. Vincula-la des del guió tècnic (escena o pla) o des d'una banda de SET del pla de rodatge.</p>`}
         <div class="sfoot"><button class="del" data-lx="del">Eliminar</button><button class="b" data-k="cerrar">Fet</button></div>`, () => { const b = document.getElementById("hshc"); b.onclick = b.oninput = b.onchange = null; onTanca && onTanca() });
       box.scrollTop = y;
+      if (nouNom) { nouNom = 0; const i = box.querySelector('[data-lf="nom"]'); if (i) setTimeout(() => { i.focus(); i.select() }, 350) }
       box.oninput = e => { const f = e.target.dataset.lf; if (!f) return; d[f] = e.target.value; H.put(d) };
       box.onchange = async e => { const t = e.target; if (t.dataset.lx === "up" && t.files.length) { const n = await afegeixFotos(d, t.files); H.toast(n ? n + (n === 1 ? " foto afegida" : " fotos afegides") : "No s'ha afegit res"); pinta() } if (t.dataset.lf === "url" && /^https?:/.test(t.value)) rellegeix() };
       box.onclick = async e => {
@@ -165,11 +172,13 @@ window.LOC = (() => {
     };
     async function rellegeix() {
       if (!d.url) return; H.toast("Llegint l'enllaç…"); let m = {}; try { m = await H.api("GET", "maps?url=" + encodeURIComponent(d.url)) } catch (e) { return H.toast("No s'ha pogut llegir") }
-      if (m.lat != null) { d.lat = m.lat; d.lng = m.lng } if (m.plat) d.plat = m.plat; if (!d.adreca && m.adreca) d.adreca = m.adreca; if (!d.nom && m.nom) d.nom = m.nom;
+      if (m.lat != null) { d.lat = m.lat; d.lng = m.lng } if (m.plat) d.plat = m.plat; if (!d.adreca && m.adreca) d.adreca = m.adreca; if ((!d.nom || esUrlTxt(d.nom)) && m.nom && !esUrlTxt(m.nom)) d.nom = m.nom;
       if (m.thumb && !d.img) try { d.img = await baixaImg(m.thumb) } catch (e) { }
       await H.put(d, 1); H.toast(m.lat != null ? "Mapa al dia" : "No hi he trobat coordenades"); pinta();
     }
     pinta();
+    // sense previsualització o amb l'enllaç com a nom: es torna a llegir l'enllaç tot sol
+    if (d.url && ((!d.img && d.lat == null && !(d.fotos || []).length) || esUrlTxt(d.nom))) rellegeix();
   }
   async function desvincula(id) {
     for (const g of await H.col("gt")) { let c = 0; (g.escenas || []).forEach(e => { if (e.loc === id) { delete e.loc; c = 1 } (e.planos || []).forEach(p => { if (p.loc === id) { delete p.loc; c = 1 } }) }); if (c) await H.put(g, 1) }
@@ -211,5 +220,5 @@ window.LOC = (() => {
   .pdlocs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 0 10px}.pdlm{font-size:12px;color:var(--mut);text-decoration:none;margin-right:6px}`;
   document.head.appendChild(css);
 
-  return { carrega, get, nom, thumb, mapa, chip, gmaps, amaps, crea, nova, afegeixFotos, tria, fitxa, usos, deGT, setLoc, esUrl, portada };
+  return { esUrlTxt, carrega, get, nom, thumb, mapa, chip, gmaps, amaps, crea, nova, afegeixFotos, tria, fitxa, usos, deGT, setLoc, esUrl, portada };
 })();

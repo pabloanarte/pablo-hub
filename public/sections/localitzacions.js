@@ -22,7 +22,7 @@
       .sort((a, b) => (b.data || "").localeCompare(a.data || "") || (a.nom || "").localeCompare(b.nom || ""));
     el.innerHTML = `<div class="bar"><input class="hq" id="lcsq" placeholder="Cerca…" value="${E(q)}" style="max-width:320px">${pj ? `<button class="b2" data-lk="altres" title="Afegir al projecte una localització que ja és a la base de dades">+ De la base de dades</button>` : usats.length ? `<select id="lcfp" style="width:auto"><option value="">Tots els projectes</option><option value="cap" ${fp === "cap" ? "selected" : ""}>Sense projecte</option>${usats.map(id => `<option value="${id}" ${fp === id ? "selected" : ""}>${E(pn(id))}</option>`).join("")}</select>` : ""}<span style="flex:1"></span><button class="b2" data-lk="pdf" title="Treure les fotos d'un PDF i posar-les en una localització">Fotos d'un PDF</button><button class="b" data-lk="nova">+ Localització</button></div>
       ${ls.length ? `<div class="lcgr">${ls.map(l => `<div class="lccard" data-lk="obre" data-id="${l.id}"><div class="lcth">${LOC.thumb(l)}${(l.fotos || []).length > 1 ? `<i class="lcn">${l.fotos.length + (l.img ? 1 : 0)} fotos</i>` : ""}</div>
-          <div class="lcct2"><b>${E(l.nom || "Sense nom")}</b><small>${E((l.adreca || "").split(",").slice(0, 2).join(",") || (l.lat != null ? "" : "Sense adreça"))}</small>
+          <div class="lcct2"><b>${E(LOC.nom(l.id) || "Sense nom")}</b><small>${E((l.adreca || "").split(",").slice(0, 2).join(",") || (l.lat != null ? "" : "Sense adreça"))}</small>
           ${(l.proyectos || []).length || n[l.id] ? `<small class="lcmt">${E([(l.proyectos || []).map(pn).filter(Boolean).join(" · "), n[l.id] && (n[l.id] + (n[l.id] === 1 ? " escena o jornada" : " escenes o jornades"))].filter(Boolean).join(" — "))}</small>` : ""}</div>
           <div class="lcacc"><a href="${E(LOC.gmaps(l))}" target="_blank" rel="noopener" title="Obrir a Google Maps">Google</a><a href="${E(LOC.amaps(l))}" target="_blank" rel="noopener" title="Obrir a Apple Maps">Apple</a></div></div>`).join("")}</div>`
         : `<div class="card"><p class="em" style="margin:6px 0">${pj ? "Aquest projecte encara no té localitzacions. Enganxa l'enllaç d'un lloc de Google Maps o Apple Maps, fes servir «+ Localització» o afegeix-ne una de la base de dades." : ls0.length ? "Res amb aquest filtre." : "Encara no hi ha cap localització. Copia l'enllaç d'un lloc a Google Maps o Apple Maps (Compartir → Copiar l'enllaç) i enganxa'l aquí, o fes servir «+ Localització». Després la pots vincular a escenes i plans del guió tècnic i al pla de rodatge."}</p></div>`}`;
@@ -32,7 +32,7 @@
 
   el.addEventListener("click", async e => {
     const b = e.target.closest("[data-lk]"); if (!b || e.target.closest("a")) return;
-    if (b.dataset.lk === "nova") { const d = await LOC.nova(extra()); await pintar(); if (d) LOC.fitxa(d.id, pintar); return }
+    if (b.dataset.lk === "nova") { const d = await LOC.nova(extra()); await pintar(); if (d) LOC.fitxa(d.id, pintar, 1); return }
     if (b.dataset.lk === "pdf") return PDFIMG.tria({ fet: (n, d) => { pintar(); if (n && d && d.t === "loc") H.col("loc", true).then(() => pintar()) } });
     if (b.dataset.lk === "altres") { const pj = H.pj(), v = await LOC.tria({ titol: "Afegir al projecte" }); const d = v && LOC.get(v); if (d && !(d.proyectos || []).includes(pj)) { d.proyectos = (d.proyectos || []).concat(pj); await H.put(d, 1) } return pintar() }
     if (b.dataset.lk === "obre") return LOC.fitxa(b.dataset.id, pintar);
@@ -42,7 +42,7 @@
   document.addEventListener("paste", async e => {
     if (el.hidden || !document.getElementById("hsh").hidden || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "") || (document.activeElement || {}).isContentEditable) return;
     const t = (e.clipboardData && e.clipboardData.getData("text") || "").trim(); if (!t || !LOC.esUrl(t.split(/\s+/).find(x => /^https?:|maps/.test(x)) || "")) return;
-    e.preventDefault(); const d = await LOC.crea(t.split(/\s+/).find(x => /^https?:|maps/.test(x)), extra()); await pintar(); if (d) LOC.fitxa(d.id, pintar);
+    e.preventDefault(); const d = await LOC.crea(t, extra()); await pintar(); if (d) LOC.fitxa(d.id, pintar, 1);
   });
   // arrossegar fotos a una targeta
   el.addEventListener("dragover", e => { const c = e.target.closest(".lccard"); if (c && e.dataTransfer.types.includes("Files")) { e.preventDefault(); c.classList.add("drop") } });

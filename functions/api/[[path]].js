@@ -149,8 +149,14 @@ async function mapsMeta(request, j) {
     if (lat == null) { const c = html.match(/center=(-?\d+\.\d+)%2C(-?\d+\.\d+)/) || html.match(/"latitude"\s*:\s*(-?\d+\.\d+)[^}]*?"longitude"\s*:\s*(-?\d+\.\d+)/); if (c) pos(c[1], c[2]) }
   }
   try { if (thumb) thumb = new URL(thumb, fin).href } catch (e) { thumb = "" }
-  // la imatge de Google sense foto és un mapa estàtic que demana clau: no serveix
-  if (thumb && /staticmap|maps\.googleapis|\/maps\/api\//i.test(thumb)) thumb = "";
+  if (thumb) thumb = thumb.replace(/^http:/, "https:");
+  // el mapa estàtic de Google (signat) també serveix de miniatura i porta el centre
+  if (thumb && lat == null) { const c = dec(thumb).match(/center=(-?\d+\.\d+),\s*(-?\d+\.\d+)/); if (c) pos(c[1], c[2]) }
+  // sense coordenades: es busquen per l'adreça o el nom a OpenStreetMap (Nominatim), així almenys hi ha el mapa
+  if (lat == null && (adreca || nom)) try {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(net(adreca || nom)), { headers: { "user-agent": "PABLO-hub/1.0 (pablo.anarte.film@gmail.com)", "accept-language": "es,ca,en" } });
+    const o = r.ok ? await r.json() : []; if (o[0]) pos(o[0].lat, o[0].lon);
+  } catch (e) { }
   return j({ plat, url: u.href, fin, nom: net(nom), adreca: net(adreca), lat, lng, thumb: thumb && /^https:/.test(thumb) ? thumb : "" });
 }
 async function paginaMeta(u, j) {
