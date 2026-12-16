@@ -41,6 +41,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
     if (p === "importar" && m === "GET") return importar(request);
     if (p === "oembed" && m === "GET") return oembed(request, j);
     if (p === "maps" && m === "GET") return mapsMeta(request, j);
+    if (p === "maps/cerca" && m === "GET") return mapsCerca(request, j);
     if (p.startsWith("correu/")) return correu(p.slice(7), m, request, db, j);
     if (p.startsWith("public/arxiu/")) { const [, , id, sig] = p.split("/"); if (id && sig && sig === await signa(db, id)) return archivo("archivo/" + id, "GET", request, env, j) } // si no és un enllaç signat, pot ser una imatge d'un dossier compartit (publica)
     if (p === "arxius-publics" && m === "POST") { const b = await request.json().catch(() => ({})), o = {}, base = new URL(request.url).origin; for (const id of (b.ids || []).slice(0, 100)) if (/^[a-z0-9]{6,40}$/.test(id)) o[id] = base + "/api/public/arxiu/" + id + "/" + await signa(db, id); return j(o) }
@@ -158,6 +159,29 @@ async function mapsMeta(request, j) {
     const o = r.ok ? await r.json() : []; if (o[0]) pos(o[0].lat, o[0].lon);
   } catch (e) { }
   return j({ plat, url: u.href, fin, nom: net(nom), adreca: net(adreca), lat, lng, thumb: thumb && /^https:/.test(thumb) ? thumb : "" });
+}
+// Buscador de llocs per a Localitzacions (sense clau): Photon (OpenStreetMap, també bars, hotels, botigues…),
+// amb preferència per Barcelona; si no, Nominatim. /api/maps/cerca?q= → {l:[{nom, adreca, lat, lng, tipus}]}
+async function mapsCerca(request, j) {
+  const q = (new URL(request.url).searchParams.get("q") || "").trim().slice(0, 200); if (q.length < 2) return j({ l: [] });
+  const UA = { "user-agent": "PABLO-hub/1.0 (pablo.anarte.film@gmail.com)", "accept-language": "es,ca,en" };
+  const uneix = a => [...new Set(a.filter(Boolean).map(x => String(x).trim()).filter(Boolean))].join(", ");
+  let l = [];
+  try {
+    const r = await fetch("https://photon.komoot.io/api/?limit=8&lat=41.39&lon=2.17&q=" + encodeURIComponent(q), { headers: UA });
+    const o = r.ok ? await r.json() : {};
+    l = (o.features || []).map(f => { const p = f.properties || {}, c = (f.geometry || {}).coordinates || [];
+      const carrer = uneix([p.street && (p.street + (p.housenumber ? " " + p.housenumber : ""))]);
+      return { nom: p.name || carrer || p.city || "", adreca: uneix([carrer !== p.name && carrer, p.postcode, p.city || p.town || p.village, p.city ? "" : p.county, p.country]), lat: +c[1], lng: +c[0], tipus: p.osm_value && p.osm_value !== "yes" ? p.osm_value : "" } });
+  } catch (e) { }
+  if (!l.length) try {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&q=" + encodeURIComponent(q), { headers: UA });
+    const o = r.ok ? await r.json() : [];
+    l = o.map(x => { const t = String(x.display_name || "").split(", "); return { nom: x.name || t[0] || "", adreca: (x.name && t[0] === x.name ? t.slice(1) : t).join(", "), lat: +x.lat, lng: +x.lon, tipus: x.type && x.type !== "yes" ? x.type : "" } });
+  } catch (e) { }
+  l = l.filter(x => isFinite(x.lat) && isFinite(x.lng) && x.nom);
+  const vist = new Set(); l = l.filter(x => { const k = x.nom + "|" + x.lat.toFixed(4) + "," + x.lng.toFixed(4); if (vist.has(k)) return false; vist.add(k); return true });
+  return j({ l });
 }
 async function paginaMeta(u, j) {
   const h = u.hostname.replace(/^www\./, ""), drv = /^(drive|docs)\.google\.com$/.test(h) && (u.href.match(/\/d\/([\w-]{20,})/) || [])[1] || (h === "drive.google.com" && u.searchParams.get("id")) || "";

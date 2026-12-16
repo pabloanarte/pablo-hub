@@ -100,7 +100,6 @@ window.LOC = (() => {
     return d;
   }
   async function afegeixProj(d, extra) { const p = (extra.proyectos || [])[0]; if (p && !(d.proyectos || []).includes(p)) { d.proyectos = (d.proyectos || []).concat(p); await H.put(d, 1) } return d }
-  async function nova(extra) { const t = await H.pregunta("Enganxa l'enllaç de la localització. De Google Maps o d'Apple Maps (Compartir → Copiar l'enllaç). També pots escriure només el nom."); return t ? crea(t, extra) : null }
 
   // ---------- fotos ----------
   async function afegeixFotos(d, files, font) {
@@ -140,38 +139,97 @@ window.LOC = (() => {
     return "";
   }
 
+  // ---------- buscador de llocs (Maps) ----------
+  // resultats de /api/maps/cerca (OpenStreetMap) i, al costat, el mapa de Google amb la mateixa cerca
+  const gq = r => [r.nom, r.adreca].filter(Boolean).join(", ");
+  const gurl = r => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(gq(r));
+  const CC = {};
+  const TIP = { restaurant: "Restaurant", bar: "Bar", pub: "Bar", cafe: "Cafeteria", fast_food: "Menjar ràpid", hotel: "Hotel", hostel: "Alberg", guest_house: "Allotjament", nightclub: "Discoteca", theatre: "Teatre", cinema: "Cinema", museum: "Museu", park: "Parc", garden: "Jardí", beach: "Platja", station: "Estació", school: "Escola", university: "Universitat", hospital: "Hospital", church: "Església", supermarket: "Supermercat", city: "Població", town: "Població", village: "Població", suburb: "Barri", neighbourhood: "Barri", house: "Edifici", building: "Edifici", primary: "Carrer", secondary: "Carrer", tertiary: "Carrer", residential: "Carrer", pedestrian: "Carrer", living_street: "Carrer", motorway: "Carretera", trunk: "Carretera", track: "Camí", path: "Camí", peak: "Muntanya", viewpoint: "Mirador", industrial: "Zona industrial" };
+  async function cercaMaps(q) { q = q.trim(); if (CC[q]) return CC[q]; const r = await H.api("GET", "maps/cerca?q=" + encodeURIComponent(q)); return (CC[q] = r.l || []) }
+  // crea (o reutilitza, si és al mateix lloc) una localització a partir d'un resultat del buscador
+  async function deCerca(r, extra = {}) {
+    const ls = await carrega();
+    const ja = ls.find(x => x.lat != null && Math.abs(x.lat - r.lat) < .00015 && Math.abs(x.lng - r.lng) < .0002);
+    if (ja) { H.toast("Ja hi era: " + (ja.nom || "la mateixa localització")); return afegeixProj(ja, extra) }
+    const d = { id: H.uid("loc"), nom: nomUnic(r.nom || (r.adreca || "").split(",")[0] || "Localització nova"), adreca: r.adreca || "", url: gurl(r), plat: "Google", lat: r.lat, lng: r.lng, fotos: [], proyectos: [], notes: "", data: H.today(), ...extra };
+    await H.put(d, 1); N[d.id] = d; H.toast("Afegida");
+    // en segon pla: si Google dona una imatge del lloc, fa de miniatura
+    (async () => { try { const m = await H.api("GET", "maps?url=" + encodeURIComponent(d.url)); if (m.thumb && !d.img) { d.img = await baixaImg(m.thumb); await H.put(d, 1) } } catch (e) { } })();
+    return d;
+  }
+  // panell del buscador dins un full: el = contenidor, extra = {proyectos}, fet(doc) en triar
+  function panellMaps(el, extra, fet) {
+    let tq = 0, ult = "", res = [], sel = -1;
+    const pinta = () => {
+      if (!ult) { el.innerHTML = ""; return }
+      const r = res[sel];
+      el.innerHTML = `<h2>A Google Maps</h2>
+        <div class="lcmw"><iframe class="lcmf" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(r ? gq(r) : ult)}&hl=es&z=${r ? 16 : 13}&output=embed"></iframe></div>
+        ${res.length ? `<div class="lcml">${res.map((x, i) => `<div class="lcmr ${i === sel ? "on" : ""}" data-lm="${i}"><span class="lcmi">📍</span><span class="lcmt"><b>${E(x.nom)}</b><small>${E([TIP[x.tipus], x.adreca].filter(Boolean).join(" · "))}</small></span><button class="b lcma" data-lma="${i}">Afegir</button></div>`).join("")}</div>` : `<p class="em">No he trobat «${E(ult)}». Prova amb el carrer o la ciutat, o enganxa l'enllaç de Google Maps.</p>`}`;
+    };
+    el.onclick = async e => {
+      const a = e.target.closest("[data-lma]"); if (a) { a.disabled = true; const d = await deCerca(res[+a.dataset.lma], extra); if (d) fet(d); return }
+      const r = e.target.closest("[data-lm]"); if (r) { sel = +r.dataset.lm; pinta() } // veure'l al mapa abans d'afegir-lo
+    };
+    return q => {
+      q = String(q || "").trim(); clearTimeout(tq);
+      if (q.length < 3 || esUrl(q) || /^https?:\/\//i.test(q)) { ult = ""; res = []; pinta(); return }
+      tq = setTimeout(async () => { if (q === ult) return; try { const l = await cercaMaps(q); ult = q; res = l; sel = l.length ? 0 : -1; pinta() } catch (e) { if (e && e.offline) { el.innerHTML = `<p class="em">Sense connexió: per buscar a Maps cal internet</p>` } } }, 450);
+    };
+  }
+
   // ---------- triar una localització (per al GT i el pla) ----------
   // o = {actual, proj, titol, hered (nom de la que s'hereta)} → Promise<id | "" (cap) | null (tancat sense triar)>
   function tria(o = {}) {
     return new Promise(ok => (async () => {
       let q = "", fet = false; const acaba = v => { if (fet) return; fet = true; ok(v) };
+      const ex = o.proj ? { proyectos: [o.proj] } : {};
+      H.sheet(`<h2 style="margin-top:0;font-size:20px;color:var(--ink);text-transform:none;letter-spacing:0">${E(o.titol || "Quina localització?")}</h2>
+        <div class="bar"><input id="lcq" placeholder="Busca un lloc, o enganxa un enllaç de Maps" autocomplete="off"></div>
+        <div id="lclist"></div><div id="lcgm"></div>`, () => acaba(null));
+      const box = document.getElementById("hshc"), list = document.getElementById("lclist"), inp = document.getElementById("lcq");
+      const tanca = id => { box.onclick = box.oninput = null; acaba(id); H.cerrar() };
+      const maps = panellMaps(document.getElementById("lcgm"), ex, d => tanca(d.id));
       const pinta = async () => {
         const ls = (await carrega()).slice().sort((a, b) => (a.nom || "").localeCompare(b.nom || ""));
-        const sug = !q && o.sug ? suggereix(o.sug, o.proj) : null;
+        const qq = q.trim(), ql = qq.toLowerCase(), qUrl = esUrl(qq) || /^https?:\/\//i.test(qq), qNou = qq && !qUrl && !perNom(qq);
+        const sug = !qq && o.sug ? suggereix(o.sug, o.proj) : null;
         const del = o.proj ? ls.filter(l => (l.proyectos || []).includes(o.proj) && l !== sug) : [], resta = ls.filter(l => !del.includes(l) && l !== sug);
-        const qq = q.trim(), qUrl = esUrl(qq) || /^https?:\/\//i.test(qq), qNou = qq && !qUrl && !perNom(qq);
-        const f = l => !q || [l.nom, l.adreca, l.notes].join(" ").toLowerCase().includes(q);
+        const f = l => !ql || [l.nom, l.adreca, l.notes].join(" ").toLowerCase().includes(ql);
         const g = l => `<button class="lcpk ${l.id === o.actual ? "on" : ""}" data-lt="${l.id}"><span class="lcth">${thumb(l)}</span><b>${E(nom(l.id) || "Sense nom")}</b><small>${E((l.adreca || "").split(",").slice(0, 2).join(","))}</small></button>`;
-        const box = document.getElementById("hshc"), y = box.scrollTop;
-        H.sheet(`<h2 style="margin-top:0;font-size:20px;color:var(--ink);text-transform:none;letter-spacing:0">${E(o.titol || "Quina localització?")}</h2>
-          <div class="bar"><input id="lcq" placeholder="Cerca, o enganxa un enllaç de Maps" value="${E(q)}"><button class="b" data-lt="+">+ Nova (enllaç de Maps)</button></div>
-          ${qUrl ? `<button class="b" data-lt="url" style="margin:0 0 10px">Crear-la des d'aquest enllaç</button>` : qNou ? `<button class="b2" data-lt="nom" style="margin:0 0 10px">+ Crear «${E(qq)}» (sense enllaç)</button>` : ""}
+        const dl = del.filter(f), rl = resta.filter(f);
+        list.innerHTML = `${qUrl ? `<button class="b" data-lt="url" style="margin:0 0 10px">Crear-la des d'aquest enllaç</button>` : qNou ? `<button class="b2" data-lt="nom" style="margin:0 0 10px">+ Crear «${E(qq)}» sense mapa</button>` : ""}
           ${sug ? `<h2>Suggerida${o.sug ? " per «" + E(o.sug) + "»" : ""}</h2><div class="lcpg">${g(sug)}</div>` : ""}
           ${o.actual || o.hered ? `<button class="b2" data-lt="-" style="margin:0 0 10px">${o.actual ? "Treure la localització" : ""}${o.hered && !o.actual ? "Fer servir la de l'escena (" + E(o.hered) + ")" : o.hered ? " · tornar a la de l'escena" : ""}</button>` : ""}
-          ${del.filter(f).length ? `<h2>Del projecte</h2><div class="lcpg">${del.filter(f).map(g).join("")}</div>` : ""}
-          ${resta.filter(f).length ? `${del.length ? "<h2>Totes</h2>" : ""}<div class="lcpg">${resta.filter(f).map(g).join("")}</div>` : ls.length ? "" : `<p class="em">Encara no hi ha cap localització. Enganxa l'enllaç de Google Maps o Apple Maps per crear-ne una.</p>`}`, () => acaba(null));
-        box.scrollTop = y; const i = document.getElementById("lcq"); if (q && i) { i.focus(); i.setSelectionRange(q.length, q.length) }
-        box.oninput = e => { if (e.target.id === "lcq") { q = e.target.value.toLowerCase(); pinta() } };
-        box.onclick = async e => {
-          const b = e.target.closest("[data-lt]"); if (!b) return; const v = b.dataset.lt;
-          const ex = o.proj ? { proyectos: [o.proj] } : {};
-          if (v === "+" || v === "url" || v === "nom") { const d = v === "+" ? await nova(ex) : await crea(q.trim(), ex); if (d) { box.onclick = box.oninput = null; acaba(d.id); H.cerrar() } else pinta(); return }
-          if (v !== "-" && o.proj) { const d = get(v); if (d) await afegeixProj(d, ex) } // en vincular-la queda també a les localitzacions del projecte
-          box.onclick = box.oninput = null; acaba(v === "-" ? "" : v); H.cerrar();
-        };
+          ${dl.length ? `<h2>Del projecte</h2><div class="lcpg">${dl.map(g).join("")}</div>` : ""}
+          ${rl.length ? `${dl.length || qq ? "<h2>" + (qq ? "Ja guardades" : "Totes") + "</h2>" : ""}<div class="lcpg">${rl.map(g).join("")}</div>` : ls.length || qq ? "" : `<p class="em">Encara no hi ha cap localització. Busca un lloc o enganxa l'enllaç de Google Maps o Apple Maps.</p>`}`;
       };
-      pinta();
+      box.oninput = e => { if (e.target === inp) { q = inp.value; pinta(); maps(q) } };
+      box.onclick = async e => {
+        const b = e.target.closest("[data-lt]"); if (!b) return; const v = b.dataset.lt;
+        if (v === "url" || v === "nom") { const d = await crea(q.trim(), ex); if (d) tanca(d.id); else pinta(); return }
+        if (v !== "-" && o.proj) { const d = get(v); if (d) await afegeixProj(d, ex) } // en vincular-la queda també a les localitzacions del projecte
+        tanca(v === "-" ? "" : v);
+      };
+      await pinta(); inp.focus();
     })());
+  }
+
+  // ---------- localització nova: buscador o enllaç ----------
+  function nova(extra = {}) {
+    return new Promise(ok => {
+      let fet = false; const acaba = v => { if (fet) return; fet = true; ok(v) };
+      H.sheet(`<h2 style="margin-top:0;font-size:20px;color:var(--ink);text-transform:none;letter-spacing:0">Localització nova</h2>
+        <div class="bar"><input id="lcnq" placeholder="Busca un lloc (bar, carrer, ciutat…) o enganxa un enllaç de Maps" autocomplete="off"></div>
+        <div id="lcnb"></div><div id="lcgm"></div>`, () => acaba(null));
+      const box = document.getElementById("hshc"), inp = document.getElementById("lcnq"), bt = document.getElementById("lcnb");
+      box.onclick = null; const tanca = d => { box.oninput = null; bt.onclick = null; acaba(d); H.cerrar() };
+      const maps = panellMaps(document.getElementById("lcgm"), extra, tanca);
+      box.oninput = e => { if (e.target !== inp) return; const q = inp.value.trim(), u = esUrl(q) || /https?:\/\//i.test(q);
+        bt.innerHTML = u ? `<button class="b" data-ln="url" style="margin:0 0 10px">Crear-la des d'aquest enllaç</button>` : q ? `<button class="b2" data-ln="nom" style="margin:0 0 10px">+ Crear «${E(q)}» sense mapa</button>` : ""; maps(q) };
+      bt.onclick = async e => { const b = e.target.closest("[data-ln]"); if (!b) return; b.disabled = true; const d = await crea(inp.value.trim(), extra); if (d) tanca(d); else b.disabled = false };
+      inp.focus();
+    });
   }
 
   // ---------- fitxa ----------
@@ -256,6 +314,11 @@ window.LOC = (() => {
   .lccn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .lcpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:6px 0 14px}
   .lcpk{display:flex;flex-direction:column;text-align:left;padding:0;border:0;background:var(--card);border-radius:12px;overflow:hidden;box-shadow:var(--sh);cursor:pointer;color:var(--ink)}
+  .lcmw{width:100%;border-radius:12px;overflow:hidden;background:var(--fill);margin:6px 0 10px;height:220px}.lcmf{width:100%;height:100%;border:0;display:block}
+  .lcml{display:flex;flex-direction:column;gap:2px;margin-bottom:14px}
+  .lcmr{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;cursor:pointer}.lcmr:hover{background:var(--fill)}.lcmr.on{background:color-mix(in srgb,var(--tint,#007aff) 14%,transparent)}
+  .lcmi{font-size:16px}.lcmt{flex:1;min-width:0;display:flex;flex-direction:column}.lcmt b{font-size:14px;color:var(--ink)}.lcmt small{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lcma{flex:none;padding:5px 12px!important;font-size:13px!important}
   .lcpk.on{box-shadow:0 0 0 2px var(--tint,#007aff)}
   .lcpk .lcth{aspect-ratio:4/3;display:block;overflow:hidden;background:var(--fill)}.lcpk .lcth img{width:100%;height:100%;object-fit:cover;display:block}
   .lcpk b{font-size:13px;padding:7px 9px 0;line-height:1.25}.lcpk small{font-size:11.5px;color:var(--mut);padding:2px 9px 9px;min-height:14px}
@@ -275,5 +338,5 @@ window.LOC = (() => {
   .pdlocs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 0 10px}.pdlm{font-size:12px;color:var(--mut);text-decoration:none;margin-right:6px}`;
   document.head.appendChild(css);
 
-  return { norm, perNom, suggereix, cats, editaCats, esUrlTxt, carrega, get, nom, thumb, mapa, chip, gmaps, amaps, crea, nova, afegeixFotos, tria, fitxa, usos, deGT, setLoc, esUrl, portada };
+  return { norm, perNom, suggereix, cats, editaCats, esUrlTxt, carrega, get, nom, thumb, mapa, chip, gmaps, amaps, crea, nova, deCerca, cercaMaps, afegeixFotos, tria, fitxa, usos, deGT, setLoc, esUrl, portada };
 })();
