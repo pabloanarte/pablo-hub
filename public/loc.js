@@ -68,6 +68,16 @@ window.LOC = (() => {
   const esUrlTxt = t => /^(https?:\/\/|www\.)|\.(com|gl|app|es|cat)\//i.test(String(t || "").trim());
   const esUrl = u => /^https?:\/\/\S+$/i.test(u) || /^(maps\.app\.goo\.gl|goo\.gl\/maps|maps\.apple(\.com)?|(www\.)?google\.[a-z.]+\/maps)\//i.test(u);
   // a partir d'un enllaç de Maps (o d'un nom): torna el doc (nou o el que ja hi era)
+  // noms sense accents ni majúscules per comparar; un nom ja usat per una altra localització rep « 2», « 3»…
+  const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const perNom = (t, menys) => { const n = norm(t); return n ? Object.values(N).find(x => x.id !== menys && norm(x.nom) === n) : null };
+  const nomUnic = (t, menys) => { let n = String(t || "").trim(); if (!n || !perNom(n, menys)) return n; let k = 2; while (perNom(n + " " + k, menys)) k++; return n + " " + k };
+  // localització que encaixa amb el nom d'un set o lloc del GT/PDR (mateix nom, o un nom que conté l'altre), primer les del projecte
+  function suggereix(text, proj) {
+    const t = norm(text); if (t.length < 3) return null;
+    const ls = Object.values(N).sort((a, b) => ((b.proyectos || []).includes(proj) ? 1 : 0) - ((a.proyectos || []).includes(proj) ? 1 : 0));
+    return ls.find(l => norm(l.nom) === t) || ls.find(l => { const n = norm(l.nom); return n.length >= 4 && (t.includes(n) || n.includes(t)) }) || null;
+  }
   async function crea(text, extra = {}) {
     let u = String(text || "").trim(); if (!u) return null;
     // el text compartit des de Maps sol ser «Nom\nAdreça\nhttps://…»: l'enllaç va a part i la resta pot ser el nom
@@ -76,7 +86,7 @@ window.LOC = (() => {
     if (lk) { pista = u.replace(lk, " ").split(/\n/).map(x => x.trim()).filter(Boolean)[0] || ""; u = /^https?:/i.test(lk) ? lk : "https://" + lk }
     if (esUrlTxt(pista)) pista = "";
     const ls = await carrega();
-    if (!/^https?:/i.test(u)) { const d = { id: H.uid("loc"), nom: u, fotos: [], proyectos: [], data: H.today(), ...extra }; await H.put(d, 1); N[d.id] = d; return d }
+    if (!/^https?:/i.test(u)) { const ja = perNom(u); if (ja) { H.toast("Ja hi era: " + ja.nom); return afegeixProj(ja, extra) } const d = { id: H.uid("loc"), nom: u, fotos: [], proyectos: [], data: H.today(), ...extra }; await H.put(d, 1); N[d.id] = d; return d }
     const ja = ls.find(x => x.url === u); if (ja) { H.toast("Ja era a Localitzacions"); return afegeixProj(ja, extra) }
     H.toast("Llegint l'enllaç…");
     let m = {}; try { m = await H.api("GET", "maps?url=" + encodeURIComponent(u)) } catch (e) { if (e && e.offline) { H.toast("Sense connexió: per llegir l'enllaç cal internet"); return null } }
@@ -85,6 +95,7 @@ window.LOC = (() => {
     let img = ""; if (m.thumb) try { img = await baixaImg(m.thumb) } catch (e) { }
     const d = { id: H.uid("loc"), nom: pista || (esUrlTxt(m.nom) ? "" : m.nom) || "", adreca: m.adreca || "", url: u, plat: m.plat || "", lat: m.lat ?? null, lng: m.lng ?? null, ...(img ? { img } : {}), fotos: [], proyectos: [], notes: "", data: H.today(), ...extra };
     if (!d.nom) d.nom = d.adreca.split(",")[0] || "Localització nova";
+    d.nom = nomUnic(d.nom); // el mateix nom però un altre lloc: «Bar 2»
     await H.put(d, 1); N[d.id] = d; H.toast(m.lat == null && !img ? "Afegida (no he pogut llegir el mapa de l'enllaç: posa l'adreça a mà)" : "Afegida");
     return d;
   }
@@ -135,12 +146,16 @@ window.LOC = (() => {
       let q = "", fet = false; const acaba = v => { if (fet) return; fet = true; ok(v) };
       const pinta = async () => {
         const ls = (await carrega()).slice().sort((a, b) => (a.nom || "").localeCompare(b.nom || ""));
-        const del = o.proj ? ls.filter(l => (l.proyectos || []).includes(o.proj)) : [], resta = ls.filter(l => !del.includes(l));
+        const sug = !q && o.sug ? suggereix(o.sug, o.proj) : null;
+        const del = o.proj ? ls.filter(l => (l.proyectos || []).includes(o.proj) && l !== sug) : [], resta = ls.filter(l => !del.includes(l) && l !== sug);
+        const qq = q.trim(), qUrl = esUrl(qq) || /^https?:\/\//i.test(qq), qNou = qq && !qUrl && !perNom(qq);
         const f = l => !q || [l.nom, l.adreca, l.notes].join(" ").toLowerCase().includes(q);
         const g = l => `<button class="lcpk ${l.id === o.actual ? "on" : ""}" data-lt="${l.id}"><span class="lcth">${thumb(l)}</span><b>${E(nom(l.id) || "Sense nom")}</b><small>${E((l.adreca || "").split(",").slice(0, 2).join(","))}</small></button>`;
         const box = document.getElementById("hshc"), y = box.scrollTop;
         H.sheet(`<h2 style="margin-top:0;font-size:20px;color:var(--ink);text-transform:none;letter-spacing:0">${E(o.titol || "Quina localització?")}</h2>
-          <div class="bar"><input id="lcq" placeholder="Cerca…" value="${E(q)}"><button class="b" data-lt="+">+ Nova (enllaç de Maps)</button></div>
+          <div class="bar"><input id="lcq" placeholder="Cerca, o enganxa un enllaç de Maps" value="${E(q)}"><button class="b" data-lt="+">+ Nova (enllaç de Maps)</button></div>
+          ${qUrl ? `<button class="b" data-lt="url" style="margin:0 0 10px">Crear-la des d'aquest enllaç</button>` : qNou ? `<button class="b2" data-lt="nom" style="margin:0 0 10px">+ Crear «${E(qq)}» (sense enllaç)</button>` : ""}
+          ${sug ? `<h2>Suggerida${o.sug ? " per «" + E(o.sug) + "»" : ""}</h2><div class="lcpg">${g(sug)}</div>` : ""}
           ${o.actual || o.hered ? `<button class="b2" data-lt="-" style="margin:0 0 10px">${o.actual ? "Treure la localització" : ""}${o.hered && !o.actual ? "Fer servir la de l'escena (" + E(o.hered) + ")" : o.hered ? " · tornar a la de l'escena" : ""}</button>` : ""}
           ${del.filter(f).length ? `<h2>Del projecte</h2><div class="lcpg">${del.filter(f).map(g).join("")}</div>` : ""}
           ${resta.filter(f).length ? `${del.length ? "<h2>Totes</h2>" : ""}<div class="lcpg">${resta.filter(f).map(g).join("")}</div>` : ls.length ? "" : `<p class="em">Encara no hi ha cap localització. Enganxa l'enllaç de Google Maps o Apple Maps per crear-ne una.</p>`}`, () => acaba(null));
@@ -148,7 +163,9 @@ window.LOC = (() => {
         box.oninput = e => { if (e.target.id === "lcq") { q = e.target.value.toLowerCase(); pinta() } };
         box.onclick = async e => {
           const b = e.target.closest("[data-lt]"); if (!b) return; const v = b.dataset.lt;
-          if (v === "+") { const d = await nova(o.proj ? { proyectos: [o.proj] } : {}); if (d) { box.onclick = box.oninput = null; acaba(d.id); H.cerrar() } else pinta(); return }
+          const ex = o.proj ? { proyectos: [o.proj] } : {};
+          if (v === "+" || v === "url" || v === "nom") { const d = v === "+" ? await nova(ex) : await crea(q.trim(), ex); if (d) { box.onclick = box.oninput = null; acaba(d.id); H.cerrar() } else pinta(); return }
+          if (v !== "-" && o.proj) { const d = get(v); if (d) await afegeixProj(d, ex) } // en vincular-la queda també a les localitzacions del projecte
           box.onclick = box.oninput = null; acaba(v === "-" ? "" : v); H.cerrar();
         };
       };
@@ -162,6 +179,8 @@ window.LOC = (() => {
     const d = (await carrega()).find(x => x.id === id); if (!d) return H.toast("No l'he trobada");
     const ps = (await H.col("proyecto")).sort((a, b) => (H.meu(b) - H.meu(a)) || (a.titulo || "").localeCompare(b.titulo || ""));
     const us = await usos(id); let cl = await cats();
+    // fotos dels recces vinculats a aquesta localització (només per veure-les; es gestionen al recce)
+    const rec = (await H.col("recce").catch(() => [])).flatMap(r => (r.llocs || []).filter(l => l.loc === id).flatMap(l => (l.items || []).filter(x => x.img)));
     const totes = () => (d.img ? [{ id: "_enllac", img: d.img, nom: "De l'enllaç" }] : []).concat(d.fotos || []);
     const pinta = () => {
       const box = document.getElementById("hshc"), y = box.scrollTop, fs = totes(), pr = portada(d);
@@ -173,6 +192,7 @@ window.LOC = (() => {
         <h2>Fotos <span>${fs.length || ""}</span></h2>
         <div class="lcfg">${fs.map((f, i) => `<div class="lcf ${f.img === (pr || {}).img ? "on" : ""}"><img src="${url(f.img)}" alt="" data-lx="veure" data-i="${i}" loading="lazy">${f.img === (pr || {}).img ? `<i class="lcpor">Portada</i>` : `<button class="lcfb" data-lx="portada" data-i="${i}" title="Fer-la portada">★</button>`}<button class="x" data-lx="delf" data-i="${i}" title="Treure" aria-label="Treure">×</button></div>`).join("")}
           <label class="lcadd">＋ Fotos<input type="file" accept="image/*" multiple data-lx="up" hidden></label><button class="lcadd" data-lx="pdf" style="border:0;background:none;font:inherit">＋ D'un PDF</button></div>
+        ${rec.length ? `<h2>Del recce <span>${rec.length}</span></h2><div class="lcfg">${rec.slice(0, 24).map(x => `<div class="lcf"><img src="${url(x.img)}" alt="" loading="lazy" data-lx="veurer" data-img="${x.img}"></div>`).join("")}</div>` : ""}
         ${d.lat != null && pr ? `<h2>Mapa</h2><a class="lcmw" href="${E(gmaps(d))}" target="_blank" rel="noopener">${mapa(d, 16)}</a>` : ""}
         <label>Contacte i permisos</label><textarea data-lf="contacte" rows="2" placeholder="Propietari, telèfon, permisos, preu…">${E(d.contacte || "")}</textarea>
         <label>Notes</label><textarea data-lf="notes" rows="3" placeholder="Llum, horaris, endolls, so, aparcament…">${E(d.notes || "")}</textarea>
@@ -183,10 +203,12 @@ window.LOC = (() => {
       box.scrollTop = y;
       if (nouNom) { nouNom = 0; const i = box.querySelector('[data-lf="nom"]'); if (i) setTimeout(() => { i.focus(); i.select() }, 350) }
       box.oninput = e => { const f = e.target.dataset.lf; if (!f) return; d[f] = e.target.value; H.put(d) };
-      box.onchange = async e => { const t = e.target; if (t.dataset.lx === "up" && t.files.length) { const n = await afegeixFotos(d, t.files); H.toast(n ? n + (n === 1 ? " foto afegida" : " fotos afegides") : "No s'ha afegit res"); pinta() } if (t.dataset.lf === "url" && /^https?:/.test(t.value)) rellegeix() };
+      box.onchange = async e => { const t = e.target;
+        if (t.dataset.lf === "nom") { const u = nomUnic(t.value, d.id); if (u !== t.value.trim()) { H.toast(`Ja hi ha una «${t.value.trim()}»: aquesta es dirà «${u}»`); t.value = u } d.nom = u; await H.put(d, 1); return } if (t.dataset.lx === "up" && t.files.length) { const n = await afegeixFotos(d, t.files); H.toast(n ? n + (n === 1 ? " foto afegida" : " fotos afegides") : "No s'ha afegit res"); pinta() } if (t.dataset.lf === "url" && /^https?:/.test(t.value)) rellegeix() };
       box.onclick = async e => {
         const b = e.target.closest("[data-lx]"); if (!b || b.tagName === "INPUT") return; const k = b.dataset.lx, f = totes()[+b.dataset.i];
         if (k === "veure") return window.open(url(f.img), "_blank");
+        if (k === "veurer") return window.open(url(b.dataset.img), "_blank");
         if (k === "portada") { if (f.id === "_enllac") { d.fotos = [{ id: uid(), img: d.img, nom: "De l'enllaç", data: H.today() }].concat(d.fotos || []); delete d.img } else d.fotos = [f].concat((d.fotos || []).filter(x => x !== f)); await H.put(d, 1); return pinta() }
         if (k === "delf") { if (!await H.confirma("Treure aquesta foto de la localització?", { ok: "Treure" })) return; if (f.id === "_enllac") delete d.img; else d.fotos = d.fotos.filter(x => x !== f); await H.put(d, 1); return pinta() }
         if (k === "proj") { const l = d.proyectos || [], v = b.dataset.v; d.proyectos = l.includes(v) ? l.filter(x => x !== v) : l.concat(v); b.classList.toggle("on"); return H.put(d, 1) }
@@ -227,7 +249,7 @@ window.LOC = (() => {
   .lcno{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:22px;background:var(--fill,#eee)}
   .lcchip{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:2px 9px 2px 2px;border-radius:999px;background:var(--fill,#eee);font-size:12px;font-weight:500;color:var(--ink);cursor:pointer;vertical-align:middle;line-height:1.2}
   .lcchip.buit{padding:3px 10px;color:var(--mut);font-weight:400;background:transparent;box-shadow:inset 0 0 0 1px var(--sep,rgba(0,0,0,.12))}
-  .lcchip.her{opacity:.6}
+  .lcchip.her{opacity:.6}.lcchip.sug{background:transparent;color:var(--tint,#007aff);box-shadow:inset 0 0 0 1px currentColor;border-style:dashed;padding:3px 10px;font-weight:500}
   .lcct{width:22px;height:22px;border-radius:50%;overflow:hidden;flex:none;display:block}.lcct img{width:100%;height:100%;object-fit:cover;display:block}.lcct .lcno{font-size:11px}
   .lcct .lcpin::before{left:-4px;top:-10px;width:8px;height:8px;border-width:1px}
   .lccn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -252,5 +274,5 @@ window.LOC = (() => {
   .pdlocs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 0 10px}.pdlm{font-size:12px;color:var(--mut);text-decoration:none;margin-right:6px}`;
   document.head.appendChild(css);
 
-  return { cats, editaCats, esUrlTxt, carrega, get, nom, thumb, mapa, chip, gmaps, amaps, crea, nova, afegeixFotos, tria, fitxa, usos, deGT, setLoc, esUrl, portada };
+  return { norm, perNom, suggereix, cats, editaCats, esUrlTxt, carrega, get, nom, thumb, mapa, chip, gmaps, amaps, crea, nova, afegeixFotos, tria, fitxa, usos, deGT, setLoc, esUrl, portada };
 })();

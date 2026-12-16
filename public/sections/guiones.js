@@ -89,7 +89,7 @@
       doc.escenas.map((e, ei) => `<tr class="eh" data-e="${ei}" style="--c:${e.color || BANDA.escena}"><td colspan="${cs.length + 2}"><div class="ehd">
         <span class="hd" draggable="true" data-dragesc="${ei}">⋮⋮</span><i class="scol" data-k="cesc" data-e="${ei}" title="Canviar el color de l'escena"></i><b class="num">ESC</b><input data-se="${ei}" data-f="num" value="${E(e.num || "")}" style="width:46px;font-weight:700">
         <select data-se="${ei}" data-f="intext">${["", "INT", "EXT", "INT/EXT"].map(o => `<option ${o === (e.intext || "") ? "selected" : ""}>${o}</option>`).join("")}</select>
-        <input data-se="${ei}" data-f="lugar" value="${E(e.lugar || "")}" placeholder="Lloc / set" style="width:200px"><button class="lcbt" data-k="eloc" data-e="${ei}" title="Localització de l'escena (base de dades de Localitzacions)">${LOC.chip(e.loc, "📍 Localització")}</button><input data-se="${ei}" data-f="momento" list="dl-mom" value="${E(e.momento || "")}" placeholder="Dia / nit" style="width:110px">
+        <input data-se="${ei}" data-f="lugar" value="${E(e.lugar || "")}" placeholder="Lloc / set" style="width:200px">${(() => { const sg = !e.loc && LOC.suggereix(e.lugar, doc.proyecto); return sg ? `<button class="lcbt" data-k="eloc" data-e="${ei}" data-sug="${sg.id}" title="Clica per vincular-la (té el mateix nom que el set)"><span class="lcchip sug">📍 ${E(sg.nom)}?</span></button>` : `<button class="lcbt" data-k="eloc" data-e="${ei}" title="Localització de l'escena (base de dades de Localitzacions)">${LOC.chip(e.loc, "📍 Localització")}</button>` })()}<input data-se="${ei}" data-f="momento" list="dl-mom" value="${E(e.momento || "")}" placeholder="Dia / nit" style="width:110px">
         <input data-se="${ei}" data-f="paginas" value="${E(e.paginas || "")}" placeholder="Pàg." style="width:64px"><input data-se="${ei}" data-f="sinopsis" value="${E(e.sinopsis || "")}" placeholder="Sinopsi de l'escena" style="flex:1;min-width:160px">
         <small class="meta">${e.planos.filter(p => p.ok).length ? e.planos.filter(p => p.ok).length + "/" : ""}${e.planos.length} ${e.planos.length === 1 ? "pla" : "plans"}${minTot(e.planos) ? " · " + minTot(e.planos) + " min" : ""}</small>
         <button class="x" data-k="delesc" data-e="${ei}" title="Esborrar escena">×</button></div></td></tr>` +
@@ -110,7 +110,15 @@
     const b = e.target.closest("[data-k]"); if (!b) return; const k = b.dataset.k, ei = +b.dataset.e, pi = +b.dataset.p;
     if (k === "nuevo") { const d = { id: H.uid("gt"), titulo: "", proyecto: H.pj() === "-" ? "" : H.pj(), escenas: [{ id: uid(), num: "1", intext: "INT", lugar: "", planos: [] }] }; d.escenas[0].planos.push(nuevoPlano(d.escenas[0])); await perDefecte(d); await H.put(d, 1); doc = d; pintar(); el.querySelector(".tt").focus(); return }
     if (k === "abre") return abrir(b.dataset.id);
-    if (k === "eloc" && doc) { const es = doc.escenas[ei], v = await LOC.tria({ actual: es.loc, proj: doc.proyecto, titol: `Localització de l'escena ${es.num || ""}` }); if (v === null) return; v ? es.loc = v : delete es.loc; save(); return pintar() }
+    if (k === "eloc" && doc) {
+      const es = doc.escenas[ei], v = b.dataset.sug || await LOC.tria({ actual: es.loc, proj: doc.proyecto, sug: es.lugar, titol: `Localització de l'escena ${es.num || ""}` }); if (v === null) return;
+      if (b.dataset.sug && doc.proyecto) { const l = LOC.get(v); if (l && !(l.proyectos || []).includes(doc.proyecto)) { l.proyectos = (l.proyectos || []).concat(doc.proyecto); H.put(l, 1) } }
+      v ? es.loc = v : delete es.loc;
+      // les altres escenes del mateix set sense localització: totes d'un cop
+      const n = LOC.norm(es.lugar), alt = v && n ? doc.escenas.filter(x => x !== es && !x.loc && LOC.norm(x.lugar) === n) : [];
+      if (alt.length && await H.confirma(`Posar «${LOC.nom(v)}» també a les altres ${alt.length} ${alt.length === 1 ? "escena" : "escenes"} de «${es.lugar}»?`, { ok: "Posar-la" })) alt.forEach(x => x.loc = v);
+      save(); return pintar();
+    }
     if (k === "ploc" && doc) { const es = doc.escenas[ei], p = es.planos[pi], v = await LOC.tria({ actual: p.loc, proj: doc.proyecto, hered: es.loc && LOC.nom(es.loc), titol: `Localització del pla ${p.num || ""}` }); if (v === null) return; v && v !== es.loc ? p.loc = v : delete p.loc; save(); return pintar() }
     if (k === "importar") return IMP.dialeg("gt", async escenes => { const d = { id: H.uid("gt"), titulo: "Guió importat", proyecto: H.pj() === "-" ? "" : H.pj(), escenas: escenes }; await perDefecte(d); if (escenes.some(e => e.planos.some(p => p.dur))) d.ocultas = d.ocultas.filter(x => x !== "dur"); if (escenes.some(e => e.planos.some(p => p.img))) d.ocultas = d.ocultas.filter(x => x !== "img"); await H.put(d, 1); doc = d; pintar(); H.toast(escenes.reduce((a, e) => a + e.planos.length, 0) + " plans importats"); const t = el.querySelector(".tt"); t && (t.focus(), t.select()) });
     if (!doc) return;

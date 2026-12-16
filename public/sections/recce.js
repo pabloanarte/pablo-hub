@@ -24,9 +24,9 @@
     const alGTimg = new Set(gts.filter(g => g.proyecto === pid).flatMap(g => g.escenas.flatMap(e => e.planos.map(q => q.img))).filter(Boolean));
     const ls = (d && d.llocs) || [], n = ls.reduce((a, l) => a + (l.items || []).length, 0);
     const carp = dr.connectat && dr.carpetes && dr.carpetes[pid] && dr.carpetes[pid].recce;
-    el.innerHTML = `<div class="bar"><span class="em" style="margin:0">${n ? `${ls.length} ${ls.length === 1 ? "localització" : "localitzacions"} · ${n} ${n === 1 ? "arxiu" : "arxius"}` : "Fotos, vídeos i fotos del visor de les localitzacions tècniques."}</span><span style="flex:1"></span><button class="b" data-rk="noulloc">+ Localització</button></div>
+    el.innerHTML = `<div class="bar"><span class="em" style="margin:0">${n ? `${ls.length} ${ls.length === 1 ? "localització" : "localitzacions"} · ${n} ${n === 1 ? "arxiu" : "arxius"}` : "Fotos, vídeos i fotos del visor de les localitzacions tècniques."}</span><span style="flex:1"></span><button class="b2" data-rk="deloc" title="Una de les que ja tens a Localitzacions">+ De Localitzacions</button><button class="b" data-rk="noulloc">+ Localització</button></div>
       <div class="mddr">${dr.connectat ? `<span><b>Drive connectat.</b> El que pugis a ${carp ? `<a href="${E(carp)}" target="_blank" rel="noopener">la carpeta Recce de ${E(p ? p.titulo : "")}</a>` : "la carpeta Recce del projecte"} (una subcarpeta per localització; dins, una carpeta «Visor» per a les fotos d'ArriCam) arriba aquí sol cada 10 minuts.</span><button class="b2" data-rk="sync">Sincronitzar ara</button>` : `<span>Les fotos es desen aquí en versió lleugera. Per guardar els originals al Drive i que les fotos del mòbil arribin soles, connecta el Drive a <a href="#" data-rk="cfg">Configuració</a>.</span>`}</div>
-      ${ls.length ? ls.map(l => `<div class="card mdll" data-lloc="${l.id}"><div class="mdlh"><input class="mdnom" data-rf="nom" data-l="${l.id}" value="${E(l.nom || "")}" placeholder="Nom de la localització"><span class="em" style="margin:0">${(l.items || []).length || ""}</span>
+      ${ls.length ? ls.map(l => `<div class="card mdll" data-lloc="${l.id}"><div class="mdlh"><input class="mdnom" data-rf="nom" data-l="${l.id}" value="${E(l.nom || "")}" placeholder="Nom de la localització"><button class="lcbt" data-rk="rloc" data-l="${l.id}" title="Localització vinculada (base de dades de Localitzacions)">${LOC.chip(l.loc, "📍 Vincular")}</button><span class="em" style="margin:0">${(l.items || []).length || ""}</span>
           <label class="b2">+ Fotos i vídeos<input type="file" multiple accept="image/*,video/*" data-rup="${l.id}" hidden></label><label class="b2">+ Visor<input type="file" multiple accept="image/*" data-rup="${l.id}" data-visor="1" hidden></label><button class="b2" data-rk="pdf" data-l="${l.id}" title="Treure les fotos d'un PDF">+ D'un PDF</button><button class="x" data-rk="dellloc" data-l="${l.id}" title="Eliminar la localització" aria-label="Eliminar la localització">×</button></div>
           <div class="row mdad"><input data-rf="adreca" data-l="${l.id}" value="${E(l.adreca || "")}" placeholder="Adreça o enllaç de Maps">${l.adreca ? `<a class="ln" target="_blank" rel="noopener" href="${E(/^https?:/.test(l.adreca) ? l.adreca : "https://maps.google.com/?q=" + encodeURIComponent(l.adreca))}">Mapa</a>` : ""}</div>
           <textarea data-rf="notes" data-l="${l.id}" rows="2" placeholder="Notes: llum, horaris, permisos, endolls, so…">${E(l.notes || "")}</textarea>
@@ -111,11 +111,27 @@
     if (k === "pdf") return PDFIMG.tria({ desti: { t: "recce", proj: H.pj(), lloc: b.dataset.l }, fet: () => H.col("recce", true).catch(() => { }).then(pintar) });
     if (k === "sync") { b.disabled = true; b.textContent = "Sincronitzant…"; try { const r = await H.api("POST", "drive/sincronitza", {}); H.toast(r.nous ? r.nous + (r.nous === 1 ? " arxiu nou" : " arxius nous") : "Tot al dia") } catch (er) { H.toast(er && er.error ? "Drive: " + er.error : "No s'ha pogut sincronitzar") } await H.col("recce", true); return pintar() }
     const d = await doc(1);
+    if (k === "rloc" || k === "deloc") {
+      const d = await doc(1), pj = H.pj() === "-" ? "" : H.pj(), l = k === "rloc" ? lloc(d, b.dataset.l) : null;
+      const v = await LOC.tria({ actual: l && l.loc, proj: pj, sug: l && l.nom, titol: l ? "Localització d'aquest recce" : "Afegir al recce" }); if (v === null) return;
+      const m = v && LOC.get(v);
+      if (l) { v ? l.loc = v : delete l.loc; if (m && !l.nom) l.nom = m.nom; if (m && !l.adreca) l.adreca = m.adreca || m.url || "" }
+      else if (m) { if ((d.llocs || []).some(x => x.loc === v)) return H.toast("Ja és al recce"); d.llocs = (d.llocs || []).concat({ id: uid(), nom: m.nom, adreca: m.adreca || m.url || "", loc: v, items: [] }) }
+      await H.put(d, 1); return pintar();
+    }
     if (k === "noulloc") { d.llocs = (d.llocs || []).concat({ id: uid(), nom: "", items: [] }); await H.put(d, 1); await pintar(); const i = el.querySelector(".mdll:last-of-type .mdnom"); i && i.focus(); return }
     if (k === "dellloc") { const l = lloc(d, b.dataset.l); if ((l.items || []).length && !await H.confirma(`Eliminar «${l.nom || "aquesta localització"}» i els seus ${l.items.length} arxius? Els originals aniran a la paperera del Drive.`)) return; d.esborrats = (d.esborrats || []).concat((l.items || []).map(x => x.drive && x.drive.id).filter(Boolean)).slice(-500); for (const x of l.items || []) { await treuDelGT(x); MED.esborra(x) } d.llocs = d.llocs.filter(y => y !== l); await H.put(d, 1); return pintar() }
   });
   el.addEventListener("input", async e => { const f = e.target.dataset.rf; if (!f) return; const d = await doc(1), l = lloc(d, e.target.dataset.l); if (l) { l[f] = e.target.value; H.put(d) } });
-  el.addEventListener("change", e => { const t = e.target; if (t.dataset.rup && t.files.length) { const fs = [...t.files]; t.value = ""; puja(t.dataset.rup, fs, !!t.dataset.visor) } if (t.dataset.rf === "adreca") pintar() });
+  // una localització nova del recce també va a Localitzacions (del projecte i general), sense duplicar: per enllaç, coordenades o nom
+  async function vincula(lid) {
+    const d = await doc(1), l = lloc(d, lid); if (!l || l.loc || !window.LOC) return;
+    const pj = H.pj() === "-" ? "" : H.pj(), ad = String(l.adreca || "").trim(), nom = String(l.nom || "").trim(), url = /^https?:\/\/\S+$/i.test(ad) && LOC.esUrl(ad.replace(/^https?:\/\//, "")) || /maps\.(app\.goo\.gl|apple|google)|google\.[a-z.]+\/maps/i.test(ad);
+    if (!url && !nom) return;
+    const m = await LOC.crea(url ? (nom ? nom + "\n" + ad : ad) : nom, pj ? { proyectos: [pj] } : {}); if (!m) return;
+    const d2 = await doc(1), l2 = lloc(d2, lid); if (!l2 || l2.loc) return; l2.loc = m.id; if (!l2.nom) l2.nom = m.nom; await H.put(d2, 1); pintar();
+  }
+  el.addEventListener("change", e => { const t = e.target; if ((t.dataset.rf === "nom" || t.dataset.rf === "adreca") && t.value.trim()) setTimeout(() => vincula(t.dataset.l), 400); if (t.dataset.rup && t.files.length) { const fs = [...t.files]; t.value = ""; puja(t.dataset.rup, fs, !!t.dataset.visor) } if (t.dataset.rf === "adreca") pintar() });
   // arrossegar fotos a una localització
   el.addEventListener("dragover", e => { const c = e.target.closest(".mdll"); if (c && e.dataTransfer.types.includes("Files")) { e.preventDefault(); c.classList.add("drop") } });
   el.addEventListener("dragleave", e => { const c = e.target.closest(".mdll"); if (c && !c.contains(e.relatedTarget)) c.classList.remove("drop") });

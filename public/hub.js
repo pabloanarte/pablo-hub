@@ -106,7 +106,7 @@ nav.innerHTML = GRUPS.map(g => g.sep ? "<hr>" : `<button data-g="${g.id}"><svg v
 let ACT = "inicio", P = "", PT = "resum", PNOM = "";
 window.HUBP = () => P;
 const teTab = (g, id) => g.tabs && (g.tabs.some(t => t[0] === id) || (g.amag || []).includes(id));
-const grupDe = id => { if (P && id !== "inicio" && !GRUPS.some(g => g.id !== "projectes" && teTab(g, id))) return "projectes"; const g = GRUPS.find(g => teTab(g, id)); return g ? g.id : "projectes" };
+const grupDe = id => { if (P && id !== "inicio" && (!GRUPS.some(g => g.id !== "projectes" && teTab(g, id)) || PTABS.some(t => (SEC_PT[t[0]] || t[0]) === id))) return "projectes"; /* una pestanya del projecte (p. ex. Localitzacions) es queda dins del projecte */ const g = GRUPS.find(g => teTab(g, id)); return g ? g.id : "projectes" };
 async function pintaSub() {
  const g = grupDe(ACT), E = H.E;
  if (g === "projectes" && P) {
