@@ -3,16 +3,19 @@
 (() => {
   const { E, escColor, escNorm, ORDEN_ESC, BANDA, FILA, aMin, aHora, uid } = R, el = document.getElementById("s-planes");
   const COLS = [
-    { k: "num", l: "Pl.", w: 44 }, { k: "esc", l: "Esc.", w: 52 }, { k: "escala", l: "Escala", w: 64, t: "escala" }, { k: "angulo", l: "Ang. vertical", w: 112 }, { k: "posicion", l: "Ang. horitzontal", w: 124 },
+    { k: "esc", l: "Esc.", w: 48 }, { k: "num", l: "Pl.", w: 44 }, { k: "escala", l: "Escala", w: 64, t: "escala" }, { k: "angulo", l: "Ang. vertical", w: 112 }, { k: "posicion", l: "Ang. horitzontal", w: 124 },
     { k: "desc", l: "Descripció", w: 240 }, { k: "mov", l: "Mov. càmera", w: 90 }, { k: "personajes", l: "Personatges", w: 116 }, { k: "vestuario", l: "Vestuari", w: 90 },
     { k: "notas", l: "FX / notes", w: 170 }, { k: "dur", l: "Durada (min)", w: 72, t: "dur" }, { k: "img", l: "Ref.", w: 120, t: "img" }
   ];
+  // «Durada»: en minuts (temps de rodatge, mou l'horari) o, si es tria (seg), la durada del pla en segons (`f.seg`) i el temps de rodatge en una columna estreta
+  const cols = () => doc && doc.durU === "seg" ? COLS.flatMap(c => c.k === "dur" ? [{ k: "seg", l: "Durada (seg)", w: 64, t: "seg" }, { k: "dur", l: "Rodatge (min)", w: 64, t: "dur" }] : [c]) : COLS;
   const BANDAS = { set: "SET", proceso: "PROCÉS", comida: "DINAR", wrap: "WRAP" };
   const DEF_ESC = "GPG 45, PG 40, PS 35, PA 30, PM 30, PMC 25, PP 20, PPP 15, PD 15";
   let doc = null, dia = 0, GTS = [];
   // localització d'una banda de SET (la triada o la dels plans del GT que té a sota)
   const lset = (f, d) => LOC.setLoc(f, d || doc.dias.find(j => j.filas.includes(f)) || D(), doc, GTS);
   const save = () => H.put(doc);
+  const normDias = dias => dias.forEach(d => d.filas.forEach(f => { if (f.tipo === "plano") [f.esc, f.num] = R.plNorm(f.esc, f.num) }));
   const D = () => doc.dias[dia];
 
   // ---------- horas ----------
@@ -90,31 +93,38 @@
   }
 
   // ---------- editor ----------
-  async function abrir(id) { ++ver; doc = (await H.col("pdr")).find(x => x.id === id); dia = 0; if (!doc) return; try { [GTS] = await Promise.all([H.col("gt"), LOC.carrega()]) } catch (e) { } pintar() }
+  async function abrir(id) {
+    ++ver; doc = (await H.col("pdr")).find(x => x.id === id); dia = 0; if (!doc) return;
+    // «4.3» al número de pla = escena 4, pla 3
+    let canvi = 0; doc.dias.forEach(d => d.filas.forEach(f => { if (f.tipo !== "plano") return; const [e, n] = R.plNorm(f.esc, f.num); if (e !== String(f.esc ?? "").trim() || n !== String(f.num ?? "").trim()) { f.esc = e; f.num = n; canvi = 1 } }));
+    if (!doc.titulo && doc.proyecto) { const t = await R.projTitol(doc.proyecto); if (t) { doc.titulo = t; canvi = 1 } }
+    if (canvi) save(); try { [GTS] = await Promise.all([H.col("gt"), LOC.carrega()]) } catch (e) { } pintar() }
   function pintar() {
+    R.persTanca(); readyOld = D().ready || "";
     if (!GTS.length && doc && doc.gt) H.col("gt").then(l => { if (l.length && !GTS.length && doc) { GTS = l; pintar() } }).catch(() => { });
-    const d = D(), hs = horas(d), bl = bloques(d, hs), pl = d.filas.filter(f => f.tipo === "plano"), n = COLS.length + 3;
+    const d = D(), hs = horas(d), bl = bloques(d, hs), pl = d.filas.filter(f => f.tipo === "plano"), CS = cols();
     const fin = hs.length ? hs.at(-1).fin : aMin(d.ready);
-    el.innerHTML = `<div class="bar tb"><button class="b2" data-k="volver">← Plans de rodatge</button><input data-d="titulo" value="${E(doc.titulo || "")}" placeholder="Títol" style="max-width:300px;font-weight:700"><input data-d="ad" value="${E(doc.ad || "")}" placeholder="AD i telèfon" style="max-width:240px"><label class="hj" title="Hores de rodatge per jornada: el resum es posa en vermell si una jornada en passa"><input data-d="horas" type="number" min="1" step="0.5" value="${E(doc.horas || "")}" placeholder="10" style="width:72px">h per jornada</label></div>
+    el.innerHTML = `<div class="bar tb"><button class="b2" data-k="volver">← Plans de rodatge</button><input data-d="titulo" value="${E(doc.titulo || "")}" placeholder="Títol" style="max-width:300px;font-weight:700"><input data-d="ad" value="${E(doc.ad || "")}" placeholder="AD i telèfon" style="max-width:240px"><label class="hj" title="Hores de rodatge per jornada: el resum es posa en vermell si una jornada en passa"><input data-d="horas" type="number" min="1" step="0.5" value="${E(doc.horas || "")}" placeholder="10" style="width:72px">h per jornada</label><span style="flex:1"></span>${R.fullBtn()}</div>
       ${doc.font ? `<p class="em" style="margin:-4px 0 8px">Importat de ${doc.font.id ? `<a href="#" data-k="fontv">«${E(doc.font.nombre || "arxiu")}»</a>` : doc.font.url ? `<a href="${E(doc.font.url)}" target="_blank" rel="noopener">Google Sheets ↗</a>` : "un arxiu"}${doc.font.data ? " · " + H.fecha(doc.font.data) : ""}</p>` : ""}
-      <div class="bar tb"><button class="b" data-k="cit">Full de citació</button><button class="b2" data-k="gral">Pla general</button>${doc.gt ? `<button class="b2" data-k="regen">Regenerar des del guió</button>` : `<button class="b2" data-k="nova">${doc.font ? "Actualitzar amb una versió nova" : "Importar una versió nova"}</button>`}<span style="flex:1"></span>${R.selLang()}<button class="b2" data-k="pdf">PDF</button><button class="b2" data-k="xls">Excel</button></div>
+      <div class="bar tb"><button class="b" data-k="cit">Full de citació</button><button class="b2" data-k="gral">Pla general</button>${doc.gt ? `<button class="b2" data-k="regen">Regenerar des del guió</button>` : `<button class="b2" data-k="nova">${doc.font ? "Actualitzar amb una versió nova" : "Importar una versió nova"}</button>`}<span style="flex:1"></span><button class="b2" data-k="colors">Colors</button>${R.selLang()}<button class="b2" data-k="pdf">PDF</button><button class="b2" data-k="xls">Excel</button></div>
       <div class="tabs">${doc.dias.map((x, i) => { const n = x.filas.filter(f => f.tipo === "plano").length; return `<button class="t ${i === dia ? "on" : ""}" data-k="dia" data-i="${i}">Jornada ${i + 1}<small>${x.fecha ? " " + H.fecha(x.fecha) : ""}</small><small class="n">${n} ${n === 1 ? "pla" : "plans"}${x.lugar ? " · " + E(x.lugar.split(",")[0]) : ""}</small></button>` }).join("")}<button class="t" data-k="adddia">+ Jornada</button></div>
       <div class="dhead2"><div><label>Data</label><input type="date" data-j="fecha" value="${E(d.fecha || "")}"></div><div><label>Ready to shoot</label><input type="time" data-j="ready" value="${E(d.ready || "09:00")}"></div>
       <div><label>Localització / adreça</label><input data-j="lugar" value="${E(d.lugar || "")}"></div><div><label>Citacions (una per línia)</label><textarea data-j="calls" rows="${Math.max(1, (d.calls || "").split("\n").length)}">${E(d.calls || "")}</textarea></div></div>
       ${(() => { const ls = [...new Set(d.filas.filter(f => f.tipo === "set").map(f => lset(f, d)).filter(Boolean))].map(LOC.get).filter(Boolean); return ls.length ? `<div class="pdlocs"><span class="em" style="margin:0">Localitzacions</span>${ls.map(l => `<button class="lcbt" data-k="lfitxa" data-id="${l.id}" title="${E(l.adreca || "")}">${LOC.chip(l.id)}</button><a class="pdlm" href="${E(LOC.gmaps(l))}" target="_blank" rel="noopener" title="Obrir a Google Maps">Maps ↗</a>`).join("")}</div>` : "" })()}
-      ${resum(d, pl, fin)}
-      <div class="shw"><table class="gt pdr" style="table-layout:fixed;width:${70 + 96 + 92 + COLS.reduce((x, c) => x + c.w, 0) + 80}px"><colgroup><col style="width:70px"><col style="width:96px"><col style="width:92px">${COLS.map(c => `<col style="width:${c.w}px">`).join("")}<col style="width:80px"></colgroup><thead><tr><th></th><th>Horari</th><th>Hora</th>${COLS.map(c => `<th>${c.l}</th>`).join("")}<th></th></tr></thead><tbody>` +
+      ${resum(d, pl, fin)}${(() => { const c = capInfo(d); return `<div class="pdcap">${c.ini != null ? `<span>Horari <b>${aHora(c.ini)} a ${aHora(c.fi)}</b>${c.h ? ` (${c.h})` : ""}</span>` : ""}${c.res ? `<span>Es roda ${E(c.res)}</span>` : ""}</div>` })()}
+      <div class="shw"><table class="gt pdr" style="table-layout:fixed;width:${70 + 96 + 92 + CS.reduce((x, c) => x + c.w, 0) + 80}px"><colgroup><col style="width:70px"><col style="width:96px"><col style="width:92px">${CS.map(c => `<col style="width:${c.w}px">`).join("")}<col style="width:80px"></colgroup><thead><tr><th></th><th>Horari</th><th>Hora</th>${CS.map(c => `<th>${c.t === "seg" || (c.t === "dur" && doc.durU !== "seg") ? `<button class="dunit" data-k="dunit" title="Canviar entre minuts de rodatge i segons de durada del pla">${c.l}</button>` : c.l}</th>`).join("")}<th></th></tr></thead><tbody>` +
       d.filas.map((f, i) => {
         const h = hs[i], mano = `<td class="hdc"><span class="hd" draggable="true" data-drag="${i}">⋮⋮</span>${f.tipo === "plano" ? `<input type="checkbox" data-k="rod" data-i="${i}" ${f.rodado ? "checked" : ""} title="Rodat"><i class="cdot${f.color ? " on" : ""}" data-k="color" data-i="${i}" style="background:${FILA[f.color] || "#fff"}"></i>` : ""}</td>`;
         const acc = `<td class="acc"><select data-k="mover" data-i="${i}" title="Moure a una altra jornada"><option>→</option>${doc.dias.map((x, j) => j === dia ? "" : `<option value="${j}">J${j + 1}</option>`).join("")}</select><button data-k="del" data-i="${i}" title="Esborrar">×</button></td>`;
         if (f.tipo !== "plano") {
           const c = BANDA[f.tipo] || "#eee", dur = ["proceso", "comida"].includes(f.tipo);
-          return `<tr class="pr band" data-i="${i}" style="background:${c};${f.tipo === "wrap" ? "color:#fff" : ""}">${mano}<td colspan="2" class="hora">${f.tipo === "set" ? "" : aHora(h.ini) + (dur ? " – " + aHora(h.fin) : "")}</td><td colspan="${COLS.length - 2}">${f.tipo === "set" ? `<div class="pdset">` : ""}<input class="cel bt" data-i="${i}" data-f="texto" value="${E(f.texto || "")}" placeholder="${BANDAS[f.tipo]}" style="${f.tipo === "set" ? "text-align:center;font-weight:700" : "font-weight:600"}">${f.tipo === "set" ? (() => { const sg = !lset(f, d) && LOC.suggereix(f.texto, doc.proyecto); return sg ? `<button class="lcbt" data-k="sloc" data-i="${i}" data-sug="${sg.id}" title="Clica per vincular-la (té el mateix nom que el set)"><span class="lcchip sug">📍 ${E(sg.nom)}?</span></button></div>` : `<button class="lcbt" data-k="sloc" data-i="${i}" title="${f.loc ? "Localització del set" : lset(f, d) ? "Ve del guió tècnic (clica per canviar-la)" : "Vincular una localització"}">${LOC.chip(lset(f, d), "📍 Localització", !f.loc)}</button></div>` })() : ""}</td><td>${dur ? `<input class="cel" data-i="${i}" data-f="dur" value="${E(f.dur || "")}" style="text-align:center">` : ""}</td><td><input class="cel" data-i="${i}" data-f="fija" value="${E(f.fija || "")}" placeholder="hora fixa" title="Hora fixa (opcional)" style="font-size:11px"></td>${acc}</tr>`;
+          return `<tr class="pr band" data-i="${i}" style="background:${c};${f.tipo === "wrap" ? "color:#fff" : ""}">${mano}<td colspan="2" class="hora">${f.tipo === "set" ? "" : aHora(h.ini) + (dur ? " – " + aHora(h.fin) : "")}</td><td colspan="${CS.length - 2}">${f.tipo === "set" ? `<div class="pdset">` : ""}<input class="cel bt" data-i="${i}" data-f="texto" value="${E(f.texto || "")}" placeholder="${BANDAS[f.tipo]}" style="${f.tipo === "set" ? "text-align:center;font-weight:700" : "font-weight:600"}">${f.tipo === "set" ? (() => { const sg = !lset(f, d) && LOC.suggereix(f.texto, doc.proyecto); return sg ? `<button class="lcbt" data-k="sloc" data-i="${i}" data-sug="${sg.id}" title="Clica per vincular-la (té el mateix nom que el set)"><span class="lcchip sug">📍 ${E(sg.nom)}?</span></button></div>` : `<button class="lcbt" data-k="sloc" data-i="${i}" title="${f.loc ? "Localització del set" : lset(f, d) ? "Ve del guió tècnic (clica per canviar-la)" : "Vincular una localització"}">${LOC.chip(lset(f, d), "📍 Localització", !f.loc)}</button></div>` })() : ""}</td><td>${dur ? `<input class="cel" data-i="${i}" data-f="dur" value="${E(f.dur || "")}" style="text-align:center">` : ""}</td><td><input class="cel" data-i="${i}" data-f="fija" value="${E(f.fija || "")}" placeholder="hora fixa" title="Hora fixa (opcional)" style="font-size:11px"></td>${acc}</tr>`;
         }
         const b = bl[i];
         return `<tr class="pr" data-i="${i}" style="${f.color ? "background:" + FILA[f.color] : ""}${f.rodado ? ";opacity:.45" : ""}">${mano}${b ? `<td class="blk" rowspan="${b.n}">${aHora(b.ini)} – ${aHora(b.fin)}</td>` : ""}<td class="hora">${aHora(h.ini)}–${aHora(h.fin)}</td>` +
-          COLS.map(c => c.t === "img" ? `<td class="ci" data-i="${i}">${f.img ? `<div class="thumb"><img src="${R.imgUrl(f.img)}" data-k="ver" alt=""><button data-k="qimg" data-i="${i}">×</button></div>` : `<label class="addimg">＋<input type="file" accept="image/*" data-k="img" data-i="${i}" hidden></label>`}</td>`
-            : c.t === "escala" ? `<td class="esct"><input class="cel esc" list="dl-esc2" data-i="${i}" data-f="escala" value="${E(f.escala || "")}" style="${f.escala ? `--e:${escColor(f.escala)};--et:#fff` : ""}" placeholder="—"></td>`
+          CS.map(c => c.t === "img" ? `<td class="ci" data-i="${i}">${f.img ? `<div class="thumb"><img src="${R.imgUrl(f.img)}" data-k="ver" alt=""><button data-k="qimg" data-i="${i}">×</button></div>` : `<label class="addimg">＋<input type="file" accept="image/*" data-k="img" data-i="${i}" hidden></label>`}</td>`
+            : c.t === "escala" ? `<td class="esct"><input class="cel esc" list="dl-esc2" data-i="${i}" data-f="escala" value="${E(f.escala || "")}" style="${R.escStyle(f.escala)}" placeholder="—"></td>`
+              : c.t === "seg" ? `<td><input class="cel" data-i="${i}" data-f="seg" value="${E(f.seg || "")}" style="text-align:center;font-weight:700" placeholder="—"></td>`
               : c.t === "dur" ? `<td><input class="cel" data-i="${i}" data-f="dur" value="${E(f.dur || "")}" style="text-align:center;font-weight:700"></td>`
                 : `<td><textarea class="cel" rows="1" data-i="${i}" data-f="${c.k}">${E(f[c.k] || "")}</textarea></td>`).join("") + acc + `</tr>`;
       }).join("") +
@@ -122,6 +132,17 @@
       <div class="lg"><span>Arrossega ⋮⋮ per reordenar: les hores es recalculen soles · «hora fixa» obliga a començar a aquella hora</span></div>
       <datalist id="dl-esc2">${R.ESC.map(x => `<option value="${x[0]}">`).join("")}</datalist>`;
     R.ajusta(el);
+  }
+  // Capçalera de la jornada: inici (la citació més d'hora o el ready), fi (wrap), hores «feina+dinar» i què es roda (escenes amb els seus sets)
+  function capInfo(d, exp) {
+    const hs = horas(d), calls = (d.calls || "").split("\n").map(aMin).filter(x => x != null), ready = aMin(d.ready) ?? 540;
+    const wi = d.filas.findIndex(f => f.tipo === "wrap"), fi = wi >= 0 ? hs[wi].ini : hs.length ? hs.at(-1).fin : ready, ini = Math.min(ready, ...calls);
+    const dinar = d.filas.reduce((a, f) => a + (f.tipo === "comida" ? +f.dur || 0 : 0), 0);
+    const net = t => String(t || "").replace(/\s*\(continuació\)/i, "").trim(), esc = new Map(); let set = "";
+    d.filas.forEach(f => { if (f.tipo === "set") set = net(f.texto); if (f.tipo !== "plano") return; const k = String(f.esc || "").trim() || "—"; if (!esc.has(k)) esc.set(k, []); if (set && !esc.get(k).includes(set)) esc.get(k).push(set) });
+    const E2 = exp ? R.t("esc") + "." : "ESC.", ks = [...esc.keys()], res = ks.length && !(ks.length === 1 && ks[0] === "—") ? ks.map(k => (k === "—" ? "" : E2 + " " + k + " ") + (esc.get(k).length ? "(" + esc.get(k).map(x => exp ? R.tv(x) : x).join(" / ") + ")" : "")).map(x => x.trim()).join(" · ")
+      : [...new Set(d.filas.filter(f => f.tipo === "set").map(f => net(f.texto)).filter(Boolean))].join(" · ");
+    return { ini: hs.length || calls.length ? ini : null, fi, h: R.horesFeina(ini, fi, dinar), res };
   }
   // Resum de la jornada: rodats, wrap previst i hores (en vermell si passa de les hores de rodatge del pla)
   function resum(d, pl, fin) {
@@ -144,9 +165,10 @@
       save(); return refresca();
     }
     if (k === "desdegt") return generar((await H.col("gt"))[0]?.id);
-    if (k === "vacio") { const d = { id: H.uid("pdr"), titulo: "", proyecto: H.pj() === "-" ? "" : H.pj(), dias: [{ id: uid(), fecha: H.today(), ready: "09:00", calls: "08:00 Crew call", filas: [{ id: uid(), tipo: "set", texto: "" }, { id: uid(), tipo: "plano", dur: 30 }, { id: uid(), tipo: "wrap", texto: "WRAP" }] }] }; await H.put(d, 1); doc = d; dia = 0; return pintar() }
+    if (k === "vacio") { const d = { id: H.uid("pdr"), titulo: await R.projTitol(H.pj() === "-" ? "" : H.pj()), proyecto: H.pj() === "-" ? "" : H.pj(), dias: [{ id: uid(), fecha: H.today(), ready: "09:00", calls: "08:00 Crew call", filas: [{ id: uid(), tipo: "set", texto: "" }, { id: uid(), tipo: "plano", dur: 30 }, { id: uid(), tipo: "wrap", texto: "WRAP" }] }] }; await H.put(d, 1); doc = d; dia = 0; return pintar() }
     if (k === "abre") return abrir(b.dataset.id);
     if (k === "nova" && doc) return IMP.dialeg("pdr", async (dias, font) => {
+      normDias(dias);
       // versió nova del pla: es manté el que ja s'havia fet (rodat, localització dels sets, id dels plans per al part de script) quan coincideix el número de pla o el nom del set
       const vells = doc.dias.flatMap(j => j.filas), pl = new Map(vells.filter(f => f.tipo === "plano" && f.num).map(f => [(f.esc || "") + "|" + f.num, f])), sets = new Map(vells.filter(f => f.tipo === "set" && f.loc).map(f => [LOC.norm(f.texto), f.loc]));
       let mant = 0; dias.forEach(j => j.filas.forEach(f => { if (f.tipo === "plano") { const q = pl.get((f.esc || "") + "|" + f.num); if (q) { f.id = q.id; mant++; ["rodado", "ref", "color"].forEach(k => { if (q[k] != null && f[k] == null) f[k] = q[k] }); if (!f.img && q.img) f.img = q.img } } if (f.tipo === "set" && !f.loc) { const l = sets.get(LOC.norm(f.texto)); if (l) f.loc = l } }));
@@ -154,9 +176,12 @@
       doc.dias = dias; if (font) doc.font = { ...font, data: H.today() }; dia = 0; await H.put(doc, 1); pintar(); H.toast(`Actualitzat: ${dias.length} ${dias.length === 1 ? "jornada" : "jornades"} (${mant} plans mantenen el que hi havia)`);
     }, { titol: "Versió nova del pla de rodatge", avis: "Substitueix les jornades per les de la versió nova. Els plans amb el mateix número mantenen si estan rodats i el part de script; els sets amb el mateix nom, la localització." });
     if (k === "fontv" && doc && doc.font) { e.preventDefault(); return window.PDFV && /\.pdf$/i.test(doc.font.nombre || "") ? PDFV.obre(doc.font.id, doc.font.nombre) : window.open("/api/archivo/" + doc.font.id, "_blank") }
-    if (k === "importar") return IMP.dialeg("pdr", async (dias, font) => { const d = { id: H.uid("pdr"), titulo: "Pla importat", proyecto: H.pj() === "-" ? "" : H.pj(), dias, ...(font ? { font: { ...font, data: H.today() } } : {}) }; await H.put(d, 1); doc = d; dia = 0; pintar(); H.toast(dias.length + (dias.length === 1 ? " jornada importada" : " jornades importades")) });
+    if (k === "importar") return IMP.dialeg("pdr", async (dias, font) => { normDias(dias); const d = { id: H.uid("pdr"), titulo: await R.projTitol(H.pj() === "-" ? "" : H.pj()) || "Pla importat", proyecto: H.pj() === "-" ? "" : H.pj(), dias, ...(font ? { font: { ...font, data: H.today() } } : {}) }; await H.put(d, 1); doc = d; dia = 0; pintar(); H.toast(dias.length + (dias.length === 1 ? " jornada importada" : " jornades importades")) });
     if (!doc) return;
-    if (k === "volver") return lista();
+    if (k === "full") return R.full();
+    if (k === "colors") return R.colorsPanell();
+    if (k === "dunit") { doc.durU = doc.durU === "seg" ? "" : "seg"; save(); return refresca() }
+    if (k === "volver") { R.full(false); return lista() }
     if (k === "dia") { dia = i; pintar() }
     if (k === "adddia") { const u = doc.dias.at(-1); doc.dias.push({ id: uid(), fecha: u.fecha ? H.addDays(u.fecha, 1) : "", ready: u.ready, calls: u.calls, lugar: u.lugar, filas: [{ id: uid(), tipo: "set", texto: "" }, { id: uid(), tipo: "wrap", texto: "WRAP" }] }); dia = doc.dias.length - 1; save(); pintar() }
     if (k === "deldia" && await H.confirma("Esborrar tota aquesta jornada?")) { doc.dias.splice(dia, 1); dia = Math.max(0, dia - 1); save(); pintar() }
@@ -178,7 +203,7 @@
     if (k === "pend") {
       const g = (await H.col("gt")).find(x => x.id === doc.gt); if (!g) return;
       const ya = new Set(doc.dias.flatMap(d => d.filas.map(f => f.ref))), l = g.escenas.flatMap(e => e.planos.map(p => ({ p, e }))).filter(x => !ya.has(x.p.id));
-      H.sheet(`<h2 style="margin-top:0">Plans del guió sense programar <span>${l.length}</span></h2>` + (l.length ? l.map(({ p, e }) => `<div class="r" data-k="addpend" data-ref="${p.id}"><i class="dot" style="background:${escColor(p.escala)}"></i><div class="g"><b>Esc ${E(e.num)} · Pl ${E(p.num)} · ${E(p.escala || "")} ${E(p.sujeto || "")}</b><small>${E((p.desc || "").slice(0, 120))}</small></div><span class="ln">Afegir a J${dia + 1}</span></div>`).join("") : `<p class="em">Tots els plans del guió són al pla.</p>`));
+      H.sheet(`<h2 style="margin-top:0">Plans del guió sense programar <span>${l.length}</span></h2>` + (l.length ? l.map(({ p, e }) => `<div class="r" data-k="addpend" data-ref="${p.id}"><i class="dot" style="background:${escColor(p.escala) || "#c7c7cc"}"></i><div class="g"><b>Esc ${E(e.num)} · Pl ${E(p.num)} · ${E(p.escala || "")} ${E(p.sujeto || "")}</b><small>${E((p.desc || "").slice(0, 120))}</small></div><span class="ln">Afegir a J${dia + 1}</span></div>`).join("") : `<p class="em">Tots els plans del guió són al pla.</p>`));
     }
   });
   let regenerando = null;
@@ -188,7 +213,7 @@
       const v = id => document.getElementById(id), gt = (await H.col("gt")).find(x => x.id === v("g-gt").value); if (!gt) return H.toast("Tria un guió tècnic");
       const o = { fecha: v("g-fecha").value, call: v("g-call").value, ready: v("g-ready").value, horas: +v("g-horas").value || 10, comida: v("g-comida").value, comdur: +v("g-comdur").value || 0, cambio: +v("g-cambio").value || 0, orden: v("g-orden").value, min: v("g-min").value, hechos: v("g-hechos").checked };
       const dias = construir(gt, o);
-      if (regenerando) { doc = regenerando; doc.dias = dias; doc.horas = o.horas; regenerando = null } else doc = { id: H.uid("pdr"), titulo: gt.titulo || "", proyecto: gt.proyecto || "", gt: gt.id, ad: "", horas: o.horas, dias };
+      if (regenerando) { doc = regenerando; doc.dias = dias; doc.horas = o.horas; regenerando = null } else doc = { id: H.uid("pdr"), titulo: await R.projTitol(gt.proyecto) || gt.titulo || "", proyecto: gt.proyecto || "", gt: gt.id, ad: "", horas: o.horas, dias };
       await H.put(doc, 1); dia = 0; H.cerrar(); pintar(); H.toast(`Pla creat: ${dias.length} ${dias.length > 1 ? "jornades" : "jornada"}`);
     }
     if (b.dataset.k === "addpend" && doc) {
@@ -197,14 +222,30 @@
       const w = D().filas.findIndex(x => x.tipo === "wrap"); w < 0 ? D().filas.push(f) : D().filas.splice(w, 0, f); save(); b.remove(); refresca();
     }
   });
+  el.addEventListener("focusin", e => {
+    const t = e.target; if (!doc) return;
+    if (t.dataset.f === "personajes" && t.dataset.i != null) R.persPick(t, doc.proyecto, () => t.dispatchEvent(new Event("input", { bubbles: true })));
+  });
+  // Ready to shoot nou: «Canviar tot l'horari?» → les hores fixes, el dinar fix i les citacions es mouen el mateix temps
+  let readyOld = null, trd;
+  async function canviReady(old, nou, d) {
+    const a = aMin(old), b = aMin(nou); if (a == null || b == null || a === b) return;
+    const dm = b - a, mou = x => aHora(((aMin(x) + dm) % 1440 + 1440) % 1440), fixes = d.filas.filter(f => f.fija && aMin(f.fija) != null), calls = (d.calls || "").split("\n").filter(l => aMin(l) != null);
+    if (!fixes.length && !calls.length) return;
+    const q = `${dm < 0 ? "Avances" : "Endarrereixes"} el ready to shoot ${Math.abs(dm) >= 60 ? R.horesFeina(0, Math.abs(dm), 0).replace(/^(\d+)$/, "$1 h").replace(/h(\d+)$/, " h $1 min") : Math.abs(dm) + " min"}. Canviar tot l'horari?`;
+    if (!await H.confirma(q + ` Es mouran també ${[fixes.length ? fixes.length + (fixes.length === 1 ? " hora fixa" : " hores fixes") : "", calls.length ? "les citacions" : ""].filter(Boolean).join(" i ")}.`, { ok: "Sí, moure-ho tot" })) return;
+    fixes.forEach(f => f.fija = mou(f.fija));
+    d.calls = (d.calls || "").split("\n").map(l => l.replace(/\b(\d{1,2})([:.h])(\d{2})\b/, (m, h, sp) => { const r = mou(m).replace(":", sp); return h.length === 2 && r.length === 4 ? "0" + r : r })).join("\n");
+    save(); H.toast("Horari mogut " + (dm > 0 ? "+" : "−") + Math.abs(dm) + " min");
+  }
   el.addEventListener("input", e => {
     const t = e.target; if (!doc) return;
     if (t.dataset.d) { doc[t.dataset.d] = t.dataset.d === "horas" ? +t.value || "" : t.value; save(); if (t.dataset.d === "horas") debRef(); return }
-    if (t.dataset.j) { D()[t.dataset.j] = t.value; save(); if (t.dataset.j === "calls") t.rows = Math.max(1, t.value.split("\n").length); if (t.dataset.j === "ready") debRef(); return }
+    if (t.dataset.j) { D()[t.dataset.j] = t.value; save(); if (t.dataset.j === "calls") t.rows = Math.max(1, t.value.split("\n").length); if (t.dataset.j === "ready") { clearTimeout(trd); const dj = D(), o0 = readyOld; trd = setTimeout(async () => { const n = dj.ready; readyOld = n; await canviReady(o0, n, dj); refresca() }, 900) } return }
     if (t.dataset.f && t.dataset.i != null && !t.dataset.k) {
       const f = D().filas[+t.dataset.i]; f[t.dataset.f] = t.value; save();
       if (t.dataset.f === "dur" || t.dataset.f === "fija") debRef();
-      if (t.dataset.f === "escala") t.style.cssText = t.value ? `--e:${escColor(t.value)};--et:#fff` : "";
+      if (t.dataset.f === "escala") t.style.cssText = R.escStyle(t.value);
     }
   });
   let tr; const debRef = () => { clearTimeout(tr); tr = setTimeout(() => { const a = document.activeElement, s = a && [a.dataset.i, a.dataset.f, a.dataset.j, a.dataset.d]; refresca(); if (s) { const n = el.querySelector(s[3] ? `[data-d="${s[3]}"]` : s[2] ? `[data-j="${s[2]}"]` : `[data-i="${s[0]}"][data-f="${s[1]}"]`); if (n) { n.focus(); try { n.setSelectionRange && n.setSelectionRange(n.value.length, n.value.length) } catch (e) { } } } }, 700) };
@@ -227,35 +268,58 @@
 
   // ---------- exportar (en l'idioma triat) ----------
   const lb = c => R.t("p_" + c.k, R.t("c_" + c.k, c.l));
+  const capC = c => c.t === "seg" ? R.t("p_seg") : c.t === "dur" && doc.durU === "seg" ? R.t("p_rod") : lb(c);
   const DEFS = ["COMIDA", "DINAR", "LUNCH", "WRAP", "PROCESO", "PROCÉS", "PROCESS", ""];
   const gen = t => R.tv(String(t || "").replace(" (continuació)", "")) + (String(t || "").includes("(continuació)") ? " " + R.tv("(continuació)") : "");
   const txt = f => f.tipo === "set" ? R.t("set") + ": " + gen(f.texto) + (() => { const l = LOC.get(lset(f)); return l ? " · " + [l.nom && l.nom.toUpperCase() !== String(f.texto || "").toUpperCase() ? l.nom : "", l.adreca].filter(Boolean).join(", ") : "" })().replace(/ · $/, "") : DEFS.includes(String(f.texto || "").toUpperCase()) ? R.t(f.tipo) : gen(f.texto);
   const cab = (d, i) => [doc.titulo ? doc.titulo.toUpperCase() : R.t("pdr"), `${d.fecha ? new Date(d.fecha + "T12:00").toLocaleDateString(R.loc()) + " · " : ""}${R.t("jornada")} ${i + 1}/${doc.dias.length}${d.lugar ? " · " + d.lugar : ""}`];
   const hb = (f, h) => f.tipo === "set" ? "" : aHora(h.ini) + (["proceso", "comida"].includes(f.tipo) ? " – " + aHora(h.fin) : "") + " · ";
-  function exportarPDF() {
-    R.pdf(doc.dias.map((d, di) => {
-      const hs = horas(d), bl = bloques(d, hs), [t, s] = cab(d, di);
-      return `<div class="pz" style="${di < doc.dias.length - 1 ? "page-break-after:always" : ""}"><p style="text-align:center;margin:0;font-size:9px">${R.t("pdr")}</p><div class="band" style="background:#000;color:#fff;font-size:16px">${E(t)}</div><div class="band" style="background:#fff">${E(s)}</div>${doc.ad ? `<p style="font-size:9px;margin:2px 0">${R.t("ad")}: ${E(doc.ad)}</p>` : ""}` +
-        (d.calls || "").split("\n").filter(x => x.trim()).map(c => `<div class="band" style="background:${BANDA.call}">${E(c)}</div>`).join("") + `<div class="band" style="background:${BANDA.ready}">${R.t("ready")}: ${E(d.ready || "")}</div>` +
-        `<table><thead><tr><th>${R.t("horario")}</th><th>${R.t("hora")}</th>${COLS.map(c => `<th>${E(lb(c))}</th>`).join("")}<th>✓</th></tr></thead><tbody>` +
-        d.filas.map((f, i) => f.tipo !== "plano" ? `<tr><td colspan="${COLS.length + 3}" class="band" style="background:${BANDA[f.tipo]};${f.tipo === "wrap" ? "color:#fff" : ""}">${hb(f, hs[i])}${E(txt(f))}</td></tr>`
-          : `<tr style="${f.color ? "background:" + FILA[f.color] : ""}">${bl[i] ? `<td rowspan="${bl[i].n}" style="font-weight:700;white-space:nowrap">${aHora(bl[i].ini)} – ${aHora(bl[i].fin)}</td>` : ""}<td style="white-space:nowrap">${aHora(hs[i].ini)} – ${aHora(hs[i].fin)}</td>` +
-          COLS.map(c => c.t === "img" ? `<td>${f.img ? `<img src="${R.imgUrl(f.img)}">` : ""}</td>` : c.t === "escala" ? `<td style="background:${f.escala ? escColor(f.escala) : ""};color:#fff;font-weight:700">${E(R.escX(f.escala))}</td>` : `<td>${E(f[c.k] || "").replace(/\n/g, "<br>")}</td>`).join("") + `<td>${f.rodado ? "✓" : ""}</td></tr>`).join("") + `</tbody></table></div>`;
-    }).join(""));
+  // PDF com el de Google Sheets (jsPDF): capçalera amb títol, data, horari «8:00 a 18:00 (9+1)» i què es roda; sets amb enllaç a la localització
+  async function exportarPDF() {
+    const CS = cols().filter(c => c.t === "img" ? doc.dias.some(d => d.filas.some(f => f.img)) : !["vestuario", "personajes", "mov", "angulo", "posicion", "seg"].includes(c.k) || doc.dias.some(d => d.filas.some(f => f.tipo === "plano" && String(f[c.k] || "").trim())));
+    const W = { esc: 6.5, num: 6.5, escala: 10.5, angulo: 12, posicion: 12, desc: 32, mov: 12, personajes: 17, vestuario: 12, notas: 26, dur: 10.5, seg: 10.5, img: 27 };
+    const nom = await R.nomArxiu("PDR", doc), titol = (await R.projTitol(doc.proyecto) || doc.titulo || "").toUpperCase();
+    R.pdfTaula({
+      nom, pagines: doc.dias.map((d, di) => {
+        const hs = horas(d), bl = bloques(d, hs), ci = capInfo(d, 1), calls = (d.calls || "").split("\n").filter(x => x.trim());
+        const cap = [{ t: R.t("pdr"), b: 1, mida: 6.5, pad: { top: .9, bottom: .9, left: 2, right: 2 } }, { t: titol || R.t("pdr"), bg: "#000", c: "#fff", b: 1, i: 1, mida: 15, pad: { top: 2.2, bottom: 2.2, left: 2, right: 2 } },
+          { t: `${d.fecha ? new Date(d.fecha + "T12:00").toLocaleDateString(R.loc(), { day: "2-digit", month: "2-digit", year: "2-digit" }) + " - " : ""}${R.t("jornada")} ${di + 1}${doc.dias.length > 1 ? "/" + doc.dias.length : ""}${d.lugar ? " · " + d.lugar : ""}`, mida: 8 }];
+        if (ci.ini != null) cap.push({ t: `${aHora(ci.ini)} ${R.t("a")} ${aHora(ci.fi)}${ci.h ? " (" + ci.h + ")" : ""}`, b: 1, mida: 8 });
+        if (ci.res) cap.push({ t: ci.res, mida: 7 });
+        if (doc.ad) cap.push({ t: R.t("ad") + ": " + doc.ad, al: "left", mida: 6.5, pad: { top: .8, bottom: .8, left: 1.2, right: 1.2 } });
+        calls.forEach((c, i) => cap.push({ t: c, bg: i ? "" : BANDA.call, c: i ? "" : R.txtSobre(BANDA.call), mida: 7.5 }));
+        cap.push({ t: R.t("ready") + ": " + (d.ready || ""), bg: BANDA.ready, c: R.txtSobre(BANDA.ready), b: 1, mida: 8 });
+        const cs = [{ l: R.t("horario"), w: 15, b: 1 }, { l: R.t("hora"), w: 15 }].concat(CS.map(c => ({ l: capC(c), w: W[c.k] || 12 })), [{ l: "OK", w: 5.5 }]);
+        const files = d.filas.map((f, i) => {
+          if (f.tipo !== "plano") {
+            const l = f.tipo === "set" && LOC.get(lset(f, d));
+            return { band: { t: (hb(f, hs[i]) + txt(f)).replace(/ – /g, " - ") + (l && LOC.gmaps(l) ? "   (Maps)" : ""), bg: BANDA[f.tipo], c: R.txtSobre(BANDA[f.tipo]), b: f.tipo === "wrap" || f.tipo === "comida", link: l ? LOC.gmaps(l) : "" } };
+          }
+          const ec = f.escala ? escColor(f.escala) : "";
+          return {
+            bg: FILA[f.color] || "", img: f.img, ok: f.rodado,
+            cel: (bl[i] ? [{ t: aHora(bl[i].ini) + " - " + aHora(bl[i].fin), rs: bl[i].n, b: 1 }] : []).concat([aHora(hs[i].ini) + " - " + aHora(hs[i].fin)],
+              CS.map(c => c.t === "img" ? "" : c.t === "escala" ? (ec ? { t: R.escX(f.escala), bg: ec, c: R.txtSobre(ec), b: 1 } : R.escX(f.escala) || "-") : c.t === "dur" ? (f.dur ?? "") + "" : String(f[c.k] || "").trim() || "-"), [""])
+          };
+        });
+        return { cap, cols: cs, files, imgCol: CS.some(c => c.t === "img") ? 2 + CS.findIndex(c => c.t === "img") : null, okCol: cs.length - 1 };
+      })
+    });
   }
   function exportarExcel() {
-    const ie = COLS.findIndex(c => c.t === "escala") + 2, ii = COLS.findIndex(c => c.t === "img") + 2;
-    R.excel(R.t("pdr") + " " + (doc.titulo || ""), doc.dias.map((d, di) => {
+    const CS = cols(), ie = CS.findIndex(c => c.t === "escala") + 2, ii = CS.findIndex(c => c.t === "img") + 2;
+    R.nomArxiu("PDR", doc).then(nom => R.excel(nom, doc.dias.map((d, di) => {
       const hs = horas(d), bl = bloques(d, hs), [t, s] = cab(d, di);
       return {
         nombre: R.t("jornada") + " " + (di + 1), titulo: t, sub: [s].concat(doc.ad ? [R.t("ad") + ": " + doc.ad] : [], (d.calls || "").split("\n").filter(x => x.trim()).map(c => ({ t: c, color: BANDA.call })), [{ t: R.t("ready") + ": " + (d.ready || ""), color: BANDA.ready }]),
-        cols: [{ l: R.t("horario"), w: 13 }, { l: R.t("hora"), w: 12 }].concat(COLS.map(c => ({ l: lb(c), w: c.t === "img" ? 18 : Math.round(c.w / 7), izq: ["desc", "notas"].includes(c.k) })), [{ l: "✓", w: 4 }]),
+        cols: [{ l: R.t("horario"), w: 13 }, { l: R.t("hora"), w: 12 }].concat(CS.map(c => ({ l: capC(c), w: c.t === "img" ? 18 : Math.round(c.w / 7), izq: ["desc", "notas"].includes(c.k) })), [{ l: "✓", w: 4 }]),
         filas: d.filas.map((f, i) => f.tipo !== "plano" ? { banda: hb(f, hs[i]) + txt(f), color: BANDA[f.tipo], blanco: f.tipo === "wrap" }
-          : { celdas: [bl[i] ? aHora(bl[i].ini) + " – " + aHora(bl[i].fin) : "", aHora(hs[i].ini) + " – " + aHora(hs[i].fin)].concat(COLS.map(c => c.t === "img" ? "" : c.t === "escala" ? R.escX(f.escala) : f[c.k] || ""), [f.rodado ? "✓" : ""]), color: FILA[f.color] || "", colores: f.escala ? { [ie]: escColor(f.escala) } : {}, img: f.img, imgCol: ii })
+          : { celdas: [bl[i] ? aHora(bl[i].ini) + " – " + aHora(bl[i].fin) : "", aHora(hs[i].ini) + " – " + aHora(hs[i].fin)].concat(CS.map(c => c.t === "img" ? "" : c.t === "escala" ? R.escX(f.escala) : f[c.k] || ""), [f.rodado ? "✓" : ""]), color: FILA[f.color] || "", colores: f.escala && escColor(f.escala) ? { [ie]: escColor(f.escala) } : {}, img: f.img, imgCol: ii })
       };
-    }));
+    })));
   }
 
+  window.addEventListener("hub-colors", () => { if (doc && document.body.contains(el) && el.querySelector(".pdr")) refresca() });
   window.addEventListener("hub-sec", e => { if (e.detail === "planes" && (!doc || !H.dePj(doc))) lista() });
   window.P = { generar, abrir };
   lista();

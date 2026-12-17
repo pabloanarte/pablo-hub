@@ -72,7 +72,7 @@ small{color:var(--mut);font-size:12px}.em{color:var(--mut);font-size:14px;margin
 .dfe{border-bottom:1px solid var(--bd);padding:2px 0}.dfe summary{display:flex;align-items:center;gap:8px;cursor:pointer;padding:8px 0;list-style:none}.dfe summary::-webkit-details-marker{display:none}.dfe summary b{font-size:14px}.dfe summary small{color:var(--mut);margin-left:auto;text-align:right}
 .dfbox{font:13px/1.5 "Courier Prime","Courier New",Courier,monospace;background:var(--soft);border-radius:10px;padding:8px 10px;margin:0 0 10px;max-height:60vh;overflow:auto}.dfl{white-space:pre-wrap;padding:1px 4px;border-radius:4px}.dfa{background:rgba(48,178,122,.18)}.dfd{background:rgba(255,59,48,.14)}.dfc{color:var(--mut);padding-left:calc(2ch + 4px)}.dfs{color:var(--mut);text-align:center}
 /* Parte de script (sections/script.js) */
-.scset{margin:18px 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}.scp{padding:12px 14px;margin-bottom:8px}.scp.ok{box-shadow:inset 3px 0 0 #30b27a}.scn{white-space:nowrap}.scd{flex:1;min-width:120px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scesc{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--e);color:#fff}
+.scset{margin:18px 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}.scp{padding:12px 14px;margin-bottom:8px}.scp.ok{box-shadow:inset 3px 0 0 #30b27a}.scn{white-space:nowrap}.scd{flex:1;min-width:120px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scesc{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--e);color:var(--et,#fff)}
 .sctk{display:flex;flex-direction:column;gap:6px;margin-top:8px}.sctr{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.sctr>b{white-space:nowrap;min-width:60px;font-size:14px}.sctr input{width:112px}.scv{display:inline-flex;gap:4px}.scv .t{min-height:36px;padding:0 12px;font-size:13px}.scv .t.on{background:color-mix(in srgb,var(--c) 18%,transparent);color:color-mix(in srgb,var(--c) 65%,var(--ink));font-weight:600}.sckpi{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.scxs{width:28px;flex:none}.scin{min-width:0}.scrod{white-space:nowrap}.scj .dhor input{width:auto}
 @media(max-width:640px){.sctr{padding:8px 0;border-top:1px solid var(--bd)}.sctr>b{order:-2;flex:1;min-width:calc(100% - 44px)}.sctr>.x{order:-1}.sctr input{width:calc((100% - 6px)/2);font-variant-numeric:tabular-nums}.sctr input[data-t2="dur"]{width:90px}.sctr input[data-t2="nota"]{width:auto;flex:1;min-width:120px}.scv{flex-wrap:wrap}.scd{flex-basis:100%;white-space:normal;order:5}.scp .scin[data-x="desc"]{flex:1 1 100%}.scj .schs{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;width:100%}.scj .schs>div{min-width:0}.scj .schs .scdin{grid-column:1/-1}#s-script .scbar{flex-wrap:wrap!important;overflow:visible}#s-script .scbar>b{flex:1 1 100%}#s-script .scbar .lang{flex:1 1 auto;width:auto;min-width:0}}.dvpd summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0;list-style:none;display:flex;align-items:center;gap:6px}.dvpd summary::-webkit-details-marker{display:none}.dvpd summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(-45deg);transition:transform .2s;margin:0 4px 0 2px}.dvpd[open] summary::before{transform:rotate(45deg)}#dcres{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}#dcres .kpi div,#cmpres .kpi div{background:var(--soft);box-shadow:none;cursor:default}.dcav{margin:8px 0 0;font-size:13px;color:#c77700}
 @media(max-width:600px){input.big{font-size:20px}.dvq{max-width:none!important;flex-basis:100%!important}.vgr{grid-template-columns:1fr 1fr;gap:14px}.dvs,.dvs img,.dvs .dvph{width:120px}}
@@ -253,7 +253,7 @@ table.pres th.n{text-align:right}#s-comptes,#s-pressupost{padding-bottom:90px}.g
 #printzone{display:none}
 @media print{
  body.printing>*:not(#printzone){display:none!important}body.printing #printzone{display:block}
- #printzone *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ #printzone *{-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{background:#fff!important;color-scheme:light!important}
  .pz{font-family:Helvetica,Arial,sans-serif;color:var(--ink)}.pz h1{font-size:16px;margin:0 0 2px}.pz p{font-size:10px;margin:0 0 6px;color:#555}
  .pz table{border-collapse:collapse;width:100%;font-size:7.5px;table-layout:auto}.pz th{font-size:7px!important}.pz th{background:#cfe2f3;border:1px solid #999;padding:3px;font-size:8px;text-transform:uppercase}
  .pz td{border:1px solid #bbb;padding:3px;vertical-align:middle;text-align:center}.pz td:nth-child(n){word-break:break-word}.pz tr{page-break-inside:avoid}
@@ -762,6 +762,28 @@ body:has(.hdlg) .fab,body.menu .fab{display:none}
 .lbsug{margin-top:12px}.lbq .lbqn{text-overflow:ellipsis}.lbarx>.ls,.lbdem>.ls{align-items:center}.lbarx>.ls>.b{margin:0}.lbsug .t{font-size:13px}
 @media(max-width:700px){.lbq{grid-template-columns:22px 1fr 84px 30px;row-gap:6px}.lbq .x{grid-column:4;grid-row:1}.lbq .lbqa{grid-column:2/5;grid-row:2}.lbq .lbqs{grid-column:2/5;grid-row:3;white-space:normal}.lbq .lbqs:empty{display:none}}
 
+
+/* Pantalla completa del GT i del pla de rodatge (R.full, 17 des. 2026) */
+body.rfull .side,body.rfull .hdr,body.rfull .bbar,body.rfull .fab,body.rfull #subnav,body.rfull .head{display:none!important}
+body.rfull .app{grid-template-columns:minmax(0,1fr)!important}body.rfull .main{grid-column:1/-1!important;grid-row:1/-1!important;padding:12px 16px 40px!important;max-width:none!important}body.rfull .w{max-width:none!important}
+body.rfull .shw{max-height:calc(100vh - 20px)}
+/* Personatges: xips sota la cel·la */
+.perspk{position:fixed;z-index:60;display:flex;flex-wrap:wrap;gap:6px;max-width:340px;padding:8px;border-radius:14px;background:var(--card);box-shadow:0 8px 30px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.08)}
+.perspk .t{margin:0;font-size:13px;padding:5px 11px}.perspk .pknou{color:var(--tint,#007aff);background:transparent;box-shadow:inset 0 0 0 1px var(--bd)}
+/* Colors (paleta) */
+.rcpre{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:8px 0 6px}
+.rcp{display:flex;flex-direction:column;gap:5px;align-items:flex-start;border:0;border-radius:14px;padding:10px 12px;background:var(--fill2,var(--soft));cursor:pointer;color:var(--ink);text-align:left}
+.rcp span{display:flex;gap:3px}.rcp i{width:16px;height:12px;border-radius:3px;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.15)}.rcp b{font-size:13px;font-weight:600}
+.rcp.on{box-shadow:inset 0 0 0 2px var(--tint,#007aff)}
+.rch{font-size:13px;margin:16px 0 6px;color:var(--mut);font-weight:600}
+.rcg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 12px}.rcf{display:flex;align-items:center;gap:8px;font-size:14px}
+.rcsw{width:28px;height:28px;border-radius:50%;border:0;cursor:pointer;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14);padding:0}
+.rcsw.buit{background:linear-gradient(135deg,#fff 46%,#ff3b30 46%,#ff3b30 54%,#fff 54%)!important}
+.rcpw{margin-top:14px;padding:12px;border-radius:14px;background:var(--fill2,var(--soft))}.rcpw b{font-size:14px}
+.rcm{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.rchex{max-width:140px;font-family:ui-monospace,Menlo,monospace}
+@media(max-width:760px){.rcpre{grid-template-columns:repeat(2,1fr)}.pdr tr.band .pdset{position:sticky;left:10px;width:max-content;max-width:calc(100vw - 60px)}.pdr tr.band .pdset input.bt{text-align:left!important;min-width:180px}}
+.dunit{border:0;background:none;padding:0;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.pdcap{display:flex;flex-wrap:wrap;gap:4px 16px;margin:2px 0 10px;font-size:13px;color:var(--ink2)}.pdcap b{color:var(--ink)}
 </style><link rel="stylesheet" href="apple.css"><script>try{var a=localStorage.getItem("hub-accent");if(a&&a!=="blau")document.documentElement.dataset.accent=a}catch(e){}try{var t=localStorage.getItem("hub-tema-ma");if(t==="fosc"||(t!=="clar"&&matchMedia("(prefers-color-scheme: dark)").matches)){document.documentElement.dataset.tema="fosc";document.querySelector('meta[name="theme-color"]').content="#000000"}}catch(e){}</script></head><body>
 <div class="app">
 <header class="hdr"><span class="logo" data-go="inicio">PABLO</span><span id="hdate"></span><span class="sp"></span><button class="offl" id="offl" hidden></button><input class="q" id="gq" placeholder="Cerca a tot arreu… (Retorn)"><button class="lluna" id="lluna" title="Sala de muntatge (mode fosc)" aria-label="Mode fosc"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button><button class="mb" id="mb">Menú</button></header>

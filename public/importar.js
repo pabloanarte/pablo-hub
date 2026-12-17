@@ -162,6 +162,8 @@ window.IMP = (() => {
         if (!o.num && !o.desc && !o.sujeto && !o.dialogo) continue; // files buides de plantilla
         if (o.num && !Object.entries(o).some(([k, v]) => !["id", "num", "esc"].includes(k) && v && v !== "-")) continue; // només el número: fila buida
         if (o.esc && !/\d/.test(o.esc)) { o.notas = [o.esc, o.notas].filter(Boolean).join(" "); delete o.esc }
+        if (!o.esc && o.num) { const [e2, n2] = R.plNorm("", o.num); if (e2) { o.esc = e2; o.num = n2 } } // «4.3» sense columna d'escena = escena 4, pla 3
+        else if (o.esc && o.num) o.num = R.plNorm(nn(o.esc), o.num)[1];
         const n = o.esc ? nn(o.esc) : (cur ? cur.num : "1"); delete o.esc;
         if (!cur || cur.num !== n) nova(n, { intext: (o.intext || "").toUpperCase().replace(/\./g, ""), lugar: o.set || "" });
         delete o.intext; if (o.escala) o.escala = esc(o.escala); if (o.dur) o.dur = String(parseInt(o.dur) || ""); if (!o.set) o.set = cur.lugar || "";
@@ -348,6 +350,8 @@ window.IMP = (() => {
       if (e._nota) e.sinopsis = [e.sinopsis, e._nota].filter(Boolean).join(" · ");
       delete e._hora; delete e._fps; delete e._nota; delete e._story;
     }
+    // al GT el número és només el del pla («4.3» → escena 4, pla 3)
+    escenes.forEach(e => e.planos.forEach(p => { p.num = R.plNorm(e.num, p.num)[1] }));
     return escenes.filter(e => e.planos.length);
   }
 

@@ -36,7 +36,14 @@
   }
 
   // ---------- editor ----------
-  async function abrir(id) { ++ver; doc = (await H.col("gt")).find(x => x.id === id); if (!doc) return; await LOC.carrega().catch(() => { }); if (!doc.ocultas || !doc.cols) { await perDefecte(doc); save() } pintar() }
+  // «4.3» = escena 4, pla 3: el número del pla sense l'escena davant (si l'escena no té número, agafa el del pla)
+  const normGT = g => { let c = 0; g.escenas.forEach(e => e.planos.forEach(p => { const [e2, n] = R.plNorm(e.num, p.num); if (!String(e.num ?? "").trim() && e2) { e.num = e2; c = 1 } if (n !== String(p.num ?? "").trim() && !e.planos.some(q => q !== p && String(q.num ?? "").trim() === n)) { p.num = n; c = 1 } })); return c }; // sense duplicar números
+  async function abrir(id) {
+    ++ver; doc = (await H.col("gt")).find(x => x.id === id); if (!doc) return;
+    // «4.3» = escena 4, pla 3: el número del pla sense l'escena davant
+    let canvi = normGT(doc);
+    if (!doc.titulo && doc.proyecto) { const t = await R.projTitol(doc.proyecto); if (t) { doc.titulo = t; canvi = 1 } }
+    if (canvi) save(); await LOC.carrega().catch(() => { }); if (!doc.ocultas || !doc.cols) { await perDefecte(doc); save() } pintar() }
   function celda(c, p, ei, pi) {
     const d = `data-e="${ei}" data-p="${pi}" data-f="${c.k}"`;
     if (c.t === "img") return `<td class="ci" ${d}>${p.img ? `<div class="thumb"><img src="${R.imgUrl(p.img)}" data-k="ver" alt=""><button data-k="qimg" ${d} title="Treure">×</button></div>` : `<label class="addimg">＋ imatge<input type="file" accept="image/*" data-k="img" ${d} hidden></label>`}</td>`;
@@ -73,18 +80,18 @@
     save(); pintar(); H.toast("Vinculat al guió del projecte");
   }
   function pintar() {
-    setTimeout(avis, 0);
+    setTimeout(avis, 0); R.persTanca();
     const cs = vis(), sets = [...new Set(doc.escenas.map(e => e.lugar).concat(planos().map(p => p.set)).filter(Boolean))];
     H.col("proyecto").then(ps => { const s = el.querySelector("#gt-proy"); if (s) s.innerHTML = `<option value="">Sense projecte</option>` + ps.filter(p => H.meu(p) || p.id === doc.proyecto).map(p => `<option value="${p.id}" ${p.id === doc.proyecto ? "selected" : ""}>${E(p.titulo || "")}</option>`).join("") });
     const pl = planos();
     el.innerHTML = `<div class="bar tb"><button class="b2" data-k="volver">← Guions</button><input class="tt" data-d="titulo" value="${E(doc.titulo || "")}" placeholder="Títol del guió" style="max-width:320px;font-weight:700">
-      <select id="gt-proy" data-d="proyecto" style="width:auto"></select><input data-d="version" value="${E(doc.version || "")}" placeholder="Versió" style="width:110px">
+      <select id="gt-proy" data-d="proyecto" style="width:auto"></select><input data-d="version" value="${E(doc.version || "")}" placeholder="Versió" style="width:110px"><span style="flex:1"></span>${R.fullBtn()}
       </div>${doc.font ? `<p class="em" style="margin:-4px 0 8px">Importat de ${doc.font.id ? `<a href="#" data-k="fontv">«${E(doc.font.nombre || "arxiu")}»</a>` : doc.font.url ? `<a href="${E(doc.font.url)}" target="_blank" rel="noopener">Google Sheets ↗</a>` : "un arxiu"}${doc.font.data ? " · " + H.fecha(doc.font.data) : ""}</p>` : ""}
       <div class="bar tb"><button class="b2" data-k="pegar">Enganxar des de Sheets</button><button class="b2" data-k="nova" title="Torna a importar el GT des d'una versió nova (PDF, Excel o Sheets) i manté localitzacions, fets i vincles amb el pla">${doc.font ? "Actualitzar amb una versió nova" : "Importar una versió nova"}</button><button class="b2" data-k="cols">Columnes</button><button class="b2" data-k="renum">Renumerar</button><span style="flex:1"></span>
-      ${R.selLang()}<button class="b2" data-k="pdf">PDF</button><button class="b2" data-k="xls">Excel</button><button class="b" data-k="plan">Crear pla de rodatge →</button></div>
+      <button class="b2" data-k="colors">Colors</button>${R.selLang()}<button class="b2" data-k="pdf">PDF</button><button class="b2" data-k="xls">Excel</button><button class="b" data-k="plan">Crear pla de rodatge →</button></div>
       <div id="gtav"></div>
       <div class="gtsum"><span><b>${doc.escenas.length}</b>${doc.escenas.length === 1 ? "escena" : "escenes"}</span><span><b>${pl.length}</b>${pl.length === 1 ? "pla" : "plans"}</span>${minTot(pl) ? `<span><b>${String(Math.round(minTot(pl) / 6) / 10).replace(".", ",")} h</b>de rodatge</span>` : ""}<span><b>${pl.filter(p => p.ok).length}/${pl.length}</b>fets</span><span class="gtbar"><i style="width:${pl.length ? Math.round(pl.filter(p => p.ok).length / pl.length * 100) : 0}%"></i></span>
-        <span class="lg" style="margin:0 0 0 auto">${ESC.map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</span></div>
+        <span class="lg" style="margin:0 0 0 auto">${ESC.filter(x => x[1]).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</span></div>
       <div class="shw"><table class="gt" style="table-layout:fixed;width:${70 + cs.reduce((a, c) => a + c.w, 0) + 64}px"><colgroup><col style="width:70px">${cs.map(c => `<col style="width:${c.w}px">`).join("")}<col style="width:64px"></colgroup><thead><tr><th></th>${cs.map(c => `<th>${E(c.l)}</th>`).join("")}<th></th></tr></thead><tbody>` +
       doc.escenas.map((e, ei) => `<tr class="eh" data-e="${ei}" style="--c:${e.color || BANDA.escena}"><td colspan="${cs.length + 2}"><div class="ehd">
         <span class="hd" draggable="true" data-dragesc="${ei}">⋮⋮</span><i class="scol" data-k="cesc" data-e="${ei}" title="Canviar el color de l'escena"></i><b class="num">ESC</b><input data-se="${ei}" data-f="num" value="${E(e.num || "")}" style="width:46px;font-weight:700">
@@ -102,13 +109,13 @@
       <datalist id="dl-mom">${["DIA", "NIT", "MATINADA", "CAPVESPRE", "HORA MÀGICA"].map(x => `<option value="${x}">`).join("")}</datalist>`;
     R.ajusta(el);
   }
-  const pastilla = v => v ? `--e:${escColor(v)};--et:#fff` : "";
+  const pastilla = v => R.escStyle(v);
   const nuevoPlano = e => ({ id: uid(), num: String((e.planos.length ? +e.planos.at(-1).num || e.planos.length : 0) + 1), set: e.lugar || "" });
 
   // ---------- eventos ----------
   el.addEventListener("click", async e => {
     const b = e.target.closest("[data-k]"); if (!b) return; const k = b.dataset.k, ei = +b.dataset.e, pi = +b.dataset.p;
-    if (k === "nuevo") { const d = { id: H.uid("gt"), titulo: "", proyecto: H.pj() === "-" ? "" : H.pj(), escenas: [{ id: uid(), num: "1", intext: "INT", lugar: "", planos: [] }] }; d.escenas[0].planos.push(nuevoPlano(d.escenas[0])); await perDefecte(d); await H.put(d, 1); doc = d; pintar(); el.querySelector(".tt").focus(); return }
+    if (k === "nuevo") { const d = { id: H.uid("gt"), titulo: await R.projTitol(H.pj() === "-" ? "" : H.pj()), proyecto: H.pj() === "-" ? "" : H.pj(), escenas: [{ id: uid(), num: "1", intext: "INT", lugar: "", planos: [] }] }; d.escenas[0].planos.push(nuevoPlano(d.escenas[0])); await perDefecte(d); await H.put(d, 1); doc = d; pintar(); el.querySelector(".tt").focus(); return }
     if (k === "abre") return abrir(b.dataset.id);
     if (k === "eloc" && doc) {
       const es = doc.escenas[ei], v = b.dataset.sug || await LOC.tria({ actual: es.loc, proj: doc.proyecto, sug: es.lugar, titol: `Localització de l'escena ${es.num || ""}` }); if (v === null) return;
@@ -133,11 +140,13 @@
       if (escenes.some(e => e.planos.some(p => p.img))) doc.ocultas = (doc.ocultas || []).filter(x => x !== "img");
       await H.put(doc, 1); pintar(); H.toast(`Actualitzat: ${escenes.reduce((a, e) => a + e.planos.length, 0)} plans (${mant} ja hi eren i mantenen els vincles)`);
     }, { titol: "Versió nova del guió tècnic", avis: "Substitueix el contingut per la versió nova. Els plans amb el mateix número mantenen la localització, si estan fets i els vincles amb el pla de rodatge, el storyboard i el part de script." });
-    if (k === "importar") return IMP.dialeg("gt", async (escenes, font) => { const d = { id: H.uid("gt"), titulo: "Guió importat", proyecto: H.pj() === "-" ? "" : H.pj(), escenas: escenes, ...(font ? { font: { ...font, data: H.today() } } : {}) }; await perDefecte(d); if (escenes.some(e => e.planos.some(p => p.dur))) d.ocultas = d.ocultas.filter(x => x !== "dur"); if (escenes.some(e => e.planos.some(p => p.img))) d.ocultas = d.ocultas.filter(x => x !== "img"); await H.put(d, 1); doc = d; pintar(); H.toast(escenes.reduce((a, e) => a + e.planos.length, 0) + " plans importats"); const t = el.querySelector(".tt"); t && (t.focus(), t.select()) });
+    if (k === "importar") return IMP.dialeg("gt", async (escenes, font) => { normGT({ escenas: escenes }); const d = { id: H.uid("gt"), titulo: await R.projTitol(H.pj() === "-" ? "" : H.pj()) || "Guió importat", proyecto: H.pj() === "-" ? "" : H.pj(), escenas: escenes, ...(font ? { font: { ...font, data: H.today() } } : {}) }; await perDefecte(d); if (escenes.some(e => e.planos.some(p => p.dur))) d.ocultas = d.ocultas.filter(x => x !== "dur"); if (escenes.some(e => e.planos.some(p => p.img))) d.ocultas = d.ocultas.filter(x => x !== "img"); await H.put(d, 1); doc = d; pintar(); H.toast(escenes.reduce((a, e) => a + e.planos.length, 0) + " plans importats"); const t = el.querySelector(".tt"); t && (t.focus(), t.select()) });
     if (!doc) return;
     if (k === "gtnous" || k === "gtcap" || k === "gtrevisat") return aplicaAvis(k);
     if (k === "gtvincula") return vincula();
-    if (k === "volver") return lista();
+    if (k === "volver") { R.full(false); return lista() }
+    if (k === "full") return R.full();
+    if (k === "colors") return R.colorsPanell();
     if (k === "addp") { doc.escenas[ei].planos.push(nuevoPlano(doc.escenas[ei])); save(); pintar(); const t = el.querySelectorAll(`tr.pr[data-e="${ei}"] textarea`); t.length && t[t.length - (vis().length - 2)]?.focus() }
     if (k === "addesc") { const u = doc.escenas.at(-1); const n = { id: uid(), num: String((+(u && u.num) || doc.escenas.length) + 1), intext: "INT", lugar: "", planos: [] }; n.planos.push(nuevoPlano(n)); doc.escenas.push(n); save(); pintar() }
     if (k === "delesc" && await H.confirma("Esborrar l'escena i els seus plans?")) { doc.escenas.splice(ei, 1); save(); pintar() }
@@ -184,6 +193,7 @@
     if (doc.escenas.length === 1 && doc.escenas[0].planos.length <= 1 && !doc.escenas[0].planos.some(p => p.sujeto || p.desc)) doc.escenas = [];
     let cur = null;
     for (const f of fs) {
+      if (!f.esc && f.num) { const [e2, n2] = R.plNorm("", f.num); if (e2) { f.esc = e2; f.num = n2 } } else if (f.esc && f.num) f.num = R.plNorm(f.esc, f.num)[1];
       const n = f.esc || (cur ? cur.num : "1");
       if (!cur || cur.num !== n) { cur = doc.escenas.find(x => x.num === n) || null; if (!cur) { cur = { id: uid(), num: n, intext: (f.intext || "").toUpperCase().replace(/\.$/, "").replace(/\./g, ""), lugar: f.set || "", planos: [] }; doc.escenas.push(cur) } }
       delete f.esc; if (f.escala) f.escala = escNorm(f.escala) || f.escala; if (f.dur) f.dur = String(parseInt(f.dur) || ""); if (!f.set) f.set = cur.lugar || "";
@@ -191,6 +201,8 @@
     }
     save(); H.cerrar(); pintar(); H.toast(fs.length + (fs.length === 1 ? " pla importat" : " plans importats"));
   });
+  el.addEventListener("focusin", e => { const t = e.target; if (doc && t.dataset.f === "sujeto" && t.dataset.p != null) R.persPick(t, doc.proyecto, () => t.dispatchEvent(new Event("input", { bubbles: true }))) });
+  window.addEventListener("hub-colors", () => { if (doc && el.querySelector("table.gt")) pintar() });
   el.addEventListener("input", e => {
     const t = e.target; if (!doc) return;
     if (t.dataset.d) { doc[t.dataset.d] = t.value; return save() }
@@ -223,21 +235,24 @@
   el.addEventListener("dragend", () => { drag = null; el.querySelectorAll(".dropb").forEach(x => x.classList.remove("dropb")) });
 
   // ---------- exportar ----------
-  const lb = c => c.k.startsWith("x_") ? c.l : R.t("c_" + c.k, c.l), banda = e => `${R.t("esc")} ${e.num || ""} · ${[e.intext, e.lugar, R.tv(e.momento)].filter(Boolean).join(" · ")}${e.paginas ? " · " + e.paginas + " " + R.t("pags") : ""}${e.sinopsis ? " — " + e.sinopsis : ""}`;
-  function exportarPDF() {
-    const cs = vis();
-    R.pdf(`<div class="pz"><h1>${E(doc.titulo || R.t("gt"))}</h1><p>${E([R.t("gt"), doc.version].filter(Boolean).join(" · "))}</p><table><tbody>` +
-      doc.escenas.map(e => `<tr><td colspan="${cs.length}" class="band" style="background:${e.color || BANDA.escena};color:#fff">${E(banda(e))}</td></tr><tr>${cs.map(c => `<th>${E(lb(c))}</th>`).join("")}</tr>` +
-        e.planos.map(p => `<tr style="${p.color ? "background:" + FILA[p.color] : ""}">${cs.map(c => c.t === "img" ? `<td>${p.img ? `<img src="${R.imgUrl(p.img)}">` : ""}</td>` : c.t === "loc" ? `<td>${E(LOC.nom(p.loc || e.loc))}</td>` : c.t === "escala" ? `<td style="background:${p.escala ? escColor(p.escala) : ""};color:${p.escala ? "#fff" : ""};font-weight:700">${E(R.escX(p.escala))}</td>` : `<td>${E(p[c.k] || "")}</td>`).join("")}</tr>`).join("")).join("") + `</tbody></table></div>`);
+  const lb = c => c.k.startsWith("x_") ? c.l : R.t("c_" + c.k, c.l), banda = e => `${R.t("esc")}. ${e.num || ""} · ${[e.intext, e.lugar, R.tv(e.momento)].filter(Boolean).join(" · ")}${e.paginas ? " · " + e.paginas + " " + R.t("pags") : ""}${e.sinopsis ? " — " + e.sinopsis : ""}`;
+  async function exportarPDF() {
+    const cs = vis().filter(c => c.t === "img" ? planos().some(p => p.img) : c.t === "loc" ? doc.escenas.some(e => e.loc || e.planos.some(p => p.loc)) : c.k === "num" || planos().some(p => String(p[c.k] || "").trim()));
+    const W = { num: 6, sujeto: 15, escala: 9, angulo: 11, posicion: 11, mov: 12, soporte: 11, lente: 9, sonido: 9, fps: 6, desc: 34, accion: 30, notas: 24, set: 14, loc: 16, dur: 8, img: 27 };
+    const nom = await R.nomArxiu("GT", doc), titol = (await R.projTitol(doc.proyecto) || doc.titulo || "").toUpperCase(), ii = cs.findIndex(c => c.t === "img");
+    const files = doc.escenas.flatMap(e => [{ band: { t: banda(e), bg: e.color || BANDA.escena, c: R.txtSobre(e.color || BANDA.escena), b: 1 } }].concat(e.planos.map(p => ({
+      bg: FILA[p.color] || "", img: p.img, cel: cs.map(c => { if (c.t === "img") return ""; if (c.t === "loc") return LOC.nom(p.loc || e.loc) || "-"; if (c.t === "escala") { const ec = p.escala ? escColor(p.escala) : ""; return ec ? { t: R.escX(p.escala), bg: ec, c: R.txtSobre(ec), b: 1 } : R.escX(p.escala) || "-" } return String(p[c.k] || "").trim() || (c.k === "num" ? "" : "-") })
+    }))));
+    R.pdfTaula({ nom, apaisat: cs.length > 9, pagines: [{ cap: [{ t: R.t("gt"), b: 1, mida: 6.5, pad: { top: .9, bottom: .9, left: 2, right: 2 } }, { t: titol || R.t("gt"), bg: "#000", c: "#fff", b: 1, i: 1, mida: 15, pad: { top: 2.2, bottom: 2.2, left: 2, right: 2 } }].concat(doc.version ? [{ t: doc.version, mida: 8 }] : []), cols: cs.map(c => ({ l: lb(c), w: W[c.k] || 14, ...(c.k === "num" ? { b: 1 } : {}) })), files, imgCol: ii >= 0 ? ii : null }] });
   }
   function exportarExcel() {
     const cs = vis(), ie = cs.findIndex(c => c.t === "escala"), ii = cs.findIndex(c => c.t === "img");
-    R.excel(R.t("gt") + " " + (doc.titulo || ""), [{
+    R.nomArxiu("GT", doc).then(nom => R.excel(nom, [{
       nombre: R.t("gt"), titulo: R.t("gt") + " · " + (doc.titulo || "").toUpperCase(), sub: doc.version ? [doc.version] : [],
       cols: cs.map(c => ({ l: lb(c), w: c.t === "img" ? 18 : Math.round(c.w / 7), izq: ["desc", "accion", "notas"].includes(c.k) })),
       sinCab: 1, filas: doc.escenas.flatMap(e => [{ banda: banda(e), color: e.color || BANDA.escena, blanco: 1 }, { cab: 1 }]
-        .concat(e.planos.map(p => ({ celdas: cs.map(c => c.t === "img" ? "" : c.t === "loc" ? LOC.nom(p.loc || e.loc) : c.t === "escala" ? R.escX(p.escala) : p[c.k] || ""), color: FILA[p.color] || "", colores: ie >= 0 && p.escala ? { [ie]: escColor(p.escala) } : {}, img: ii >= 0 ? p.img : null, imgCol: ii }))))
-    }]);
+        .concat(e.planos.map(p => ({ celdas: cs.map(c => c.t === "img" ? "" : c.t === "loc" ? LOC.nom(p.loc || e.loc) : c.t === "escala" ? R.escX(p.escala) : p[c.k] || ""), color: FILA[p.color] || "", colores: ie >= 0 && p.escala && escColor(p.escala) ? { [ie]: escColor(p.escala) } : {}, img: ii >= 0 ? p.img : null, imgCol: ii }))))
+    }]));
   }
 
   // en tornar a la secció, el guió obert es torna a pintar (pot haver canviat des d'una altra part del hub, p. ex. la cançó del videoclip)
@@ -245,7 +260,7 @@
   // Crea un guió tècnic nou a partir d'unes escenes (p. ex. des del Desglossament)
   // silenci: es crea sense obrir-lo ni avisar (p. ex. el que fa sol la cançó d'un videoclip); torna el document
   async function nou(escenas, titulo, proyecto, desg, extra, silenci, prep) {
-    const d = { id: H.uid("gt"), titulo: titulo || "Guió tècnic", escenas: escenas.map(e => ({ ...e, sinopsis: e.sinopsis || e.notas || "" })), proyecto: proyecto || "", desg: desg || "", ...(extra || {}) };
+    const d = { id: H.uid("gt"), titulo: await R.projTitol(proyecto) || titulo || "Guió tècnic", escenas: escenas.map(e => ({ ...e, sinopsis: e.sinopsis || e.notas || "" })), proyecto: proyecto || "", desg: desg || "", ...(extra || {}) };
     await perDefecte(d); if (prep) prep(d); if (silenci) return d; await H.put(d, 1);
     hubShow("guiones"); doc = d; ++ver; pintar(); H.toast(escenas.length + " escenes passades al guió tècnic"); return d;
   }
