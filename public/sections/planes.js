@@ -198,10 +198,10 @@
     if (k === "color") { const f = D().filas[i]; f.color = ((f.color || 0) + 1) % FILA.length; save(); refresca() }
     if (k === "qimg") { delete D().filas[i].img; delete D().filas[i].imgSb; save(); refresca() }
     if (k === "ver") window.open(b.src, "_blank");
-    if (k === "pdf") exportarPDF();
+    if (k === "pdf") triaJornades("pdf");
     if (k === "cit") return CIT.obre(doc, dia, () => pintar());
     if (k === "gral") return PGEN.obre(doc, () => pintar());
-    if (k === "xls") exportarExcel();
+    if (k === "xls") triaJornades("xls");
     if (k === "regen") { const g = (await H.col("gt")).find(x => x.id === doc.gt); if (!g) return H.toast("No trobo el guió tècnic"); if (await H.confirma("Es refarà tot el pla des del guió tècnic i perdràs els canvis fets a mà (també els del pla general). Continuar?")) { generar(g.id); regenerando = doc } }
     if (k === "pend") {
       const g = (await H.col("gt")).find(x => x.id === doc.gt); if (!g) return;
@@ -219,6 +219,9 @@
       if (regenerando) { doc = regenerando; doc.dias = dias; doc.horas = o.horas; regenerando = null } else doc = { id: H.uid("pdr"), titulo: await R.projTitol(gt.proyecto) || gt.titulo || "", proyecto: gt.proyecto || "", gt: gt.id, ad: "", horas: o.horas, dias };
       await H.put(doc, 1); dia = 0; H.cerrar(); pintar(); H.toast(`Pla creat: ${dias.length} ${dias.length > 1 ? "jornades" : "jornada"}`);
     }
+    if (b.dataset.k === "xj" && XJ) { const j = +b.dataset.i; XJ.sel.has(j) ? XJ.sel.delete(j) : XJ.sel.add(j); pintaXJ() }
+    if (b.dataset.k === "xjtot" && XJ) { XJ.sel = XJ.sel.size === doc.dias.length ? new Set() : new Set(doc.dias.map((x, j) => j)); pintaXJ() }
+    if (b.dataset.k === "xjgo" && XJ && XJ.sel.size) { const sel = [...XJ.sel].sort((a, c) => a - c), f = XJ.f; XJ = null; H.cerrar(); f === "pdf" ? exportarPDF(sel) : exportarExcel(sel) }
     if (b.dataset.k === "addpend" && doc) {
       const g = (await H.col("gt")).find(x => x.id === doc.gt), e2 = g.escenas.find(e => e.planos.some(p => p.id === b.dataset.ref)), p = e2.planos.find(p => p.id === b.dataset.ref);
       const f = { id: uid(), tipo: "plano", ref: p.id, num: p.num || "", esc: e2.num || "", escala: p.escala || "", angulo: p.angulo || "", posicion: p.posicion || "", desc: [p.desc, p.accion].filter(Boolean).join("\n"), mov: p.mov || "", personajes: p.sujeto || "", notas: p.notas || "", dur: +p.dur || 20, img: p.img || "", imgSb: p.imgSb ? 1 : 0 };
@@ -277,13 +280,28 @@
   const txt = f => f.tipo === "set" ? R.t("set") + ": " + gen(f.texto) + (() => { const l = LOC.get(lset(f)); return l ? " · " + [l.nom && l.nom.toUpperCase() !== String(f.texto || "").toUpperCase() ? l.nom : "", l.adreca].filter(Boolean).join(", ") : "" })().replace(/ · $/, "") : DEFS.includes(String(f.texto || "").toUpperCase()) ? R.t(f.tipo) : gen(f.texto);
   const cab = (d, i) => [doc.titulo ? doc.titulo.toUpperCase() : R.t("pdr"), `${d.fecha ? new Date(d.fecha + "T12:00").toLocaleDateString(R.loc()) + " · " : ""}${R.t("jornada")} ${i + 1}/${doc.dias.length}${d.lugar ? " · " + d.lugar : ""}`];
   const hb = (f, h) => f.tipo === "set" ? "" : aHora(h.ini) + (["proceso", "comida"].includes(f.tipo) ? " – " + aHora(h.fin) : "") + " · ";
+  // Triar quines jornades s'exporten (per defecte, la que està oberta); amb una sola jornada, directe
+  let XJ = null;
+  function triaJornades(f) {
+    if (!doc) return;
+    if (doc.dias.length < 2) return f === "pdf" ? exportarPDF([0]) : exportarExcel([0]);
+    XJ = { f, sel: new Set([dia]) }; pintaXJ();
+  }
+  function pintaXJ() {
+    const n = XJ.sel.size, tot = n === doc.dias.length;
+    H.sheet(`<h2 style="margin-top:4px">Exportar en ${XJ.f === "pdf" ? "PDF" : "Excel"}</h2><p class="em" style="margin-top:0">Tria quines jornades vols descarregar.</p>
+      <div class="xjl" style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px">${doc.dias.map((d, j) => `<button class="t${XJ.sel.has(j) ? " on" : ""}" data-k="xj" data-i="${j}">Jornada ${j + 1}${d.fecha ? " · " + E(H.fecha(d.fecha)) : ""}</button>`).join("")}</div>
+      <div style="display:flex;gap:8px;align-items:center"><button class="b2" data-k="xjtot">${tot ? "Cap" : "Totes"}</button><span style="flex:1"></span><button class="b" data-k="xjgo" ${n ? "" : "disabled"}>${n ? `Descarregar ${n === 1 ? "1 jornada" : n + " jornades"}` : "Tria'n alguna"}</button></div>`, () => { XJ = null });
+  }
+  // nom de l'arxiu: si no són totes les jornades, «PDR - Projecte - J1» / «J1-J2»
+  const nomSel = async sel => (await R.nomArxiu("PDR", doc)) + (sel.length < doc.dias.length ? " - " + sel.map(j => "J" + (j + 1)).join("-") : "");
   // PDF com el de Google Sheets (jsPDF): capçalera amb títol, data, horari «8:00 a 18:00 (9+1)» i què es roda; sets amb enllaç a la localització
-  async function exportarPDF() {
+  async function exportarPDF(sel = doc.dias.map((x, j) => j)) {
     const CS = cols().filter(c => c.t === "img" ? doc.dias.some(d => d.filas.some(f => f.img)) : !["vestuario", "personajes", "mov", "angulo", "posicion", "seg"].includes(c.k) || doc.dias.some(d => d.filas.some(f => f.tipo === "plano" && String(f[c.k] || "").trim())));
     const W = { esc: 6.5, num: 6.5, escala: 10.5, angulo: 12, posicion: 12, desc: 32, mov: 12, personajes: 17, vestuario: 12, notas: 26, dur: 10.5, seg: 10.5, img: 27 };
-    const nom = await R.nomArxiu("PDR", doc), titol = (await R.projTitol(doc.proyecto) || doc.titulo || "").toUpperCase();
+    const nom = await nomSel(sel), titol = (await R.projTitol(doc.proyecto) || doc.titulo || "").toUpperCase();
     R.pdfTaula({
-      nom, pagines: doc.dias.map((d, di) => {
+      nom, pagines: sel.map(di => [doc.dias[di], di]).map(([d, di]) => {
         const hs = horas(d), bl = bloques(d, hs), ci = capInfo(d, 1), calls = (d.calls || "").split("\n").filter(x => x.trim());
         const cap = [{ t: R.t("pdr"), b: 1, mida: 6.5, pad: { top: .9, bottom: .9, left: 2, right: 2 } }, { t: titol || R.t("pdr"), bg: "#000", c: "#fff", b: 1, i: 1, mida: 15, pad: { top: 2.2, bottom: 2.2, left: 2, right: 2 } },
           { t: `${d.fecha ? new Date(d.fecha + "T12:00").toLocaleDateString(R.loc(), { day: "2-digit", month: "2-digit", year: "2-digit" }) + " - " : ""}${R.t("jornada")} ${di + 1}${doc.dias.length > 1 ? "/" + doc.dias.length : ""}${d.lugar ? " · " + d.lugar : ""}`, mida: 8 }];
@@ -309,9 +327,9 @@
       })
     });
   }
-  function exportarExcel() {
+  function exportarExcel(sel = doc.dias.map((x, j) => j)) {
     const CS = cols(), ie = CS.findIndex(c => c.t === "escala") + 2, ii = CS.findIndex(c => c.t === "img") + 2;
-    R.nomArxiu("PDR", doc).then(nom => R.excel(nom, doc.dias.map((d, di) => {
+    nomSel(sel).then(nom => R.excel(nom, sel.map(di => [doc.dias[di], di]).map(([d, di]) => {
       const hs = horas(d), bl = bloques(d, hs), [t, s] = cab(d, di);
       return {
         nombre: R.t("jornada") + " " + (di + 1), titulo: t, sub: [s].concat(doc.ad ? [R.t("ad") + ": " + doc.ad] : [], (d.calls || "").split("\n").filter(x => x.trim()).map(c => ({ t: c, color: BANDA.call })), [{ t: R.t("ready") + ": " + (d.ready || ""), color: BANDA.ready }]),
