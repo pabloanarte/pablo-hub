@@ -360,5 +360,5 @@ window.R = (() => {
   const hfmt = m => { const h = Math.floor(m / 60), r = Math.round(m % 60); return r ? `${h}h${String(r).padStart(2, "0")}` : String(h) };
   const horesFeina = (ini, fi, dinar) => { if (ini == null || fi == null) return ""; let t = fi - ini; if (t < 0) t += 1440; return dinar ? `${hfmt(t - dinar)}+${hfmt(dinar)}` : hfmt(t) };
 
-  return { mapa, compta, t, tv, loc, escX, selLang, lang, E, ESC, escNorm, escColor, ORDEN_ESC, BANDA, FILA, aMin, aHora, uid, subirImagen, imgUrl, pegar, pdf, excel, ajusta, colorsPanell, escStyle, txtSobre, plNorm, persDe, persTots, persPick, persTanca, full, fullBtn, nomArxiu, projTitol, pdfTaula, horesFeina };
+  return { mapa, compta, t, tv, loc, escX, selLang, lang, E, ESC, escNorm, escColor, ORDEN_ESC, BANDA, FILA, aMin, aHora, uid, subirImagen, imgUrl, pegar, pdf, excel, ajusta, colorsPanell, escStyle, txtSobre, plNorm, persDe, persTots, persPick, persTanca, full, fullBtn, nomArxiu, projTitol, pdfTaula, horesFeina, pdfLib: async () => ({ JS: await carregaPdf(), pt, rgb, netNom, imgDades }) };
 })();

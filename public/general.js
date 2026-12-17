@@ -147,15 +147,45 @@ window.PGEN = (() => {
   const refresca = () => { const y = window.scrollY; pinta(); window.scrollTo(0, y) };
 
   // ---------- exportar ----------
-  function pdfHTML() {
-    const e = S(), b = `border:${e.gruix}px solid ${e.vora}`, pad = e.alt + 1, cw = `${e.colH}%`;
-    const tdh = `${b};text-align:center;vertical-align:middle;font-size:${e.mida * .95}pt;color:${e.hora};padding:${pad}px 4px;white-space:nowrap;width:${cw}`, tdx = `${b};text-align:center;vertical-align:middle;font-size:${e.mida}pt;padding:${pad}px 8px`;
-    const lin = (t, st, pri) => t && `<div style="${st}${pri ? "" : `;margin-top:${e.esp}px`}">${E(t)}</div>`;
-    return `<style>@page{size:A4 portrait;margin:28mm 16mm 22mm}</style><div class="pgpz" style="font-family:Arial,Helvetica,sans-serif;color:#000;width:178mm;box-sizing:border-box">` + g.dias.map(j => `<table style="border-collapse:collapse;width:${e.ampla}%;margin:0 auto 40px;table-layout:fixed">
-      <tr style="page-break-after:avoid"><td style="width:${cw};border:0;border-bottom:${e.gruix}px solid ${e.vora}"></td><td style="background:${e.capBg || "transparent"};color:${e.capTx};font-weight:700;text-align:center;font-size:${e.capMida}pt;padding:2px 6px;${b}">${E(capDia(j, 1))}</td></tr>` +
-      j.files.map(f => { const din = DIN.test(f.text || ""); return `<tr style="page-break-inside:avoid"><td style="${tdh}">${E(f.hora || "")}</td><td style="${tdx}${f.t === "e" ? "" : `;background:${(din ? e.dinarBg : e.franjaBg) || "transparent"}`}">${f.t === "e"
-        ? [lin(tr(f.cap), `font-weight:700;color:${e.cap}`, 1), lin(tr(f.plans), `font-weight:700;font-style:italic;color:${e.plans}`, !f.cap), lin(f.nums, `color:${e.nums}`, !f.cap && !f.plans), lin(f.pers, `font-style:italic;color:${e.pers}`, !f.cap && !f.plans && !f.nums)].filter(Boolean).join("")
-        : `<div style="padding:${Math.max(2, e.alt)}px 0;color:${din ? e.dinar : e.franja};${din ? "font-weight:700" : ""}">${E(tr(f.text))}</div>`}</td></tr>` }).join("") + `</table>`).join("") + `</div>`;
+  // PDF descarregat directament (jsPDF), amb les mides, els marges i l'aspecte de pdfHTML (el del PDF de Pablo)
+  async function pdfGen() {
+    H.toast("Preparant el PDF…");
+    let L; try { L = await R.pdfLib() } catch (e) { return H.toast("No s'ha pogut carregar el generador de PDF") }
+    const { JS, pt, rgb, netNom } = L, pdf = new JS({ unit: "mm", format: "a4", compress: true }), e = S(), PX = .2646, Hh = pdf.internal.pageSize.getHeight();
+    const T = 28, B = 22, tw = 178 * e.ampla / 100, x0 = 16 + (178 - tw) / 2, cw = tw * e.colH / 100, gr = e.gruix > 0 ? Math.max(.1, e.gruix * PX) : 0, pad = (e.alt + 1) * PX;
+    const lh = m => m * .3528 * 1.22, col = c => rgb(c) || [0, 0, 0];
+    const vora = (x, y, w, h, costats) => { if (!gr) return; pdf.setDrawColor(...col(e.vora)); pdf.setLineWidth(gr); (costats || "tblr").split("").forEach(s => { if (s === "t") pdf.line(x, y, x + w, y); if (s === "b") pdf.line(x, y + h, x + w, y + h); if (s === "l") pdf.line(x, y, x, y + h); if (s === "r") pdf.line(x + w, y, x + w, y + h) }) };
+    // un bloc de línies: [{t, st, c, mida, gap}] partides a l'amplada; torna {h, pinta(y)}
+    const bloc = (items, w) => {
+      const ls = []; items.forEach(it => { pdf.setFont("helvetica", it.st); pdf.setFontSize(it.mida); pdf.splitTextToSize(pt(it.t), w).forEach((l, i) => ls.push({ ...it, l, gap: i ? 0 : it.gap || 0 })) });
+      const h = ls.reduce((a, l) => a + l.gap + lh(l.mida), 0);
+      return { h, pinta: (cx, y) => { let yy = y; ls.forEach(l => { yy += l.gap; pdf.setFont("helvetica", l.st); pdf.setFontSize(l.mida); pdf.setTextColor(...col(l.c)); pdf.text(l.l, cx, yy + lh(l.mida) * .78, { align: "center" }); yy += lh(l.mida) }) } };
+    };
+    let y = T;
+    g.dias.forEach((j, di) => {
+      if (di) y += 40 * PX;
+      const cap = bloc([{ t: capDia(j, 1), st: "bold", c: e.capTx, mida: e.capMida }], tw - cw - 4), hc = cap.h + 4 * PX;
+      const files = j.files.map(f => {
+        const din = DIN.test(f.text || ""), hora = bloc([{ t: f.hora || "", st: "normal", c: e.hora, mida: e.mida * .95 }], cw - 8 * PX);
+        const its = f.t === "e" ? [[tr(f.cap), "bold", e.cap], [tr(f.plans), "bolditalic", e.plans], [f.nums, "normal", e.nums], [f.pers, "italic", e.pers]].filter(x => x[0]).map((x, i) => ({ t: x[0], st: x[1], c: x[2], mida: e.mida, gap: i ? e.esp * PX : 0 }))
+          : [{ t: tr(f.text), st: din ? "bold" : "normal", c: din ? e.dinar : e.franja, mida: e.mida }];
+        const cont = bloc(its, tw - cw - 16 * PX), extra = f.t === "e" ? 0 : 2 * Math.max(2, e.alt) * PX;
+        return { f, din, hora, cont, h: Math.max(hora.h, cont.h + extra) + 2 * pad };
+      });
+      if (y + hc + (files[0] ? files[0].h : 0) > Hh - B) { pdf.addPage(); y = T }
+      // capçalera de la jornada
+      const bg = rgb(e.capBg); if (bg) { pdf.setFillColor(...bg); pdf.rect(x0 + cw, y, tw - cw, hc, "F") }
+      vora(x0, y, cw, hc, "b"); vora(x0 + cw, y, tw - cw, hc); cap.pinta(x0 + cw + (tw - cw) / 2, y + (hc - cap.h) / 2); y += hc;
+      files.forEach(r => {
+        if (y + r.h > Hh - B) { pdf.addPage(); y = T }
+        const fb = r.f.t === "e" ? null : rgb(r.din ? e.dinarBg : e.franjaBg); if (fb) { pdf.setFillColor(...fb); pdf.rect(x0 + cw, y, tw - cw, r.h, "F") }
+        vora(x0, y, cw, r.h); vora(x0 + cw, y, tw - cw, r.h);
+        r.hora.pinta(x0 + cw / 2, y + (r.h - r.hora.h) / 2); r.cont.pinta(x0 + cw + (tw - cw) / 2, y + (r.h - r.cont.h) / 2); y += r.h;
+      });
+    });
+    const nom = await R.nomArxiu("PDR general", doc);
+    pdf.setProperties({ title: nom });
+    try { pdf.save(netNom(nom) + ".pdf"); H.toast("PDF descarregat") } catch (x) { H.toast("No s'ha pogut desar el PDF") }
   }
   function excel() {
     const e = S(), A = c => "FF" + String(c || "#ffffff").replace("#", "").toUpperCase();
@@ -200,7 +230,7 @@ window.PGEN = (() => {
     if (k === "estdef") { await H.put({ id: "ajust:plagen", estil: S() }, 1); defecte = S(); H.toast("Els plans generals nous sortiran amb aquest estil"); return refresca() }
     if (k === "estorig") { g.estil = { ...EST }; save(); return refresca() }
     if (k === "estdesa") { g.estil = { ...EST, ...defecte }; save(); return refresca() }
-    if (k === "pdf") return R.pdf(pdfHTML(), false);
+    if (k === "pdf") return pdfGen();
     if (k === "xls") return excel();
     if (k === "esc") { j.files.push({ id: uid(), t: "e", hora: "", cap: "", plans: "", nums: "", pers: "" }); save(); refresca(); el.querySelectorAll(`[data-gd="${b.dataset.gd}"][data-gf="hora"]`).forEach((x, i, a) => i === a.length - 1 && x.focus()) }
     if (k === "franja") { j.files.push({ id: uid(), t: "b", hora: "", text: "TRASLLAT." }); save(); refresca(); el.querySelectorAll(`[data-gd="${b.dataset.gd}"][data-gf="hora"]`).forEach((x, i, a) => i === a.length - 1 && x.focus()) }

@@ -10,7 +10,7 @@ window.CIT = (() => {
   const T = {
     horaris: [["nom", "Què", 2], ["hora", "Hora", 1]],
     locs: [["nom", "Set / localització", 2], ["adreca", "Adreça", 3], ["notes", "Aparcament, accés, notes", 3], ["hospital", "Hospital més proper", 3]],
-    pla: [["hora", "Hora", 1], ["pla", "Pla", 1], ["esc", "Esc.", 1], ["desc", "Descripció", 4], ["pers", "Personatges", 2], ["notes", "Notes", 2]],
+    pla: [["hora", "Hora", 1], ["esc", "Esc.", 1], ["pla", "Pla", 1], ["desc", "Descripció", 4], ["pers", "Personatges", 2], ["notes", "Notes", 2]],
     rep: [["pers", "Personatge", 2], ["actor", "Actor / actriu", 2], ["recollida", "Recollida", 1], ["maq", "Maquillatge", 1], ["apunt", "A punt", 1], ["tel", "Telèfon", 2], ["email", "Email", 2]],
     equip: [["rol", "Rol", 2], ["nom", "Nom", 2], ["call", "Citació", 1], ["tel", "Telèfon", 2], ["email", "Email", 2]]
   };
@@ -85,6 +85,50 @@ window.CIT = (() => {
       ${c.notes ? `<h3 style="font-size:13px;margin:16px 0 6px;text-transform:uppercase;letter-spacing:.06em">Notes</h3><div style="font-size:12px">${E(c.notes).replace(/\n/g, "<br>")}</div>` : ""}
       ${c.emergencia ? `<div style="font-size:12px;margin-top:14px;padding:8px;border:1px solid #ff3b30;border-radius:6px;box-sizing:border-box">${E(c.emergencia).replace(/\n/g, "<br>")}</div>` : ""}</div>`;
   }
+  // PDF descarregat directament (jsPDF): sense capçaleres del navegador, amb enllaços a Maps a les adreces
+  async function pdf() {
+    H.toast("Preparant el PDF…");
+    let L; try { L = await R.pdfLib() } catch (e) { return H.toast("No s'ha pogut carregar el generador de PDF") }
+    const { JS, pt, rgb, netNom } = L, doc = new JS({ unit: "mm", format: "a4", compress: true }), M = 12, W = doc.internal.pageSize.getWidth(), Hh = doc.internal.pageSize.getHeight(), AW = W - 2 * M;
+    let y = M;
+    const txt = (t, x, yy, o = {}) => { doc.setFont("helvetica", o.st || "normal"); doc.setFontSize(o.mida || 9); doc.setTextColor(...(rgb(o.c || "#000000"))); doc.text(pt(t), x, yy, o.al ? { align: o.al } : undefined) };
+    const salt = h => { if (y + h > Hh - M) { doc.addPage(); y = M } };
+    // capçalera
+    txt("FULL DE CITACIÓ", M, y + 3, { mida: 7.5, c: "#6e6e73" });
+    if (c.data) txt(H.fecha(c.data, true), W - M, y + 6, { mida: 14, st: "bold", al: "right" });
+    txt("Jornada " + (c.jornada || ""), W - M, y + 11, { mida: 9, al: "right" });
+    doc.setFont("helvetica", "bold"); doc.setFontSize(18); const tl = doc.splitTextToSize(pt(c.titol || ""), AW - 70); doc.setTextColor(0); doc.text(tl, M, y + 10); y += 10 + (tl.length - 1) * 7.5;
+    const cap = [["Direcció", c.direccio], ["Ajudant de direcció", c.ad], ["Producció", c.produccio]].filter(x => x[1]).map(([l, v]) => l + ": " + v).join("   ·   ");
+    if (cap) { doc.setFont("helvetica", "normal"); doc.setFontSize(9); const cl = doc.splitTextToSize(pt(cap), AW - 70); doc.text(cl, M, y + 5); y += 5 + (cl.length - 1) * 4 }
+    y += 6;
+    const h3 = t => { salt(12); txt(t.toUpperCase(), M, y + 4, { mida: 9.5, st: "bold" }); y += 6 };
+    const bloc = t => { doc.setFont("helvetica", "normal"); doc.setFontSize(9); const ls = doc.splitTextToSize(pt(t), AW); ls.forEach(l => { salt(4.4); doc.setTextColor(0); doc.text(l, M, y + 3.4); y += 4.2 }); y += 3 };
+    const taula = (k, cols) => {
+      if (!(c[k] || []).length) return; h3(TIT[k]);
+      const tot = T[k].reduce((a, x) => a + (x[2] || 1), 0);
+      doc.autoTable({
+        startY: y, margin: { left: M, right: M, top: M, bottom: M }, tableWidth: AW, theme: "grid", showHead: cols ? "everyPage" : "never", rowPageBreak: "avoid",
+        styles: { font: "helvetica", fontSize: 8.5, cellPadding: 1.6, lineColor: [209, 209, 214], lineWidth: .2, textColor: [0, 0, 0], valign: "top" },
+        headStyles: { fillColor: [242, 242, 247], fontSize: 6, fontStyle: "bold", textColor: [0, 0, 0], cellPadding: { top: 1.6, bottom: 1.6, left: 1, right: .6 } },
+        columnStyles: Object.fromEntries(T[k].map((x, i) => [i, { cellWidth: AW * (x[2] || 1) / tot }])),
+        head: cols ? [T[k].map(([, l]) => pt(l).toUpperCase())] : undefined,
+        body: c[k].map(r => T[k].map(([f]) => ({ content: pt((r[f] || "") + (f === "adreca" && r.adreca ? "\nMapa" : "")), styles: r.banda ? { fillColor: [242, 242, 247], fontStyle: "bold" } : {} }))),
+        didDrawCell: d => { if (d.section !== "body") return; const f = T[k][d.column.index][0], r = c[k][d.row.index]; if (f === "adreca" && r && r.adreca) doc.link(d.cell.x, d.cell.y, d.cell.width, d.cell.height, { url: "https://maps.google.com/?q=" + encodeURIComponent(r.adreca) }) }
+      });
+      y = doc.lastAutoTable.finalY + 6;
+    };
+    taula("horaris"); taula("locs", 1);
+    if (c.temps && c.temps.text) { h3("Temps" + (c.temps.lloc ? " · " + c.temps.lloc : "")); bloc(c.temps.text) }
+    taula("pla", 1); taula("rep", 1); taula("equip", 1);
+    if (c.notes) { h3("Notes"); bloc(c.notes) }
+    if (c.emergencia) {
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9); const ls = doc.splitTextToSize(pt(c.emergencia), AW - 6), h = ls.length * 4.2 + 4; salt(h + 2);
+      doc.setDrawColor(255, 59, 48); doc.setLineWidth(.35); doc.roundedRect(M, y, AW, h, 1.5, 1.5); doc.setTextColor(0); doc.text(ls, M + 3, y + 5);
+    }
+    const t = c.titol || "";
+    doc.setProperties({ title: "Citació - " + t });
+    try { doc.save(netNom("Citació - " + t + (c.jornada ? " - J" + String(c.jornada).split(" ")[0] : "")) + ".pdf"); H.toast("PDF descarregat") } catch (e) { H.toast("No s'ha pogut desar el PDF") }
+  }
   const assumpte = () => `Citació · ${c.titol || "rodatge"} · jornada ${c.jornada}${c.data ? " · " + H.fecha(c.data) : ""}`;
   const destinataris = () => [...new Set([...(c.equip || []), ...(c.rep || [])].map(r => String(r.email || "").trim().toLowerCase()).filter(x => /@/.test(x)))];
   async function enviar() {
@@ -153,7 +197,7 @@ window.CIT = (() => {
     if (k === "refa" && await H.confirma(`Refer «${TIT[b.dataset.t]}» a partir del pla? Es perdran els canvis fets a mà en aquesta taula.`)) { desDelPla([b.dataset.t]); save(); pinta() }
     if (k === "reset" && await H.confirma("Refer tota la citació a partir del pla? Es perdran tots els canvis fets a mà.")) { await nova(); save(); pinta() }
     if (k === "temps") temps();
-    if (k === "pdf") R.pdf(`<div class="pz czp">${full(0)}</div>`, false);
+    if (k === "pdf") return pdf();
     if (k === "envia") enviar();
   });
   document.getElementById("hsh").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b || !c || !document.getElementById("ce-m")) return; if (b.dataset.c === "env") fesEnvia(); if (b.dataset.c === "prog") { const v = document.getElementById("ce-q").value; if (!v) return H.toast("Tria el dia i l'hora"); fesEnvia(v) } });
