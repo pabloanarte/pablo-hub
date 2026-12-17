@@ -24,11 +24,13 @@
   const minTot = l => l.reduce((a, p) => a + (+p.dur || 0), 0);
 
   // ---------- lista de guiones ----------
-  let ver = 0;
-  async function lista() {
+  let ver = 0, sol = null; // sol = id del GT obert directament perquè és l'únic del projecte
+  async function lista(totes) {
     doc = null; const v = ++ver;
     const [gs0, ps] = await Promise.all([H.col("gt"), H.col("proyecto")]); const gs = gs0.filter(H.dePj);
     if (v !== ver) return;
+    // dins un projecte amb un sol guió tècnic: s'obre directament (la llista surt amb «+ Un altre»)
+    if (!totes && H.pj() && H.pj() !== "-" && gs.length === 1) { sol = gs[0].id; return abrir(sol) }
     const pn = id => (ps.find(x => x.id === id) || {}).titulo || "";
     el.innerHTML = `<div class="bar"><span style="flex:1"></span><button class="b2" data-k="importar">Importar PDF, Excel o Google Sheets</button><button class="b" data-k="nuevo">+ Guió tècnic</button></div><div class="hl">` +
       (gs.length ? gs.slice().sort((a, b) => (b.mod || 0) - (a.mod || 0)).map(g => { const pl = g.escenas.flatMap(e => e.planos); return `<div class="r" data-k="abre" data-id="${g.id}"><i class="dot" style="background:#3b4a5a"></i><div class="g"><b>${E(g.titulo || "Sense títol")}</b><small>${E([pn(g.proyecto), g.escenas.length + (g.escenas.length === 1 ? " escena" : " escenes"), pl.length + (pl.length === 1 ? " pla" : " plans"), minTot(pl) ? Math.round(minTot(pl) / 6) / 10 + " h de rodatge" : ""].filter(Boolean).join(" · "))}</small></div></div>` }).join("")
@@ -84,7 +86,7 @@
     const cs = vis(), sets = [...new Set(doc.escenas.map(e => e.lugar).concat(planos().map(p => p.set)).filter(Boolean))];
     H.col("proyecto").then(ps => { const s = el.querySelector("#gt-proy"); if (s) s.innerHTML = `<option value="">Sense projecte</option>` + ps.filter(p => H.meu(p) || p.id === doc.proyecto).map(p => `<option value="${p.id}" ${p.id === doc.proyecto ? "selected" : ""}>${E(p.titulo || "")}</option>`).join("") });
     const pl = planos();
-    el.innerHTML = `<div class="bar tb"><button class="b2" data-k="volver">← Guions</button><input class="tt" data-d="titulo" value="${E(doc.titulo || "")}" placeholder="Títol del guió" style="max-width:320px;font-weight:700">
+    el.innerHTML = `<div class="bar tb"><button class="b2" data-k="volver"${sol === doc.id && doc.proyecto === H.pj() ? ` title="Importar o crear un altre guió tècnic">+ Un altre` : `>← Guions`}</button><input class="tt" data-d="titulo" value="${E(doc.titulo || "")}" placeholder="Títol del guió" style="max-width:320px;font-weight:700">
       <select id="gt-proy" data-d="proyecto" style="width:auto"></select><input data-d="version" value="${E(doc.version || "")}" placeholder="Versió" style="width:110px"><span style="flex:1"></span>${R.fullBtn()}
       </div>${doc.font ? `<p class="em" style="margin:-4px 0 8px">Importat de ${doc.font.id ? `<a href="#" data-k="fontv">«${E(doc.font.nombre || "arxiu")}»</a>` : doc.font.url ? `<a href="${E(doc.font.url)}" target="_blank" rel="noopener">Google Sheets ↗</a>` : "un arxiu"}${doc.font.data ? " · " + H.fecha(doc.font.data) : ""}</p>` : ""}
       <div class="bar tb"><button class="b2" data-k="pegar">Enganxar des de Sheets</button><button class="b2" data-k="nova" title="Torna a importar el GT des d'una versió nova (PDF, Excel o Sheets) i manté localitzacions, fets i vincles amb el pla">${doc.font ? "Actualitzar amb una versió nova" : "Importar una versió nova"}</button><button class="b2" data-k="cols">Columnes</button><button class="b2" data-k="renum">Renumerar</button><span style="flex:1"></span>
@@ -144,7 +146,7 @@
     if (!doc) return;
     if (k === "gtnous" || k === "gtcap" || k === "gtrevisat") return aplicaAvis(k);
     if (k === "gtvincula") return vincula();
-    if (k === "volver") { R.full(false); return lista() }
+    if (k === "volver") { R.full(false); return lista(1) }
     if (k === "full") return R.full();
     if (k === "colors") return R.colorsPanell();
     if (k === "addp") { doc.escenas[ei].planos.push(nuevoPlano(doc.escenas[ei])); save(); pintar(); const t = el.querySelectorAll(`tr.pr[data-e="${ei}"] textarea`); t.length && t[t.length - (vis().length - 2)]?.focus() }

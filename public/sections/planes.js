@@ -83,10 +83,13 @@
 
   // ---------- lista ----------
   let ver = 0;
-  async function lista() {
+  let sol = null; // id del pla obert directament perquè és l'únic del projecte
+  async function lista(totes) {
     doc = null; const v = ++ver;
     const ls = (await H.col("pdr")).filter(H.dePj);
     if (v !== ver) return;
+    // dins un projecte amb un sol pla de rodatge: s'obre directament (la llista surt amb «+ Un altre»)
+    if (!totes && H.pj() && H.pj() !== "-" && ls.length === 1) { sol = ls[0].id; return abrir(sol) }
     el.innerHTML = `<div class="bar"><span style="flex:1"></span><button class="b2" data-k="importar">Importar PDF, Excel o Google Sheets</button><button class="b2" data-k="vacio">+ Pla buit</button><button class="b" data-k="desdegt">+ Crear des d'un guió tècnic</button></div><div class="hl">` +
       (ls.length ? ls.slice().sort((a, b) => (b.dias[0]?.fecha || "").localeCompare(a.dias[0]?.fecha || "")).map(p => { const pl = p.dias.flatMap(d => d.filas.filter(f => f.tipo === "plano")); return `<div class="r" data-k="abre" data-id="${p.id}"><i class="dot" style="background:${BANDA.set}"></i><div class="g"><b>${E(p.titulo || "Sense títol")}</b><small>${E([p.dias.length + (p.dias.length > 1 ? " jornades" : " jornada"), p.dias[0]?.fecha && H.fecha(p.dias[0].fecha), pl.length + (pl.length === 1 ? " pla" : " plans"), pl.filter(f => f.rodado).length + (pl.filter(f => f.rodado).length === 1 ? " rodat" : " rodats")].filter(Boolean).join(" · "))}</small></div></div>` }).join("")
         : `<p class="em">Encara no hi ha plans de rodatge. Crea'l des d'un guió tècnic i s'ordena sol.</p>`) + `</div>`;
@@ -104,7 +107,7 @@
     if (!GTS.length && doc && doc.gt) H.col("gt").then(l => { if (l.length && !GTS.length && doc) { GTS = l; pintar() } }).catch(() => { });
     const d = D(), hs = horas(d), bl = bloques(d, hs), pl = d.filas.filter(f => f.tipo === "plano"), CS = cols();
     const fin = hs.length ? hs.at(-1).fin : aMin(d.ready);
-    el.innerHTML = `<div class="bar tb"><button class="b2" data-k="volver">← Plans de rodatge</button><input data-d="titulo" value="${E(doc.titulo || "")}" placeholder="Títol" style="max-width:300px;font-weight:700"><input data-d="ad" value="${E(doc.ad || "")}" placeholder="AD i telèfon" style="max-width:240px"><label class="hj" title="Hores de rodatge per jornada: el resum es posa en vermell si una jornada en passa"><input data-d="horas" type="number" min="1" step="0.5" value="${E(doc.horas || "")}" placeholder="10" style="width:72px">h per jornada</label><span style="flex:1"></span>${R.fullBtn()}</div>
+    el.innerHTML = `<div class="bar tb"><button class="b2" data-k="volver"${sol === doc.id && doc.proyecto === H.pj() ? ` title="Importar o crear un altre pla de rodatge">+ Un altre` : `>← Plans de rodatge`}</button><input data-d="titulo" value="${E(doc.titulo || "")}" placeholder="Títol" style="max-width:300px;font-weight:700"><input data-d="ad" value="${E(doc.ad || "")}" placeholder="AD i telèfon" style="max-width:240px"><label class="hj" title="Hores de rodatge per jornada: el resum es posa en vermell si una jornada en passa"><input data-d="horas" type="number" min="1" step="0.5" value="${E(doc.horas || "")}" placeholder="10" style="width:72px">h per jornada</label><span style="flex:1"></span>${R.fullBtn()}</div>
       ${doc.font ? `<p class="em" style="margin:-4px 0 8px">Importat de ${doc.font.id ? `<a href="#" data-k="fontv">«${E(doc.font.nombre || "arxiu")}»</a>` : doc.font.url ? `<a href="${E(doc.font.url)}" target="_blank" rel="noopener">Google Sheets ↗</a>` : "un arxiu"}${doc.font.data ? " · " + H.fecha(doc.font.data) : ""}</p>` : ""}
       <div class="bar tb"><button class="b" data-k="cit">Full de citació</button><button class="b2" data-k="gral">Pla general</button>${doc.gt ? `<button class="b2" data-k="regen">Regenerar des del guió</button>` : `<button class="b2" data-k="nova">${doc.font ? "Actualitzar amb una versió nova" : "Importar una versió nova"}</button>`}<span style="flex:1"></span><button class="b2" data-k="colors">Colors</button>${R.selLang()}<button class="b2" data-k="pdf">PDF</button><button class="b2" data-k="xls">Excel</button></div>
       <div class="tabs">${doc.dias.map((x, i) => { const n = x.filas.filter(f => f.tipo === "plano").length; return `<button class="t ${i === dia ? "on" : ""}" data-k="dia" data-i="${i}">Jornada ${i + 1}<small>${x.fecha ? " " + H.fecha(x.fecha) : ""}</small><small class="n">${n} ${n === 1 ? "pla" : "plans"}${x.lugar ? " · " + E(x.lugar.split(",")[0]) : ""}</small></button>` }).join("")}<button class="t" data-k="adddia">+ Jornada</button></div>
@@ -181,7 +184,7 @@
     if (k === "full") return R.full();
     if (k === "colors") return R.colorsPanell();
     if (k === "dunit") { doc.durU = doc.durU === "seg" ? "" : "seg"; save(); return refresca() }
-    if (k === "volver") { R.full(false); return lista() }
+    if (k === "volver") { R.full(false); return lista(1) }
     if (k === "dia") { dia = i; pintar() }
     if (k === "adddia") { const u = doc.dias.at(-1); doc.dias.push({ id: uid(), fecha: u.fecha ? H.addDays(u.fecha, 1) : "", ready: u.ready, calls: u.calls, lugar: u.lugar, filas: [{ id: uid(), tipo: "set", texto: "" }, { id: uid(), tipo: "wrap", texto: "WRAP" }] }); dia = doc.dias.length - 1; save(); pintar() }
     if (k === "deldia" && await H.confirma("Esborrar tota aquesta jornada?")) { doc.dias.splice(dia, 1); dia = Math.max(0, dia - 1); save(); pintar() }

@@ -2,7 +2,7 @@
 // Tot és editable. Des d'aquí es pot crear el guió tècnic i veure el resum per set i per personatge (per al pressupost i el pla).
 (() => {
   const { E } = H, el = document.getElementById("s-desglossament");
-  let doc = null, vista = "esc", ver = 0;
+  let doc = null, vista = "esc", ver = 0, sol = null; // sol = id del desglossament obert directament perquè és l'únic del projecte
   const save = () => H.put(doc);
   const CAMPS = [["num", "Esc.", 5], ["intext", "INT/EXT", 7], ["set", "Set", 16], ["moment", "Moment", 8], ["pag", "Pàg.", 6], ["pers", "Personatges", 18], ["atrezzo", "Atrezzo", 12], ["vestuari", "Vestuari / maquillatge", 12], ["notes", "Notes (FX, vehicles, animals…)", 16]];
   const vuitens = n => { if (!n) return "0"; const e = Math.max(1, Math.round(n * 8)), p = Math.floor(e / 8), r = e % 8; return (p ? p + (r ? " " : "") : "") + (r ? r + "/8" : "") };
@@ -117,7 +117,9 @@
   // ---------- llista ----------
   async function lista(auto) {
     const v = ++ver, [ds0, ps] = await Promise.all([H.col("desg"), H.col("proyecto")]); if (v !== ver) return; const ds = ds0.filter(H.dePj); doc = null;
-    const pj = ps.find(x => x.id === H.pj()); if (auto && pj && pj.desg && ds.some(x => x.id === pj.desg)) return obre(pj.desg);
+    const pj = ps.find(x => x.id === H.pj()); sol = null; if (auto && pj && pj.desg && ds.some(x => x.id === pj.desg)) { if (ds.length === 1) sol = pj.desg; return obre(pj.desg) }
+    // dins un projecte amb un sol desglossament: s'obre directament (la llista surt amb «+ Un altre»)
+    if (auto && pj && ds.length === 1) { sol = ds[0].id; return obre(sol) }
     // dins un projecte: els guions ja pujats (Resum o Desenvolupament) es poden desglossar directament
     const enPj = pj && H.pj() !== "-", dev = enPj ? (await H.col("dev")).find(x => x.id === "dev:" + pj.id.split(":")[1]) : null; if (v !== ver) return;
     const gs = ((dev && dev.versions) || []).filter(x => x.tipus === "Guió" && x.arxiu).sort((a, b) => (b.data || "").localeCompare(a.data || "") || String(b.versio || "").localeCompare(String(a.versio || ""), undefined, { numeric: true }));
@@ -136,7 +138,7 @@
   }
   async function pinta() {
     const ps = (await H.col("proyecto")).filter(p => H.meu(p) || p.id === doc.proyecto), tot = doc.escenes.reduce((a, e) => a + aNum(e.pag), 0);
-    el.innerHTML = `<div class="bar tb"><button class="b2" data-k="torna">← Desglossaments</button><input data-d="titulo" value="${E(doc.titulo || "")}" placeholder="Títol" style="max-width:320px;font-weight:700"><select data-d="proyecto" style="width:auto"><option value="">Sense projecte</option>${ps.map(p => `<option value="${p.id}" ${p.id === doc.proyecto ? "selected" : ""}>${E(p.titulo || "")}</option>`).join("")}</select><span style="flex:1"></span><button class="b2" data-k="pdfx">PDF</button><button class="b" data-k="gt">Crear el guió tècnic</button></div>
+    el.innerHTML = `<div class="bar tb"><button class="b2" data-k="torna"${sol === doc.id && doc.proyecto === H.pj() ? ` title="Pujar o desglossar una altra versió del guió">+ Un altre` : `>← Desglossaments`}</button><input data-d="titulo" value="${E(doc.titulo || "")}" placeholder="Títol" style="max-width:320px;font-weight:700"><select data-d="proyecto" style="width:auto"><option value="">Sense projecte</option>${ps.map(p => `<option value="${p.id}" ${p.id === doc.proyecto ? "selected" : ""}>${E(p.titulo || "")}</option>`).join("")}</select><span style="flex:1"></span><button class="b2" data-k="pdfx">PDF</button><button class="b" data-k="gt">Crear el guió tècnic</button></div>
       <div class="kpi" style="grid-template-columns:repeat(4,1fr);margin:6px 0 14px"><div><b>${doc.escenes.length}</b><small>Escenes</small></div><div><b>${vuitens(tot)}</b><small>Pàgines</small></div><div><b>${new Set(doc.escenes.map(e => e.set)).size}</b><small>Sets</small></div><div><b>${resum("pers").length}</b><small>Personatges</small></div></div>
       <div class="seg" style="margin-bottom:12px">${[["esc", "Escenes"], ["set", "Per set"], ["pers", "Per personatge"]].map(([k, l]) => `<button class="t ${vista === k ? "on" : ""}" data-k="vis" data-v="${k}">${l}</button>`).join("")}</div>
       ${vista === "esc" ? `<p class="em" style="margin:0 0 8px">Revisa-ho: la lectura del PDF és automàtica i els noms de personatge o les pàgines poden necessitar algun retoc. Les pàgines van en vuitens (1 4/8 = pàgina i mitja).</p>
