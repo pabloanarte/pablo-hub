@@ -345,6 +345,36 @@ button.x{border:0;background:none;font-size:18px;color:var(--mut);cursor:pointer
 #s-ajustos .cfgc .fxr.obj:last-child,#s-ajustos .cfgc .fxr.obj:has(+[hidden]:last-child){box-shadow:none}
 #s-ajustos .cfgc .fxsw{width:38px;height:22px;border-radius:11px}#s-ajustos .cfgc .fxsw::after{width:18px;height:18px}#s-ajustos .cfgc .fxtot input:checked+.fxsw::after{transform:translateX(16px)}
 @media(min-width:761px){body:has(#s-ajustos:not([hidden])) .head{display:none}}
+/* Configuració més gran a l'ordinador (17 des. 2026): abans es veia petita i apretada (lletra de 13 px, files de 30 px).
+   Ara mides com els Ajustos del Mac a pantalla gran: més amplada (sense ocupar tota la pantalla), lletra de 15 px i aire. */
+@media(min-width:761px){
+ .cfgw{grid-template-columns:300px minmax(0,1fr);gap:36px;max-width:1240px;padding-top:6px}
+ .cfgn{top:84px;padding:14px 12px 16px;border-radius:20px}
+ .cfgs{margin:0 0 14px}
+ .cfgs svg{left:12px;width:15px;height:15px;margin-top:-7.5px}
+ #s-ajustos .cfgq{height:36px;padding:0 12px 0 34px;border-radius:10px;font-size:14px}
+ .cfgg{gap:2px}.cfgg+.cfgg{margin-top:18px;padding-top:16px;box-shadow:inset 0 .5px 0 var(--sep)}
+ .cfgi{gap:12px;min-height:40px;padding:6px 10px;border-radius:10px}
+ .cfgi .cfgic{--s:26px;border-radius:7px}.cfgi .cfgic svg{width:62%;height:62%;stroke-width:2}
+ .cfgtx b{font-size:14.5px;letter-spacing:-.01em}
+ .cfgst{width:8px;height:8px}
+ .cfgi.on .cfgic{box-shadow:0 0 0 1.5px rgba(255,255,255,.6)}
+ .cfgbar{min-height:44px;margin:0 0 18px;gap:14px}
+ .cfgarr button{width:34px;height:32px}
+ .cfgtit{font-size:20px;letter-spacing:-.02em}
+ .cfgh,.cfgc{border-radius:18px}
+ .cfgh{padding:36px 32px 30px;margin:0 0 20px}
+ .cfgh .cfgic.gran{--s:76px;border-radius:18px}
+ #s-ajustos .cfgh h2{margin-top:16px;font-size:26px;letter-spacing:-.025em}
+ .cfgh small{margin-top:6px;font-size:14.5px;max-width:60ch}
+ .cfgc{padding:28px 34px 32px;font-size:15px;line-height:1.55}
+ .cfgc p{margin:0 0 16px;max-width:75ch}
+ #s-ajustos .cfgc .b,#s-ajustos .cfgc button.t{min-height:38px;padding-left:18px;padding-right:18px;font-size:14.5px}
+ #s-ajustos .cfgc input:not([type=checkbox]):not([type=radio]),#s-ajustos .cfgc select,#s-ajustos .cfgc textarea{font-size:15px}
+ #s-ajustos .cfgc input:not([type=checkbox]):not([type=radio]):not([type=range]),#s-ajustos .cfgc select{min-height:38px}
+ #s-ajustos .cfgc .fxr.obj{min-height:52px;font-size:15px}
+ #s-ajustos .cfgc .fxsw{width:44px;height:26px;border-radius:13px}#s-ajustos .cfgc .fxsw::after{width:22px;height:22px}#s-ajustos .cfgc .fxtot input:checked+.fxsw::after{transform:translateX(18px)}
+}
 @media(max-width:760px){
  body:has(#s-ajustos:not([hidden])) .head p{display:none}
  body:has(#s-ajustos:not([hidden])) .head h1{font-size:34px;letter-spacing:-.025em}
