@@ -244,7 +244,7 @@
       <p class="em" style="margin-top:0">Desmarca el que no facis servir i desapareixerà del menú i de la barra del mòbil. No s'esborra res: ho pots tornar a activar quan vulguis i la cerca global continua trobant-ho. Es guarda per a tots els aparells.</p>
       ${grups}
       <h2 style="margin-top:22px">Guió i pla</h2>${GUIO.map(t => sw(t[0], t[1], 1)).join("")}
-      <h2 style="margin-top:22px">Pestanyes dels projectes</h2>${PTABS.filter(t => t[0] !== "resum").map(t => sw("p:" + t[0], t[1], 1)).join("")}
+      <h2 style="margin-top:22px">Pestanyes dels projectes</h2>${PTABS.filter(t => t[0] !== "resum").map(t => sw("p:" + t[0], t[0] === "pla" ? "Pla de rodatge (projectes com a equip)" : t[1], 1)).join("")}
     </div>`;
   }
   async function extra(cor) {

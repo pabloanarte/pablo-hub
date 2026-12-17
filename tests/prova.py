@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 B = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8788"
 PW = sys.argv[2] if len(sys.argv) > 2 else "prueba"
 IGNORA = ("Failed to load resource", "net::ERR", "favicon")
-PROJ = [("proyecto:prova-llarg", "Llarg"), ("proyecto:prova-curt", "Curt"), ("proyecto:prova-vc", "Videoclip"), ("proyecto:prova-pub", "Publicitat")]
+PROJ = [("proyecto:prova-llarg", "Llarg"), ("proyecto:prova-curt", "Curt"), ("proyecto:prova-vc", "Videoclip"), ("proyecto:prova-pub", "Publicitat"), ("proyecto:prova-equip", "Curt")]
 
 def prova(p, nom, vp, mobil):
     ctx = p.chromium.launch().new_context(viewport=vp, is_mobile=mobil, has_touch=mobil, service_workers="block")
@@ -24,7 +24,7 @@ def prova(p, nom, vp, mobil):
     pg.wait_for_function("window.HUB && window.H && document.querySelectorAll('script[src^=\"sections/\"]').length > 25", timeout=30000)
     pg.wait_for_timeout(2500)
     # dades de prova (només al hub local)
-    pg.evaluate("""async P => { for (const [id, cat] of P) await H.put({ id, titulo: 'Prova ' + cat, categoria: cat, estado: cat === 'Llarg' ? 'Desenvolupament' : 'Preproducció', rol: ['Direcció'] }, 1) }""", PROJ)
+    pg.evaluate("""async P => { for (const [id, cat] of P) await H.put({ id, titulo: 'Prova ' + cat, categoria: cat, estado: cat === 'Llarg' ? 'Desenvolupament' : 'Preproducció', rol: id.includes('equip') ? ['Ajudant de direcció'] : ['Direcció'] }, 1) }""", PROJ)
     secs = pg.evaluate("[...document.querySelectorAll('.w > section')].map(s => s.id.slice(2))")
     for s in secs:
         if s in ("projecte", "factura"): continue

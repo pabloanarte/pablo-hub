@@ -75,11 +75,14 @@ const GRUPS = [
 ];
 // Dins d'un projecte: pestanyes amb només el que és d'aquell projecte
 // (Preproducció i Postproducció ja no hi són: les dates van al calendari del Resum; els passos tenen pestanya pròpia)
-const PTABS = [["resum","Resum"],["notes","Notes"],["passos","Passos"],["desenvolupament","Desenvolupament"],["labs","Laboratoris i residències"],["referencies","Referències"],["decks","Dossiers"],["trt","Treatment"],["localitzacions","Localitzacions"],["recce","Recce"],["guio","Guió i pla"],["pressupost","Pressupost"],["festivales","Festivals"],["equip","Equip"],["presskit","Presskit"],["fweb","Web"],["arxius","Arxius"]];
+const PTABS = [["resum","Resum"],["notes","Notes"],["passos","Passos"],["desenvolupament","Desenvolupament"],["labs","Laboratoris i residències"],["referencies","Referències"],["decks","Dossiers"],["trt","Treatment"],["localitzacions","Localitzacions"],["recce","Recce"],["guio","Guió i pla"],["pla","Pla de rodatge"],["pressupost","Pressupost"],["festivales","Festivals"],["equip","Equip"],["presskit","Presskit"],["fweb","Web"],["arxius","Arxius"]];
+// Projectes on Pablo és només equip (ajudant de direcció, script: no H.meu; 17 des. 2026): sense Treatment ni Pressupost, i el pla de rodatge
+// té pestanya pròpia «Pla de rodatge» al costat de «Guió i pla» (que ja no el porta). Els altres projectes no tenen la pestanya «pla».
+const esEquip = p => !!p && !!window.H && !H.meu(p);
 // pestanyes que es veuen al projecte p (P = "-" és «Sense projecte»). Videoclips: sense Desenvolupament ni Festivals, i «Dossier».
 // Videoclips i publicitat: Treatment (trt.js). Llargs i curts: Presskit. Només llargs: Laboratoris i residències; els llargs no tenen Passos ni Notes (4 des. 2026). Tots: Web (fitxa per a pabloanarte.com) i Notes (des del 2 des. 2026, en lloc del Briefing; als llargs, vegeu sota).
-const ptabsDe = (p, P) => { const vc = !!(window.BRIEF && BRIEF.es(p)), fic = !!p && ["Llarg", "Curt"].includes(p.categoria);
- return PTABS.filter(t => !vc || !["desenvolupament", "festivales"].includes(t[0])).filter(t => t[0] !== "presskit" || fic).filter(t => t[0] !== "labs" || (!!p && p.categoria === "Llarg")).filter(t => t[0] !== "trt" || !!(window.TRT && TRT.es(p))).filter(t => !(p && p.categoria === "Llarg" && ["passos", "notes"].includes(t[0])))
+const ptabsDe = (p, P) => { const vc = !!(window.BRIEF && BRIEF.es(p)), fic = !!p && ["Llarg", "Curt"].includes(p.categoria), eq = esEquip(p);
+ return PTABS.filter(t => eq ? !["trt", "pressupost"].includes(t[0]) : t[0] !== "pla").filter(t => !vc || !["desenvolupament", "festivales"].includes(t[0])).filter(t => t[0] !== "presskit" || fic).filter(t => t[0] !== "labs" || (!!p && p.categoria === "Llarg")).filter(t => t[0] !== "trt" || !!(window.TRT && TRT.es(p))).filter(t => !(p && p.categoria === "Llarg" && ["passos", "notes"].includes(t[0])))
   .filter(t => P !== "-" || !["resum", "notes", "passos", "equip", "arxius", "desenvolupament", "labs", "pressupost", "recce", "localitzacions", "referencies", "presskit", "fweb", "trt"].includes(t[0]))
   .map(t => vc && t[0] === "decks" ? ["decks", "Dossier"] : t)
   .filter((t, i, l) => t[0] === "resum" || !amagat("p:" + t[0]) || l.every(x => amagat("p:" + x[0]))) };
@@ -114,10 +117,11 @@ async function pintaSub() {
   PNOM = P === "-" ? "Sense projecte" : (p && p.titulo) || "Sense títol";
   document.getElementById("stitle").textContent = PNOM;
   document.getElementById("sdesc").textContent = p ? [p.categoria, H.rols(p).join(", "), p.estado].filter(Boolean).join(" · ") : "Documents que no són de cap projecte";
-  const tabs = ptabsDe(p, P);
+  const tabs = ptabsDe(p, P), eq = tabs.some(t => t[0] === "pla");
+  if ((PT === "guio" || PT === "pla") && GUIO.some(t => t[0] === ACT)) PT = eq && ACT === "planes" ? "pla" : "guio"; // el pla obert des del GT (o a l'inrevés) marca la pestanya bona
   if (!tabs.some(t => t[0] === PT)) { PT = P === "-" ? tabs[0][0] : "resum"; return show(SEC_PT[PT] || PT, { dins: true }) } // pestanya que aquest projecte ja no té
   sub.innerHTML = `<div class="ls" style="margin-bottom:12px"><button class="b2" data-go="tanca">← Projectes</button></div><div class="tabs ptabs">${tabs.map(t => `<button class="t ${PT === t[0] ? "on" : ""}" data-pt="${t[0]}">${t[1]}</button>`).join("")}</div>` +
-   (PT === "guio" ? `<div class="seg" style="margin:0 0 14px">${GUIO.filter(t => !amagat(t[0]) || ACT === t[0]).map(t => `<button class="t ${ACT === t[0] ? "on" : ""}" data-sec="${t[0]}">${t[1]}</button>`).join("")}</div>` : "");
+   (PT === "guio" ? `<div class="seg" style="margin:0 0 14px">${GUIO.filter(t => !(eq && t[0] === "planes")).filter(t => !amagat(t[0]) || ACT === t[0]).map(t => `<button class="t ${ACT === t[0] ? "on" : ""}" data-sec="${t[0]}">${t[1]}</button>`).join("")}</div>` : "");
   sub.hidden = false;
   // si la barra no hi cap (mòbil): es veu la pestanya triada i la fila comença just a l'inici d'una pestanya (cap queda tallada a l'esquerra)
   { const on = sub.querySelector(".ptabs .on"), t = on && on.parentElement; if (on && t.scrollWidth > t.clientWidth + 1) { const x0 = t.getBoundingClientRect().left - t.scrollLeft, st = [...t.children].map(b => b.getBoundingClientRect().left - x0), dr = on.getBoundingClientRect().right - x0 + 30; t.scrollLeft = st.find(s => s + t.clientWidth >= dr && s <= on.getBoundingClientRect().left - x0) ?? (on.getBoundingClientRect().left - x0) } }
@@ -163,7 +167,7 @@ function show(id, o) {
  if (SFALL.has(s.src)) setTimeout(() => avisFall(id), 300);
 }
 // obrir un projecte (des del seu pòster) i canviar de pestanya
-const SEC_PT = { resum: "projecte", notes: "projecte", presskit: "projecte", fweb: "projecte", trt: "projecte", passos: "projecte", equip: "projecte", arxius: "projecte", guio: "desglossament" };
+const SEC_PT = { resum: "projecte", notes: "projecte", presskit: "projecte", fweb: "projecte", trt: "projecte", passos: "projecte", equip: "projecte", arxius: "projecte", guio: "desglossament", pla: "planes" };
 function obreProjecte(id, pt) { P = id; PT = pt || "resum"; show(SEC_PT[PT] || PT, { proj: id, dins: true }) }
 window.HUB = { obreProjecte, mode: () => PT, show, fallo, amagades: () => AMAGA.slice(), posaAmaga, def: { GRUPS, PTABS, GUIO } };
 window.hubShow = (id, o) => show(id, o || {});
