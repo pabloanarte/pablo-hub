@@ -44,16 +44,26 @@
     if (vis === "programats") return programats(v);
     fils = []; fi = false; await mes(v);
   }
+  // La primera pàgina de cada pestanya es guarda en aquest aparell: surt a l'instant i s'actualitza quan respon Gmail.
+  let actualitzant = false;
   async function mes(v) {
+    const qq = q ? q : VIS[vis][1], primer = !fils.length, k = q ? "" : "hub-correu:" + vis; // una cerca busca a tot el correu, no només a la pestanya
+    if (primer && k) { try { const c = JSON.parse(localStorage.getItem(k) || "null"); if (c && Array.isArray(c.fils) && c.fils.length) { fils = c.fils; fi = c.fi; actualitzant = true; await llista(); if (v !== ver) return } } catch (e) { /* sense memòria: es carrega normal */ } }
     try {
-      const qq = q ? q : VIS[vis][1]; // una cerca busca a tot el correu, no només a la pestanya
-      const r = await api("GET", `llista?max=30&inici=${fils.length}&q=${encodeURIComponent(qq)}`); if (v !== ver) return;
-      fils = fils.concat(r.fils); fi = r.fils.length < 30; await llista();
-    } catch (e) { if (v === ver) document.getElementById("cl").innerHTML = `<p class="em">${E(errText(e))}</p>` }
+      const r = await api("GET", `llista?max=30&inici=${primer ? 0 : fils.length}&q=${encodeURIComponent(qq)}`); if (v !== ver) return;
+      fils = primer ? r.fils : fils.concat(r.fils); fi = r.fils.length < 30; actualitzant = false;
+      if (primer && k) try { localStorage.setItem(k, JSON.stringify({ fils, fi })) } catch (e) { /* ple: no passa res */ }
+      await llista();
+    } catch (e) {
+      if (v !== ver) return; actualitzant = false;
+      if (primer && fils.length) { await llista(); const cl = document.getElementById("cl"); if (cl) cl.insertAdjacentHTML("afterbegin", `<p class="em" style="margin:0 0 8px">${E(errText(e))} Es mostra l'última llista guardada.</p>`) }
+      else document.getElementById("cl").innerHTML = `<p class="em">${E(errText(e))}</p>`;
+    }
   }
   async function llista() {
     const cs = await contactes(), cl = document.getElementById("cl"); if (!cl) return;
     cl.innerHTML = fils.length ? `<div class="crl">${fils.map(f => { const c = deContacte(cs, f.participants.filter(x => x !== COMPTE)); return `<div class="r crf ${f.nollegit ? "nl" : ""}" data-k="obre" data-id="${f.id}"><i class="dot" style="background:${f.nollegit ? "#000" : "transparent"}"></i><div class="g"><b>${E(f.de)}${f.n > 1 ? ` <span class="mut">${f.n}</span>` : ""}${c ? ` <span class="xip"><i style="background:${window.CONT ? CONT.color(c.estado) : "#c7c7cc"}"></i>${E(c.nombre)}</span>` : ""}</b><small><span class="cas">${E(f.assumpte || "(sense assumpte)")}</span> — ${E(f.resum)}</small></div><small class="cdt">${data(f.data)}</small></div>` }).join("")}</div>${fi ? "" : `<div class="ls" style="justify-content:center;margin-top:12px"><button class="b2" data-k="mes">Carregar-ne més</button></div>`}` : `<p class="em">No hi ha correus aquí.</p>`;
+    if (actualitzant) { cl.insertAdjacentHTML("afterbegin", `<p class="em" style="margin:0 0 8px">Actualitzant…</p>`); const bm = cl.querySelector('[data-k="mes"]'); if (bm) bm.parentNode.remove() }
   }
   async function programats(v) {
     try {

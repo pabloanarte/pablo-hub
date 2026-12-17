@@ -35,14 +35,15 @@ function resposta(q) {
 const adreça = s => ((String(s || "").match(/<([^>]+)>/) || [])[1] || String(s || "")).trim().toLowerCase();
 const nom = s => String(s || "").replace(/<[^>]+>/, "").replace(/"/g, "").trim() || adreça(s);
 
-function resumFil(t) {
-  const ms = t.getMessages(), u = ms[ms.length - 1];
+// ms: els missatges del fil ja carregats (GmailApp.getMessagesForThreads els porta tots d'un cop, molt més ràpid que fil a fil)
+function resumFil(t, ms) {
+  ms = ms || t.getMessages(); const u = ms[ms.length - 1];
   return {
-    id: t.getId(), assumpte: t.getFirstMessageSubject(), n: ms.length, data: t.getLastMessageDate().toISOString(),
-    nollegit: t.isUnread(), entrada: t.isInInbox(), destacat: t.hasStarredMessages(),
+    id: t.getId(), assumpte: ms[0].getSubject(), n: ms.length, data: u.getDate().toISOString(),
+    nollegit: ms.some(m => m.isUnread()), entrada: u.isInInbox(), destacat: ms.some(m => m.isStarred()),
     de: nom(u.getFrom()), deA: adreça(u.getFrom()), a: u.getTo(),
     participants: [...new Set(ms.flatMap(m => [m.getFrom(), m.getTo(), m.getCc()].join(",").split(",")).map(adreça).filter(Boolean))],
-    resum: u.getPlainBody().replace(/\s+/g, " ").slice(0, 180)
+    resum: u.getPlainBody().slice(0, 1500).replace(/\s+/g, " ").slice(0, 180)
   };
 }
 
@@ -79,7 +80,8 @@ const ACCIONS = {
   // llista de fils: q amb la sintaxi de Gmail (in:inbox, in:sent, from:…)
   llista(q) {
     const max = Math.min(+q.max || 30, 60);
-    return { fils: GmailApp.search(q.q || "in:inbox", +q.inici || 0, max).map(resumFil) };
+    const ts = GmailApp.search(q.q || "in:inbox", +q.inici || 0, max), ms = ts.length ? GmailApp.getMessagesForThreads(ts) : [];
+    return { fils: ts.map((t, i) => resumFil(t, ms[i])) };
   },
   // un fil sencer
   fil(q) {
