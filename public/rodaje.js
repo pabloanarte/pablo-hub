@@ -308,7 +308,7 @@ window.R = (() => {
       segs.forEach(([a, b], si) => {
         if (si) doc.addPage();
         doc.autoTable({
-          startY: si ? M.top : doc.lastAutoTable.finalY, margin: M, tableWidth: AW, theme: "plain", rowPageBreak: "avoid", showHead: "everyPage",
+          startY: si ? M.top : doc.lastAutoTable.finalY, margin: M, tableWidth: AW, theme: "plain", rowPageBreak: "avoid", showHead: o.capUna ? (si ? "never" : "firstPage") : "everyPage",
           styles: { font: "helvetica", fontSize: 6.8, cellPadding: { top: 1.2, bottom: 1.2, left: 1, right: 1 }, halign: "center", valign: "middle", textColor: [0, 0, 0], lineWidth: 0, overflow: "linebreak", minCellHeight: 5 },
           headStyles: { fillColor: rgb(p.capCol || "#a4c2f4"), fontStyle: "normal", fontSize: 5.8, cellPadding: { top: 1.4, bottom: 1.4, left: .6, right: .6 }, halign: "center", valign: "middle" },
           columnStyles: Object.fromEntries(p.cols.map((c, i) => [i, { cellWidth: cw[i], ...(c.al ? { halign: c.al } : {}), ...(c.b ? { fontStyle: "bold" } : {}) }])),

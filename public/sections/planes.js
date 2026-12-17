@@ -301,7 +301,7 @@
     const W = { esc: 6.5, num: 6.5, escala: 10.5, angulo: 12, posicion: 12, desc: 32, mov: 12, personajes: 17, vestuario: 12, notas: 26, dur: 10.5, seg: 10.5, img: 27 };
     const nom = await nomSel(sel), titol = (await R.projTitol(doc.proyecto) || doc.titulo || "").toUpperCase();
     R.pdfTaula({
-      nom, pagines: sel.map(di => [doc.dias[di], di]).map(([d, di]) => {
+      nom, capUna: 1, pagines: sel.map(di => [doc.dias[di], di]).map(([d, di]) => {
         const hs = horas(d), bl = bloques(d, hs), ci = capInfo(d, 1), calls = (d.calls || "").split("\n").filter(x => x.trim());
         const cap = [{ t: R.t("pdr"), b: 1, mida: 6.5, pad: { top: .9, bottom: .9, left: 2, right: 2 } }, { t: titol || R.t("pdr"), bg: "#000", c: "#fff", b: 1, i: 1, mida: 15, pad: { top: 2.2, bottom: 2.2, left: 2, right: 2 } },
           { t: `${d.fecha ? new Date(d.fecha + "T12:00").toLocaleDateString(R.loc(), { day: "2-digit", month: "2-digit", year: "2-digit" }) + " - " : ""}${R.t("jornada")} ${di + 1}${doc.dias.length > 1 ? "/" + doc.dias.length : ""}${d.lugar ? " · " + d.lugar : ""}`, mida: 8 }];
