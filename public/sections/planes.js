@@ -152,7 +152,8 @@
     const ok = pl.filter(f => f.rodado).length, min = fin - (aMin(d.ready) ?? 540), lim = (+doc.horas || 0) * 60, sobra = lim && min > lim ? min - lim : 0;
     return `<div class="gtsum"><span><b>${ok}/${pl.length}</b>rodats</span><span class="gtbar"><i style="width:${pl.length ? Math.round(ok / pl.length * 100) : 0}%"></i></span><span><b>${aHora(fin)}</b>wrap previst</span><span class="${sobra ? "mal" : ""}"><b>${String(Math.round(min / 6) / 10).replace(".", ",")} h</b>de rodatge${sobra ? ` · ${sobra} min per sobre de les ${String(doc.horas).replace(".", ",")} h` : lim ? ` (màx. ${String(doc.horas).replace(".", ",")} h)` : ""}</span><span class="lg" style="margin:0 0 0 auto"><span><i style="background:${BANDA.set}"></i>Set</span><span><i style="background:${BANDA.proceso}"></i>Procés</span><span><i style="background:${BANDA.comida}"></i>Dinar</span><span><i style="background:${BANDA.wrap}"></i>Wrap</span></span></div>`;
   }
-  const refresca = () => { const y = window.scrollY, x = el.querySelector(".shw")?.scrollLeft; pintar(); window.scrollTo(0, y); const s = el.querySelector(".shw"); if (s && x) s.scrollLeft = x };
+  // la taula (.shw) té scroll propi (vertical i horitzontal): en repintar es manté on era, i la pàgina també
+  const refresca = () => { const y = window.scrollY, s0 = el.querySelector(".shw"), x = s0?.scrollLeft, sy = s0?.scrollTop; pintar(); window.scrollTo(0, y); const s = el.querySelector(".shw"); if (s) { if (x) s.scrollLeft = x; if (sy) s.scrollTop = sy } };
 
   // ---------- eventos ----------
   el.addEventListener("click", async e => {
@@ -254,7 +255,7 @@
       if (t.dataset.f === "escala") t.style.cssText = R.escStyle(t.value);
     }
   });
-  let tr; const debRef = () => { clearTimeout(tr); tr = setTimeout(() => { const a = document.activeElement, s = a && [a.dataset.i, a.dataset.f, a.dataset.j, a.dataset.d]; refresca(); if (s) { const n = el.querySelector(s[3] ? `[data-d="${s[3]}"]` : s[2] ? `[data-j="${s[2]}"]` : `[data-i="${s[0]}"][data-f="${s[1]}"]`); if (n) { n.focus(); try { n.setSelectionRange && n.setSelectionRange(n.value.length, n.value.length) } catch (e) { } } } }, 700) };
+  let tr; const debRef = () => { clearTimeout(tr); tr = setTimeout(() => { const a = document.activeElement, s = a && [a.dataset.i, a.dataset.f, a.dataset.j, a.dataset.d]; refresca(); if (s) { const n = el.querySelector(s[3] ? `[data-d="${s[3]}"]` : s[2] ? `[data-j="${s[2]}"]` : `[data-i="${s[0]}"][data-f="${s[1]}"]`); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange && n.setSelectionRange(n.value.length, n.value.length) } catch (e) { } } } }, 700) };
   el.addEventListener("change", async e => {
     const t = e.target; if (!doc) return;
     if (t.dataset.k === "img" && t.files[0]) { const id = await R.subirImagen(t.files[0]); if (id) { D().filas[+t.dataset.i].img = id; delete D().filas[+t.dataset.i].imgSb; save(); refresca() } }
