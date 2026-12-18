@@ -105,6 +105,7 @@
   function pintar() {
     R.persTanca(); readyOld = D().ready || "";
     if (!GTS.length && doc && doc.gt) H.col("gt").then(l => { if (l.length && !GTS.length && doc) { GTS = l; pintar() } }).catch(() => { });
+    if (MQ.matches) return pintaM(); // iPhone: vista d'app (llista tipus agenda), més avall
     const d = D(), hs = horas(d), bl = bloques(d, hs), pl = d.filas.filter(f => f.tipo === "plano"), CS = cols();
     const fin = hs.length ? hs.at(-1).fin : aMin(d.ready);
     el.innerHTML = `<div class="bar tb"><button class="b2" data-k="volver"${sol === doc.id && doc.proyecto === H.pj() ? ` title="Importar o crear un altre pla de rodatge">+ Un altre` : `>← Plans de rodatge`}</button><input data-d="titulo" value="${E(doc.titulo || "")}" placeholder="Títol" style="max-width:300px;font-weight:700"><input data-d="ad" value="${E(doc.ad || "")}" placeholder="AD i telèfon" style="max-width:240px"><label class="hj" title="Hores de rodatge per jornada: el resum es posa en vermell si una jornada en passa"><input data-d="horas" type="number" min="1" step="0.5" value="${E(doc.horas || "")}" placeholder="10" style="width:72px">h per jornada</label><span style="flex:1"></span>${R.fullBtn()}</div>
@@ -359,6 +360,375 @@
           : { celdas: [bl[i] ? aHora(bl[i].ini) + " – " + aHora(bl[i].fin) : "", aHora(hs[i].ini) + " – " + aHora(hs[i].fin)].concat(CS.map(c => c.t === "img" ? "" : c.t === "escala" ? R.escX(f.escala) : f[c.k] || ""), [f.rodado ? "✓" : ""]), color: FILA[f.color] || "", colores: f.escala && escColor(f.escala) ? { [ie]: escColor(f.escala) } : {}, img: f.img, imgCol: ii })
       };
     })));
+  }
+
+  // ---------- iPhone (≤ 760 px): el pla com una app nativa ----------
+  // Llista tipus agenda (hora | pla), sets com a capçaleres fixes, citacions per files, fitxa des de baix,
+  // lliscar (→ rodat, ← duplicar/esborrar), mantenir premut per moure, línia de l'hora actual amb retard.
+  // Les dades són les mateixes: les citacions continuen sent `d.calls` (una per línia).
+  const MQ = matchMedia("(max-width:760px)");
+  MQ.addEventListener("change", () => { if (doc && document.body.contains(el)) pintar() });
+  let mCit = false, MS = null, G = null, tapNo = 0;
+  const ACT = 150, shc = () => document.getElementById("hshc");
+  const dCurt = f => f ? new Date(f + "T12:00").toLocaleDateString("ca-ES", { weekday: "short", day: "numeric" }) : "";
+  const numDe = f => [f.esc, f.num].filter(x => String(x ?? "").trim()).join(".");
+  const linia = l => { const m = String(l || "").match(/^\s*(\d{1,2}[:.h]\d{2})\s*[-–·:]?\s*(.*)$/); return m ? { h: m[1].replace(/[.h]/, ":"), t: m[2] } : { h: "", t: String(l || "") } };
+  const horaNet = v => { const s = String(v || "").trim(); if (!s) return ""; let m = s.match(/^(\d{1,2})[:.h,](\d{1,2})$/); if (!m) { const n = s.replace(/\D/g, ""); if (!n || n.length > 4) return null; m = n.length <= 2 ? [0, n, "0"] : [0, n.slice(0, -2), n.slice(-2)] } const h = +m[1], mi = +m[2]; return h < 24 && mi < 60 ? String(h).padStart(2, "0") + ":" + String(mi).padStart(2, "0") : null };
+  const ICO = {
+    share: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>`,
+    chev: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>`,
+    check: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>`
+  };
+  const ETQ = { proceso: "Procés", comida: "Dinar", wrap: "Wrap", set: "Set" };
+  function cssM() {
+    if (document.getElementById("pm-css")) return;
+    const s = document.createElement("style"); s.id = "pm-css";
+    s.textContent = `
+.pm{--pmh:calc(56px + env(safe-area-inset-top,0px));margin:-6px -16px 0;padding:0 0 calc(150px + env(safe-area-inset-bottom,0px));-webkit-tap-highlight-color:transparent}
+.pmnav{display:flex;align-items:center;justify-content:space-between;padding:4px 12px 0;min-height:40px}
+.pmbk{border:0;background:none;color:var(--tint,#007aff);font-size:17px;padding:8px 4px;cursor:pointer}
+.pmic{border:0;background:none;color:var(--tint,#007aff);width:40px;height:40px;display:grid;place-items:center;cursor:pointer;border-radius:20px}
+.pmt{font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.02em;margin:2px 16px 12px;overflow-wrap:anywhere}
+.pmseg{display:flex;gap:2px;margin:0 16px;padding:2px;background:var(--fill,rgba(118,118,128,.12));border-radius:9px;overflow-x:auto;scrollbar-width:none}
+.pmseg::-webkit-scrollbar{display:none}
+.pmseg button{flex:1 0 auto;min-width:64px;border:0;background:none;color:var(--ink);font-size:13px;font-weight:500;padding:6px 10px;border-radius:7px;white-space:nowrap;cursor:pointer}
+.pmseg button.on{background:var(--card);box-shadow:0 3px 8px rgba(0,0,0,.12),0 0 1px rgba(0,0,0,.1);font-weight:600}
+[data-tema="fosc"] .pmseg button.on{background:#636366}
+.pmseg button.pmadd{flex:0 0 36px;min-width:36px;color:var(--mut);font-size:17px}
+.pmsum{display:flex;flex-wrap:wrap;gap:4px 12px;margin:12px 16px 0;font-size:13px;color:var(--mut)}
+.pmsum b{color:var(--ink);font-weight:600}.pmsum .mal b{color:#ff3b30}
+.pmcard{margin:12px 16px 0;background:var(--card);border-radius:12px;overflow:hidden}
+.pmcc{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:11px 14px;color:var(--ink);cursor:pointer;font:inherit}
+.pmcc .pcg{flex:1;min-width:0}.pmcc small{display:block;font-size:12px;color:var(--mut)}
+.pmcc span.pcr1{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pmcc svg{color:var(--mut);flex:none;transition:transform .25s}.pmcard.obert .pmcc svg{transform:rotate(90deg)}
+.pmcr{display:flex;align-items:center;gap:12px;padding:11px 14px 11px 0;margin-left:14px;border-top:.5px solid var(--sep,var(--bd));font-size:15px;cursor:pointer;color:var(--ink)}
+.pmcr .pch{flex:none;width:46px;font-variant-numeric:tabular-nums;color:var(--mut)}
+.pmcr .pct{flex:1;min-width:0;overflow-wrap:anywhere}.pmcr .pct a{color:var(--tint,#007aff)}
+.pmcr svg{color:var(--mut);opacity:.6;flex:none}
+.pmcr.blau{color:var(--tint,#007aff)}
+.pml{margin-top:14px;background:var(--card)}
+.pmset{position:sticky;top:var(--pmh);z-index:3;display:flex;align-items:center;gap:8px;padding:8px 16px 6px;background:var(--bg);font-size:13px;font-weight:600;color:var(--ink2,var(--mut));text-transform:uppercase;letter-spacing:.02em;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+.pmset .plc{font-weight:400;text-transform:none;letter-spacing:0;color:var(--tint,#007aff);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pmset .pnm{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pmr{position:relative;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.pmr+.pmr .pmc::before,.pmnow+.pmr .pmc::before{content:"";position:absolute;left:66px;right:0;top:0;border-top:.5px solid var(--sep,var(--bd))}
+.pmact{position:absolute;inset:0;display:flex;align-items:stretch}
+.pmok{flex:1;display:flex;align-items:center;gap:6px;padding-left:20px;background:#34c759;color:#fff;font-weight:600;font-size:15px}
+.pmr.fet .pmok{background:#8e8e93}
+.pmr.llest .pmok{background:#248a3d}.pmr.fet.llest .pmok{background:#636366}
+.pmsp{flex:1}
+.pmact button{width:75px;height:auto;min-height:0;margin:0;border-radius:0;padding:0;border:0;color:#fff;font-size:14px;font-weight:500;cursor:pointer}
+.pmact .pad{background:#8e8e93}.pmact .pax{background:#ff3b30}
+.pmc{position:relative;display:flex;align-items:stretch;gap:10px;padding:10px 14px 10px 0;background:var(--card);touch-action:pan-y;transition:transform .32s cubic-bezier(.2,.9,.25,1);cursor:pointer;min-height:44px}
+.pmc .phh{flex:none;width:56px;text-align:right;font-size:14px;font-variant-numeric:tabular-nums;color:var(--ink);padding-top:1px}
+.pmc .phh i{display:block;font-style:normal;font-size:10px;color:var(--tint,#007aff);text-transform:uppercase;letter-spacing:.03em}
+.pmc[style*="--fc"]{background:color-mix(in srgb,var(--fc) 55%,var(--card))}[data-tema="fosc"] .pmc[style*="--fc"]{background:color-mix(in srgb,var(--fc) 16%,var(--card))}
+.pmc .pbr{flex:none;width:4px;border-radius:2px;background:var(--fill,#ddd)}
+.pmc .pbd{flex:1;min-width:0}
+.pmc .pt1{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600}
+.pmc .pds{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;color:var(--ink);margin-top:1px;overflow-wrap:anywhere}
+.pmc .pps{font-size:13px;color:var(--mut);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pmc .pdu{flex:none;align-self:flex-start;font-size:12px;font-weight:500;color:var(--mut);background:var(--fill,#eee);border-radius:10px;padding:2px 8px;font-variant-numeric:tabular-nums}
+.pmc .pim{flex:none;width:52px;height:36px;border-radius:6px;object-fit:cover;align-self:flex-start;background:var(--fill)}
+.pmc .pokc{display:none;width:18px;height:18px;border-radius:9px;background:#34c759;color:#fff;place-items:center;flex:none}
+.pmr.fet .pmc .pokc{display:inline-grid}.pmr.fet .pmc .pbd,.pmr.fet .pmc .phh,.pmr.fet .pmc .pim{opacity:.45}
+.pmes{font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;background:var(--e,#ececf0);color:var(--et,#1c1c1e)}
+.pmx .pmc{align-items:center;min-height:38px;padding-top:7px;padding-bottom:7px;font-size:14px;color:var(--ink2,var(--mut))}
+.pmx .pmc .pbd{display:flex;align-items:center;gap:8px}.pmx .pmc .pbd b{font-weight:600;color:var(--ink)}
+.pmx .pmc .pbr{height:auto;align-self:stretch}
+.pmw .pmc{font-weight:700}.pmw .pmc .pbd b{letter-spacing:.06em}
+.pmnow{position:relative;height:0;z-index:2}
+.pmnow i{position:absolute;left:58px;right:0;top:-1px;height:2px;background:#ff3b30}
+.pmnow i::before{content:"";position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:5px;background:#ff3b30}
+.pmnow span{position:absolute;right:10px;top:-10px;font-size:11px;font-weight:600;color:#fff;background:#ff3b30;border-radius:9px;padding:1px 8px;font-variant-numeric:tabular-nums}
+.pmnow.bo span{background:#34c759}.pmnow.bo i,.pmnow.bo i::before{background:#34c759}
+.pmdrag{z-index:6;box-shadow:0 12px 30px rgba(0,0,0,.22);transition:none!important;position:relative}
+.pmdrag .pmc{background:var(--card)}
+.pml.pmarr .pmr:not(.pmdrag),.pml.pmarr .pmset:not(.pmdrag){transition:transform .22s cubic-bezier(.2,.9,.25,1)}
+.pml.pmarr .pmset{position:relative;top:auto}
+.pmbuit{padding:28px 16px;text-align:center;color:var(--mut);font-size:15px}
+.pmtb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:20;display:flex;gap:4px;padding:5px;border-radius:26px;background:var(--lgBg,var(--glass,rgba(255,255,255,.8)));backdrop-filter:blur(18px) saturate(180%);-webkit-backdrop-filter:blur(18px) saturate(180%);box-shadow:var(--lgSh,0 6px 22px rgba(0,0,0,.14)),0 6px 22px rgba(0,0,0,.12);border:.5px solid var(--sep,rgba(0,0,0,.08))}
+.pmtb button{border:0;background:none;color:var(--tint,#007aff);font-size:15px;font-weight:600;padding:9px 14px;border-radius:21px;cursor:pointer;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.pmtb button:active{background:var(--fill)}
+@media(min-width:761px){.pmtb{display:none}}
+#hshc:has(.pmsh) > .top > .t{display:none}
+.pmsh h2{margin:2px 0 14px;font-size:22px}
+.pmsh label{display:block;font-size:13px;color:var(--mut);margin:14px 0 6px;text-transform:none;letter-spacing:0}
+.pmsh input,.pmsh textarea{font-size:16px}
+.pmsh textarea{resize:none}
+.pmg2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pmgr{background:var(--fill2,rgba(118,118,128,.08));border-radius:12px;margin-top:16px;overflow:hidden}
+.pmli{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:4px 14px;font-size:16px;color:var(--ink)}
+.pmli+.pmli{border-top:.5px solid var(--sep,var(--bd))}
+.pmli input{width:96px;text-align:right;margin:0;background:transparent;border:0;padding:6px 0;font-variant-numeric:tabular-nums}
+.pmli.pbtn{cursor:pointer;color:var(--tint,#007aff)}.pmli.pbtn.pmxr{color:#ff3b30}.pmli.pbtn svg{color:var(--mut);opacity:.6}
+.pmst{display:flex;align-items:center;background:var(--fill,#eee);border-radius:9px;overflow:hidden}
+.pmst button{border:0;background:none;width:46px;height:32px;font-size:20px;color:var(--ink);cursor:pointer}
+.pmst b{min-width:52px;text-align:center;font-size:15px;font-variant-numeric:tabular-nums;border-left:.5px solid var(--sep);border-right:.5px solid var(--sep);line-height:32px}
+.pmsw{width:51px;height:31px;border-radius:16px;border:0;background:var(--fill,#e9e9eb);position:relative;cursor:pointer;transition:background .2s;flex:none}
+.pmsw::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15);transition:transform .25s cubic-bezier(.3,1.3,.5,1)}
+.pmsw.on{background:#34c759}.pmsw.on::after{transform:translateX(20px)}
+.pmcols{display:flex;gap:10px}
+.pmcols button{width:26px;height:26px;border-radius:13px;border:.5px solid var(--sep,#ccc);cursor:pointer;padding:0}
+.pmcols button.on{outline:2px solid var(--tint,#007aff);outline-offset:2px}
+.pmesl{display:flex;flex-wrap:wrap;gap:6px}
+.pmesl button{border:0;border-radius:8px;padding:7px 11px;font-size:14px;font-weight:600;cursor:pointer;background:var(--fill,#eee);color:var(--ink)}
+.pmesl button.on{background:var(--e);color:var(--et)}
+.pmdias{display:flex;flex-wrap:wrap;gap:6px}
+.pmdias button{border:0;border-radius:16px;padding:7px 12px;font-size:14px;background:var(--fill,#eee);color:var(--ink);cursor:pointer}
+.pmsh details{margin-top:14px}.pmsh summary{font-size:15px;color:var(--tint,#007aff);cursor:pointer;padding:6px 0}
+.pmimg{position:relative;margin-top:6px}.pmimg img{width:100%;max-height:220px;object-fit:contain;border-radius:10px;background:var(--fill)}
+.pmshh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 6px}
+.pmshh h2{margin:0}
+.pmsh .em{margin:6px 0 0}
+`;
+    document.head.appendChild(s);
+  }
+  // retard: el primer pla pendent hauria d'haver acabat (+) o encara no hauria de començar (−)
+  function araM(d, hs) {
+    if (!d.fecha || d.fecha !== H.today()) return null;
+    const n = new Date(), ara = n.getHours() * 60 + n.getMinutes();
+    let pos = d.filas.findIndex((f, i) => hs[i].ini > ara); if (pos < 0) pos = d.filas.length;
+    const j = d.filas.findIndex(f => f.tipo === "plano" && !f.rodado), alg = d.filas.some(f => f.tipo === "plano" && f.rodado);
+    let r = 0; if (j >= 0) { if (ara > hs[j].fin) r = ara - hs[j].fin; else if (ara < hs[j].ini && alg) r = ara - hs[j].ini }
+    const fm = x => x >= 60 ? Math.floor(x / 60) + " h" + (x % 60 ? " " + x % 60 + "′" : "") : x + "′", tx = j < 0 ? "Tot rodat" : Math.abs(r) > 180 ? "" : r > 0 ? "+" + fm(r) : r < 0 ? "−" + fm(-r) : "A l'hora";
+    return { pos, ara, r, tx, bo: j < 0 || r <= 0 };
+  }
+  function filaM(f, i, h, d) {
+    const fija = f.fija && aMin(f.fija) != null ? `<i>fixa</i>` : "";
+    if (f.tipo === "set") {
+      const l = LOC.get(lset(f, d));
+      return `<div class="pmset" data-m="fila" data-i="${i}"><span class="pnm">${E(f.texto || "Set sense nom")}</span>${l ? `<span class="plc">· ${E(l.nom || "")}</span>` : ""}</div>`;
+    }
+    const acc = `<div class="pmact">${f.tipo === "plano" ? `<div class="pmok">${ICO.check}${f.rodado ? "Pendent" : "Rodat"}</div>` : `<span class="pmsp"></span>`}<button class="pad" data-m="dup" data-i="${i}">Duplicar</button><button class="pax" data-m="delr" data-i="${i}">Esborrar</button></div>`;
+    if (f.tipo !== "plano") {
+      const dur = ["proceso", "comida"].includes(f.tipo);
+      return `<div class="pmr pmx${f.tipo === "wrap" ? " pmw" : ""}" data-i="${i}">${acc}<div class="pmc" data-m="fila" data-i="${i}"><div class="phh">${aHora(h.ini)}${fija}</div><i class="pbr" style="background:${BANDA[f.tipo] || "#ddd"}"></i><div class="pbd"><b>${E(f.texto || ETQ[f.tipo] || "")}</b>${dur ? `<span>fins ${aHora(h.fin)}</span>` : ""}</div>${dur ? `<span class="pdu">${+f.dur || 0}′</span>` : ""}</div></div>`;
+    }
+    const ec = f.escala ? escColor(f.escala) : "", fons = FILA[f.color] ? `--fc:${FILA[f.color]}` : "";
+    const ds = String(f.desc || "").trim().split("\n")[0];
+    return `<div class="pmr${f.rodado ? " fet" : ""}" data-i="${i}">${acc}<div class="pmc" data-m="fila" data-i="${i}" style="${fons}"><div class="phh">${aHora(h.ini)}${fija}</div><i class="pbr" style="background:${ec || "var(--fill)"}"></i><div class="pbd"><div class="pt1"><span class="pokc">${ICO.check}</span>${E(numDe(f) || "Pla")}${f.escala ? `<span class="pmes" style="${R.escStyle(f.escala)}">${E(R.escX(f.escala) || f.escala)}</span>` : ""}</div>${ds ? `<div class="pds">${E(ds)}</div>` : ""}${f.personajes ? `<div class="pps">${E(f.personajes)}</div>` : ""}</div>${f.img ? `<img class="pim" src="${R.imgUrl(f.img)}" alt="" loading="lazy">` : ""}<span class="pdu">${+f.dur || 0}′</span></div></div>`;
+  }
+  function citM(d) {
+    const ls = (d.calls || "").split("\n").map((l, n) => ({ n, ...linia(l) })).filter(x => (x.h + x.t).trim());
+    const res = ls.map(x => (x.h ? x.h.replace(/^0/, "") + " " : "") + R.enllac(x.t).t).filter(Boolean);
+    const cap = `<button class="pmcc" data-m="cit"><div class="pcg"><small>Citacions</small><span class="pcr1">${res.length ? E(res.slice(0, 2).join(" · ")) + (res.length > 2 ? " · +" + (res.length - 2) : "") : "Cap citació"}</span></div>${ICO.chev}</button>`;
+    if (!mCit) return `<div class="pmcard">${cap}</div>`;
+    return `<div class="pmcard obert">${cap}` +
+      ls.map(x => `<div class="pmcr" data-m="cl" data-n="${x.n}"><span class="pch">${E(x.h.replace(/^0/, ""))}</span><span class="pct">${R.enllacHTML(x.t) || "&nbsp;"}</span>${ICO.chev}</div>`).join("") +
+      `<div class="pmcr" data-m="ready"><span class="pch">${E(d.ready || "—")}</span><span class="pct">Ready to shoot</span>${ICO.chev}</div>` +
+      `<div class="pmcr" data-m="lug"><span class="pch">Lloc</span><span class="pct">${d.lugar ? (d.lugarUrl ? `<a href="${E(d.lugarUrl)}" target="_blank" rel="noopener">${E(d.lugar)}</a>` : E(d.lugar)) : `<span style="color:var(--mut)">Afegir la localització</span>`}</span>${ICO.chev}</div>` +
+      `<div class="pmcr blau" data-m="cl" data-n="-1"><span class="pch">＋</span><span class="pct">Afegir una citació</span></div>` +
+      `<div class="pmcr blau" data-m="cltxt"><span class="pch"></span><span class="pct">Editar-les com a text</span></div></div>`;
+  }
+  function pintaM() {
+    cssM();
+    const d = D(), hs = horas(d), pl = d.filas.filter(f => f.tipo === "plano"), ok = pl.filter(f => f.rodado).length, ci = capInfo(d), ara = araM(d, hs);
+    const fin = hs.length ? hs.at(-1).fin : aMin(d.ready), min = fin - (aMin(d.ready) ?? 540), lim = (+doc.horas || 0) * 60;
+    el.innerHTML = `<div class="pm">
+      <div class="pmnav"><button class="pmbk" data-k="volver">${sol === doc.id && doc.proyecto === H.pj() ? "+ Un altre" : "‹ Plans"}</button><button class="pmic" data-m="mes" aria-label="Compartir i més opcions">${ICO.share}</button></div>
+      <h1 class="pmt">${E(doc.titulo || "Pla de rodatge")}</h1>
+      <div class="pmseg">${doc.dias.map((x, i) => `<button class="${i === dia ? "on" : ""}" data-k="dia" data-i="${i}">${doc.dias.length > 1 ? "J" + (i + 1) : "Jornada"}${x.fecha ? " · " + E(dCurt(x.fecha)) : ""}</button>`).join("")}<button class="pmadd" data-k="adddia" aria-label="Afegir una jornada">+</button></div>
+      <div class="pmsum">${ci.ini != null ? `<span><b>${aHora(ci.ini)}–${aHora(ci.fi)}</b>${ci.h ? " (" + E(ci.h) + ")" : ""}</span>` : ""}<span><b>${ok}/${pl.length}</b> rodats</span>${lim && min > lim ? `<span class="mal"><b>${min - lim} min</b> per sobre</span>` : ""}</div>
+      ${citM(d)}
+      <div class="pml">${d.filas.length ? d.filas.map((f, i) => (ara && ara.pos === i ? nowM(ara) : "") + filaM(f, i, hs[i], d)).join("") + (ara && ara.pos === d.filas.length ? nowM(ara) : "") : `<div class="pmbuit">Aquesta jornada encara no té plans.</div>`}</div>
+      <div class="pmtb"><button data-m="nou" data-t="plano">＋ Pla</button><button data-m="nouX">＋ Pausa o set</button></div>
+    </div>`;
+  }
+  const nowM = a => `<div class="pmnow${a.bo ? " bo" : ""}"><i></i><span>${aHora(a.ara)}${a.tx ? " · " + a.tx : ""}</span></div>`;
+  setInterval(() => { if (doc && MQ.matches && el.querySelector(".pmnow") && !el.closest("[hidden]") && document.getElementById("hsh").hidden && !G) refresca() }, 60000);
+
+  // rodat ↔ «ok» del guió tècnic (com a l'escriptori)
+  async function setRod(f, v) {
+    f.rodado = v; save();
+    if (doc.gt && f.ref) { const g = (await H.col("gt")).find(x => x.id === doc.gt), p = g && g.escenas.flatMap(e => e.planos).find(x => x.id === f.ref); if (p) { p.ok = v; H.put(g, 1) } }
+  }
+  const nouF = t => ({ id: uid(), tipo: t, texto: t === "set" || t === "proceso" ? "" : BANDAS[t], dur: t === "plano" ? 30 : t === "proceso" ? 30 : t === "comida" ? 60 : undefined });
+  function insereix(f, desp) { const fs = D().filas; if (desp) { fs.splice(fs.indexOf(desp) + 1, 0, f); return } const w = fs.findIndex(x => x.tipo === "wrap"); f.tipo === "wrap" || w < 0 ? fs.push(f) : fs.splice(w, 0, f) }
+  function duplica(f) { const c = JSON.parse(JSON.stringify(f)); c.id = uid(); delete c.ref; delete c.rodado; insereix(c, f); save(); return c }
+  // botó amagat dins la secció: reutilitza les accions de l'escriptori (citació, PDF, jornades…)
+  function accio(k, i) { const b = document.createElement("button"); b.hidden = true; b.dataset.k = k; if (i != null) b.dataset.i = i; el.appendChild(b); b.click(); b.remove() }
+
+  // ---------- fitxes (des de baix) ----------
+  const li = (t, dins) => `<div class="pmli"><span>${t}</span>${dins}</div>`;
+  const btnLi = (t, m, x, extra = "") => `<div class="pmli pbtn${x ? " pmxr" : ""}" data-m="${m}"${extra}><span>${t}</span>${x ? "" : ICO.chev}</div>`;
+  function fitxaM(f) {
+    MS = { f }; const i = D().filas.indexOf(f); if (i < 0) return;
+    const fixa = li("Hora fixa", `<input data-mf="fija" value="${E(f.fija || "")}" placeholder="—" inputmode="numeric" enterkeyhint="done">`);
+    const dur = n => li("Durada", `<span class="pmst"><button data-m="dur" data-d="-5" aria-label="Menys 5 minuts">−</button><b id="pmdv">${n}′</b><button data-m="dur" data-d="5" aria-label="Més 5 minuts">+</button></span>`);
+    const peu = `<div class="pmgr">${btnLi("Duplicar", "dupf")}${doc.dias.length > 1 ? `<div class="pmli" style="flex-wrap:wrap;padding:10px 14px"><span style="width:100%;font-size:13px;color:var(--mut)">Moure a una altra jornada</span><div class="pmdias">${doc.dias.map((x, j) => j === dia ? "" : `<button data-m="mou" data-v="${j}">J${j + 1}${x.fecha ? " · " + E(dCurt(x.fecha)) : ""}</button>`).join("")}</div></div>` : ""}${btnLi(f.tipo === "plano" ? "Eliminar el pla" : "Eliminar", "delf", 1)}</div>`;
+    let h;
+    if (f.tipo === "plano") {
+      const ext = [["angulo", "Angulació vertical"], ["posicion", "Angulació horitzontal"], ["vestuario", "Vestuari"]].concat(doc.durU === "seg" ? [["seg", "Durada del pla (seg)"]] : []);
+      h = `<div class="pmshh"><h2>Pla ${E(numDe(f) || "")}</h2><button class="b" data-k="cerrar">Fet</button></div>
+        <div class="pmg2"><div><label>Escena</label><input data-mf="esc" value="${E(f.esc || "")}" inputmode="decimal"></div><div><label>Pla</label><input data-mf="num" value="${E(f.num || "")}" inputmode="decimal"></div></div>
+        <label>Escala</label><div class="pmesl">${R.ESC.map(([n]) => `<button data-m="esc" data-v="${n}" class="${R.escNorm(f.escala) === n ? "on" : ""}" style="${R.escStyle(n)}">${n}</button>`).join("")}</div>
+        <label>Descripció</label><textarea data-mf="desc" rows="3">${E(f.desc || "")}</textarea>
+        <label>Personatges</label><textarea data-mf="personajes" rows="1">${E(f.personajes || "")}</textarea>
+        <div class="pmgr">${li("Rodat", `<button class="pmsw${f.rodado ? " on" : ""}" data-m="rod" aria-label="Rodat"></button>`)}${dur(+f.dur || 0)}${fixa}${li("Color", `<span class="pmcols">${FILA.map((c, j) => `<button data-m="col" data-v="${j}" class="${(f.color || 0) === j ? "on" : ""}" style="background:${c || "var(--card)"}" aria-label="Color ${j}"></button>`).join("")}</span>`)}</div>
+        <label>Moviment de càmera</label><input data-mf="mov" value="${E(f.mov || "")}">
+        <label>FX / notes</label><textarea data-mf="notas" rows="2">${E(f.notas || "")}</textarea>
+        <details><summary>Més camps</summary>${ext.map(([k, l]) => `<label>${l}</label><input data-mf="${k}" value="${E(f[k] || "")}">`).join("")}</details>
+        <label>Referència</label>${f.img ? `<div class="pmimg"><img src="${R.imgUrl(f.img)}" alt=""></div><div class="pmgr">${btnLi("Treure la imatge", "qimg", 1)}</div>` : `<label class="b2" style="display:inline-flex;margin:0">Afegir una imatge<input type="file" accept="image/*" data-mimg hidden></label>`}
+        ${peu}`;
+    } else if (f.tipo === "set") {
+      const l = LOC.get(lset(f, D()));
+      h = `<div class="pmshh"><h2>Set</h2><button class="b" data-k="cerrar">Fet</button></div>
+        <label>Nom</label><input data-mf="texto" value="${E(f.texto || "")}" placeholder="SET">
+        <div class="pmgr">${btnLi(l ? "📍 " + E(l.nom || "Localització") : "📍 Vincular una localització", "sloc")}${fixa}</div>${peu}`;
+    } else {
+      h = `<div class="pmshh"><h2>${ETQ[f.tipo] || "Franja"}</h2><button class="b" data-k="cerrar">Fet</button></div>
+        <label>Text</label><input data-mf="texto" value="${E(f.texto || "")}" placeholder="${E(BANDAS[f.tipo] || "")}">
+        <div class="pmgr">${["proceso", "comida"].includes(f.tipo) ? dur(+f.dur || 0) : ""}${fixa}</div>${peu}`;
+    }
+    H.sheet(`<div class="pmsh">${h}</div>`, () => { MS = null; if (doc && MQ.matches) refresca() });
+  }
+  function citLinia(n) {
+    const d = D(), ls = (d.calls || "").split("\n"), x = n >= 0 ? linia(ls[n]) : { h: "", t: "" };
+    MS = { cit: n };
+    H.sheet(`<div class="pmsh"><div class="pmshh"><h2>${n >= 0 ? "Citació" : "Citació nova"}</h2><button class="b" data-m="clok">Fet</button></div>
+      <label>Hora</label><input id="pmch" value="${E(x.h)}" placeholder="8:30" inputmode="numeric">
+      <label>Qui (i on)</label><textarea id="pmct" rows="3" placeholder="Equip tècnic · Estació de França">${E(x.t)}</textarea>
+      <p class="em">Per posar-hi un enllaç: [text](https://…)</p>
+      ${n >= 0 ? `<div class="pmgr">${btnLi("Eliminar la citació", "cldel", 1)}</div>` : ""}</div>`, () => { MS = null });
+    if (n < 0) setTimeout(() => { const c = document.getElementById("pmch"); c && c.focus() }, 350);
+  }
+  function desaCit() {
+    const d = D(), ls = (d.calls || "").split("\n"), n = MS.cit;
+    const hr = horaNet(document.getElementById("pmch").value), t = document.getElementById("pmct").value.replace(/\s*\n\s*/g, " ").trim();
+    if (hr === null) return H.toast("L'hora no s'entén (p. ex. 8:30)");
+    const l = (hr ? hr + " " : "") + t;
+    if (n >= 0) { if (l.trim()) ls[n] = l; else ls.splice(n, 1) }
+    else if (l.trim()) { const m = aMin(hr), p = hr ? ls.findIndex(x => { const a = aMin(linia(x).h); return a != null && a > m }) : -1; p < 0 ? ls.push(l) : ls.splice(p, 0, l) }
+    d.calls = ls.filter(x => x.trim()).join("\n"); save(); MS = null; H.cerrar(); refresca();
+  }
+
+  // ---------- tocs a la llista ----------
+  el.addEventListener("click", async e => {
+    if (!doc || !MQ.matches || !el.querySelector(".pm")) return;
+    const b = e.target.closest("[data-m]"); if (!b || e.target.closest("a")) return;
+    const m = b.dataset.m, i = +b.dataset.i;
+    if (m === "fila") {
+      if (Date.now() - tapNo < 400) return;
+      const ob = el.querySelector(".pmr.obert"); if (ob) return tancaR(ob);
+      return fitxaM(D().filas[i]);
+    }
+    if (m === "cit") { mCit = !mCit; return refresca() }
+    if (m === "lug") return accio("lugtria");
+    if (m === "cl") return citLinia(+b.dataset.n);
+    if (m === "cltxt") { MS = { txt: 1 }; return H.sheet(`<div class="pmsh"><div class="pmshh"><h2>Citacions</h2><button class="b" data-m="txtok">Fet</button></div><p class="em">Una per línia, amb l'hora al davant.</p><textarea id="pmtx" rows="8" style="margin-top:10px">${E(D().calls || "")}</textarea></div>`, () => { MS = null }) }
+    if (m === "ready") { MS = { ready: 1 }; return H.sheet(`<div class="pmsh"><div class="pmshh"><h2>Ready to shoot</h2><button class="b" data-m="rdok">Fet</button></div><label>Hora</label><input id="pmrd" value="${E(D().ready || "")}" placeholder="9:00" inputmode="numeric"><p class="em">Si canvies l'hora et preguntaré si vols moure tot l'horari.</p></div>`, () => { MS = null }) }
+    if (m === "nou") { const f = nouF(b.dataset.t); insereix(f); save(); refresca(); return fitxaM(f) }
+    if (m === "nouX") return H.sheet(`<div class="pmsh"><div class="pmshh"><h2>Afegir</h2><button class="b2" data-k="cerrar">Cancel·lar</button></div><div class="pmgr">${btnLi("Set (canvi de localització)", "nouS", 0, ` data-t="set"`)}${btnLi("Procés o trasllat", "nouS", 0, ` data-t="proceso"`)}${btnLi("Dinar", "nouS", 0, ` data-t="comida"`)}${btnLi("Wrap", "nouS", 0, ` data-t="wrap"`)}</div></div>`);
+    if (m === "mes") {
+      const g = (...x) => `<div class="pmgr">${x.join("")}</div>`, a = (t, k, x) => btnLi(t, "act", x, ` data-a="${k}"`);
+      return H.sheet(`<div class="pmsh"><div class="pmshh"><h2>${E(doc.titulo || "Pla de rodatge")}</h2><button class="b" data-k="cerrar">Fet</button></div>
+        ${g(a("Full de citació", "cit"), a("Pla general", "gral"))}
+        ${g(a("Descarregar en PDF", "pdf"), a("Descarregar en Excel", "xls"), li("Idioma", R.selLang()))}
+        ${g(a("Colors", "colors"), doc.gt ? a("Plans del guió sense programar", "pend") : "", doc.gt ? a("Regenerar des del guió", "regen") : a(doc.font ? "Actualitzar amb una versió nova" : "Importar una versió nova", "nova"))}
+        ${g(a("Afegir una jornada", "adddia"), doc.dias.length > 1 ? a("Esborrar aquesta jornada", "deldia", 1) : "", a("Eliminar el pla de rodatge", "delpdr", 1))}
+        <p class="em">Els PDF i Excel es descarreguen; a l'iPhone s'obren i es poden compartir des d'allà.</p></div>`);
+    }
+    if (m === "dup") { const f = D().filas[i]; tancaR(b.closest(".pmr"), 1); duplica(f); refresca(); return H.toast("Duplicat") }
+    if (m === "delr") { const f = D().filas[i]; if (!await H.confirma(f.tipo === "plano" ? `Esborrar el pla ${numDe(f)}?` : "Esborrar aquesta fila?", { ok: "Esborrar", perill: 1 })) return tancaR(b.closest(".pmr")); D().filas.splice(D().filas.indexOf(f), 1); save(); return refresca() }
+  });
+  // dins les fitxes
+  document.getElementById("hsh").addEventListener("click", async e => {
+    if (!doc || !MQ.matches) return;
+    const b = e.target.closest("[data-m]"); if (!b) return; const m = b.dataset.m, f = MS && MS.f;
+    if (m === "clok") return desaCit();
+    if (m === "cldel") { const d = D(), ls = (d.calls || "").split("\n"); ls.splice(MS.cit, 1); d.calls = ls.filter(x => x.trim()).join("\n"); save(); MS = null; H.cerrar(); return refresca() }
+    if (m === "txtok") { D().calls = document.getElementById("pmtx").value.replace(/\n{2,}/g, "\n").trim(); save(); H.cerrar(); return refresca() }
+    if (m === "rdok") { const v = horaNet(document.getElementById("pmrd").value); if (!v) return H.toast("L'hora no s'entén (p. ex. 9:00)"); const d = D(), o = d.ready; d.ready = v; save(); H.cerrar(); readyOld = v; await canviReady(o, v, d); return refresca() }
+    if (m === "nouS") { H.cerrar(); const nf = nouF(b.dataset.t); insereix(nf); save(); refresca(); return fitxaM(nf) }
+    if (m === "act") { const k = b.dataset.a; H.cerrar(); return setTimeout(() => accio(k), 60) }
+    if (!f) return;
+    const i = D().filas.indexOf(f);
+    if (m === "esc") { const v = b.dataset.v; f.escala = R.escNorm(f.escala) === v ? "" : v; b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b && !!f.escala)); save(); return }
+    if (m === "dur") { f.dur = Math.max(0, (+f.dur || 0) + +b.dataset.d); document.getElementById("pmdv").textContent = f.dur + "′"; return save() }
+    if (m === "rod") { b.classList.toggle("on"); return setRod(f, b.classList.contains("on")) }
+    if (m === "col") { const j = +b.dataset.v; if (j) f.color = j; else delete f.color; b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return save() }
+    if (m === "qimg") { delete f.img; delete f.imgSb; save(); return fitxaM(f) }
+    if (m === "dupf") { const c = duplica(f); H.toast("Duplicat"); return fitxaM(c) }
+    if (m === "delf") { if (!await H.confirma(f.tipo === "plano" ? `Esborrar el pla ${numDe(f)}?` : "Esborrar aquesta fila?", { ok: "Esborrar", perill: 1 })) return; D().filas.splice(i, 1); save(); return H.cerrar() }
+    if (m === "mou") { const j = +b.dataset.v, d2 = doc.dias[j]; D().filas.splice(i, 1); const w = d2.filas.findIndex(x => x.tipo === "wrap"); w < 0 ? d2.filas.push(f) : d2.filas.splice(w, 0, f); save(); H.cerrar(); return H.toast("Mogut a la jornada " + (j + 1)) }
+    if (m === "sloc") { H.cerrar(); return setTimeout(() => accio("sloc", i), 60) }
+  });
+  document.getElementById("hsh").addEventListener("input", e => {
+    const t = e.target; if (!doc || !MS || !MS.f || !t.dataset.mf) return;
+    MS.f[t.dataset.mf] = t.value; save();
+    if (t.dataset.mf === "num" || t.dataset.mf === "esc") { const h2 = shc().querySelector(".pmshh h2"); if (h2 && MS.f.tipo === "plano") h2.textContent = "Pla " + numDe(MS.f) }
+    if (t.tagName === "TEXTAREA") { t.style.height = "auto"; t.style.height = t.scrollHeight + "px" }
+  });
+  document.getElementById("hsh").addEventListener("change", async e => {
+    const t = e.target; if (!doc || !MS || !MS.f) return;
+    if (t.dataset.mf === "fija" && t.value.trim()) { const v = horaNet(t.value); if (v) { t.value = MS.f.fija = v; save() } }
+    if (t.matches("[data-mimg]") && t.files[0]) { const f = MS.f, id = await R.subirImagen(t.files[0]); if (id) { f.img = id; delete f.imgSb; save(); fitxaM(f) } }
+  });
+  document.getElementById("hsh").addEventListener("focusin", e => {
+    const t = e.target; if (doc && MS && MS.f && t.dataset.mf === "personajes") R.persPick(t, doc.proyecto, () => t.dispatchEvent(new Event("input", { bubbles: true })));
+  });
+
+  // ---------- gestos: lliscar i mantenir premut per moure ----------
+  const obreR = r => { r.classList.add("obert"); r.querySelector(".pmc").style.transform = `translateX(${-ACT}px)` };
+  function tancaR(r, ara) { if (!r) return; const c = r.querySelector(".pmc"); if (ara) c.style.transition = "none"; c.style.transform = ""; r.classList.remove("obert", "dreta", "llest"); if (ara) requestAnimationFrame(() => c.style.transition = "") }
+  el.addEventListener("pointerdown", e => {
+    if (!doc || !MQ.matches || e.button) return;
+    const r = e.target.closest(".pml > .pmr, .pml > .pmset"); if (!r || e.target.closest(".pmact button")) return;
+    const ob = el.querySelector(".pmr.obert"); if (ob && ob !== r) tancaR(ob);
+    G = { r, c: r.querySelector(".pmc"), x: e.clientX, y: e.clientY, cy: e.clientY, dx: 0, mode: "", id: e.pointerId, base: r.classList.contains("obert") ? -ACT : 0, set: r.classList.contains("pmset"), plano: !!r.querySelector(".pmok") };
+    G.lp = setTimeout(() => { if (G && !G.mode) iniDrag() }, 420);
+  });
+  el.addEventListener("pointermove", e => {
+    if (!G || e.pointerId !== G.id) return;
+    const dx = e.clientX - G.x, dy = e.clientY - G.y;
+    if (G.mode === "drag") { G.cy = e.clientY; return movDrag() }
+    if (!G.mode) {
+      if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) { clearTimeout(G.lp); G = null; return }
+      if (Math.abs(dx) <= 10 || G.set) return;
+      clearTimeout(G.lp); G.mode = "sw"; G.c.style.transition = "none";
+    }
+    let x = G.base + dx;
+    if (x > 0 && !G.plano) x = 0;
+    if (x < -ACT) x = -ACT + (x + ACT) / 3;
+    if (x > 110) x = 110 + (x - 110) / 3;
+    G.dx = dx; G.c.style.transform = `translateX(${x}px)`;
+    G.r.classList.toggle("dreta", x > 0); G.r.classList.toggle("llest", x > 90);
+  });
+  const fiPunter = e => {
+    if (!G || (e && e.pointerId !== G.id)) return; clearTimeout(G.lp);
+    if (G.mode === "drag") return fiDrag(e && e.type === "pointercancel");
+    if (G.mode === "sw") {
+      const x = G.base + G.dx, r = G.r; G.c.style.transition = ""; tapNo = Date.now();
+      if (x > 90 && G.plano) { tancaR(r); const f = D().filas[+r.dataset.i]; if (f) { setRod(f, !f.rodado); if (navigator.vibrate) navigator.vibrate(8); setTimeout(refresca, 260) } }
+      else if (x < -ACT / 2) obreR(r); else tancaR(r);
+    }
+    G = null;
+  };
+  el.addEventListener("pointerup", fiPunter); el.addEventListener("pointercancel", fiPunter);
+  el.addEventListener("touchmove", e => { if (G && G.mode) e.preventDefault() }, { passive: false });
+  el.addEventListener("contextmenu", e => { if (MQ.matches && e.target.closest(".pml")) e.preventDefault() });
+  function iniDrag() {
+    const l = el.querySelector(".pml"), rs = [...l.querySelectorAll(":scope > .pmr, :scope > .pmset")];
+    G.mode = "drag"; G.rows = rs; G.from = rs.indexOf(G.r); G.to = G.from; G.sy0 = window.scrollY;
+    G.tops = rs.map(x => { const b = x.getBoundingClientRect(); return { t: b.top + window.scrollY, h: b.height } });
+    G.h = G.tops[G.from].h; l.classList.add("pmarr"); G.r.classList.add("pmdrag"); G.r.style.transform = "scale(1.02)";
+    if (navigator.vibrate) navigator.vibrate(12);
+    const auto = () => { if (!G || G.mode !== "drag") return; const v = G.cy < 140 ? -Math.ceil((140 - G.cy) / 10) : G.cy > innerHeight - 190 ? Math.ceil((G.cy - innerHeight + 190) / 10) : 0; if (v) { window.scrollBy(0, v); movDrag() } G.raf = requestAnimationFrame(auto) };
+    G.raf = requestAnimationFrame(auto);
+  }
+  function movDrag() {
+    const dy = G.cy + window.scrollY - (G.y + G.sy0), cen = G.tops[G.from].t + G.h / 2 + dy;
+    G.r.style.transform = `translateY(${dy}px) scale(1.02)`;
+    let to = 0; G.tops.forEach((x, j) => { if (j !== G.from && x.t + x.h / 2 < cen) to++ }); G.to = to;
+    G.rows.forEach((x, j) => { if (j === G.from) return; const s = G.from < to ? (j > G.from && j <= to ? -G.h : 0) : (j >= to && j < G.from ? G.h : 0); x.style.transform = s ? `translateY(${s}px)` : "" });
+  }
+  function fiDrag(cancel) {
+    cancelAnimationFrame(G.raf); tapNo = Date.now();
+    const { from, to } = G; G = null;
+    if (!cancel && from !== to) { const fs = D().filas, [f] = fs.splice(from, 1); fs.splice(to, 0, f); save() }
+    refresca();
   }
 
   window.addEventListener("hub-colors", () => { if (doc && document.body.contains(el) && el.querySelector(".pdr")) refresca() });
