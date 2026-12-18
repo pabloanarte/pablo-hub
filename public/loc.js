@@ -335,7 +335,9 @@ window.LOC = (() => {
   .ehd .lcbt{max-width:220px}.ehd .lcchip:not(.buit){background:rgba(255,255,255,.85);color:#1d1d1f}.ehd .lcchip.buit{color:inherit;opacity:.75;box-shadow:inset 0 0 0 1px currentColor}
   td.cloc{padding:4px 6px;vertical-align:middle}td.cloc .lcchip.buit{opacity:0;transition:opacity .15s}tr:hover td.cloc .lcchip.buit,td.cloc .lcbt:focus .lcchip.buit{opacity:1}@media(hover:none){td.cloc .lcchip.buit{opacity:.7}}
   .pdset{display:flex;align-items:center;gap:8px}.pdset input{flex:1;min-width:0}.pdset .lcbt{max-width:45%}
-  .pdlocs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 0 10px}.pdlm{font-size:12px;color:var(--mut);text-decoration:none;margin-right:6px}`;
+  .pdlocs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 0 10px}.pdlm{font-size:12px;color:var(--mut);text-decoration:none;margin-right:6px}
+  .pdlg{display:flex;gap:6px}.pdlg input{flex:1;min-width:0}.pdlb{flex:none;padding:0 10px!important}.pdlu{margin-top:5px;font-size:13px;color:var(--mut);display:flex;align-items:center;gap:4px}.pdlu .lcx{border:0;background:none;color:var(--mut);cursor:pointer;font-size:15px;padding:0 4px}
+  .pdcv{background:var(--fill,#f2f2f7);border-radius:10px;padding:8px 12px;font-size:14px;line-height:1.5;color:var(--ink);cursor:text;min-height:38px}.rlink{color:var(--tint,#007aff);text-decoration:underline;text-underline-offset:2px;font-weight:600}`;
   document.head.appendChild(css);
 
   return { norm, perNom, suggereix, cats, editaCats, esUrlTxt, carrega, get, nom, thumb, mapa, chip, gmaps, amaps, crea, nova, deCerca, cercaMaps, afegeixFotos, tria, fitxa, usos, deGT, setLoc, esUrl, portada };

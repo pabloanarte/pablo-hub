@@ -21,7 +21,7 @@ window.CIT = (() => {
   function desDelPla(parts) {
     const d = D(), hs = horasDia(d), n = {};
     if (parts.includes("horaris")) {
-      const h = String(d.calls || "").split("\n").map(x => x.trim()).filter(Boolean).map(x => { const m = x.match(/^(\d{1,2}[:.h]\d{2})\s*[-–·]?\s*(.*)$/); return m ? { id: uid(), hora: m[1].replace(/[.h]/, ":"), nom: m[2] || "Citació" } : { id: uid(), hora: "", nom: x } });
+      const h = String(d.calls || "").split("\n").map(x => R.enllac(x.trim()).t).filter(Boolean).map(x => { const m = x.match(/^(\d{1,2}[:.h]\d{2})\s*[-–·]?\s*(.*)$/); return m ? { id: uid(), hora: m[1].replace(/[.h]/, ":"), nom: m[2] || "Citació" } : { id: uid(), hora: "", nom: x } });
       h.push({ id: uid(), nom: "Ready to shoot", hora: d.ready || "" });
       d.filas.forEach((f, i) => { if (f.tipo === "comida") h.push({ id: uid(), nom: "Dinar", hora: aHora(hs[i].ini) + " – " + aHora(hs[i].fin) }) });
       if (hs.length) h.push({ id: uid(), nom: "Wrap previst", hora: aHora(hs.at(-1).fin) });

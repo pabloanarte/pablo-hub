@@ -162,6 +162,10 @@ window.R = (() => {
   // text que es llegeix bé sobre un color
   const clar = c => { const m = String(c || "").match(/^#?([0-9a-f]{6})$/i); if (!m) return true; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) > 140 };
   const txtSobre = c => clar(c) ? "#000000" : "#ffffff";
+  // enllaços dins d'un text lliure (citacions): «[Parc de la Ciutadella](https://…)» → text net + l'enllaç
+  const MDL = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/;
+  const enllac = l => { const m = String(l || "").match(MDL); if (!m) return { t: String(l || ""), link: "", lt: "" }; return { t: String(l).replace(MDL, "$1").replace(new RegExp(MDL.source, "g"), "$1"), link: m[2], lt: m[1], pre: String(l).slice(0, m.index).replace(new RegExp(MDL.source, "g"), "$1") } };
+  const enllacHTML = l => E(String(l || "")).replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, t, u) => `<a href="${u.replace(/"/g, "&quot;")}" target="_blank" rel="noopener" class="rlink">${t}</a>`);
   // estil de la pastilla d'escala (pantalla); sense color = pastilla grisa amb text fosc
   const escStyle = v => { if (!v) return ""; const c = escColor(v); return c ? `--e:${c};--et:${txtSobre(c)}` : "--e:#ececf0;--et:#1c1c1e" };
   const MOST = ["#1d3557", "#1e88e5", "#00acc1", "#2e7d32", "#43a047", "#9e9d24", "#fb8c00", "#e64a19", "#ad1457", "#6a1b9a", "#4a86e8", "#434343", "#f4cccc", "#fce5cd", "#fff2cc", "#d9ead3", "#d0e0e3", "#c9daf8", "#cfe2f3", "#d9d2e9", "#ead1dc", "#00ff00", "#00ffff", "#e5e5ea"];
@@ -291,7 +295,7 @@ window.R = (() => {
       doc.autoTable({
         startY: M.top, margin: M, theme: "plain", tableWidth: AW, showHead: "never",
         body: p.cap.map(r => [{ content: pt(r.t), styles: { fillColor: rgb(r.bg) || [255, 255, 255], textColor: rgb(r.c) || [0, 0, 0], fontStyle: r.b && r.i ? "bolditalic" : r.b ? "bold" : r.i ? "italic" : "normal", fontSize: r.mida || 7.5, halign: r.al || "center", cellPadding: r.pad ?? { top: 1.3, bottom: 1.3, left: 2, right: 2 } } }]),
-        didDrawCell: d => { const r = p.cap[d.row.index]; nota(pg(), d.cell.y, d.cell.y + d.cell.height); linia(d.cell.x, d.cell.y + d.cell.height, d.cell.x + d.cell.width, d.cell.y + d.cell.height, .2); if (r && r.link && !prova) doc.link(d.cell.x, d.cell.y, d.cell.width, d.cell.height, { url: r.link }) }
+        didDrawCell: d => { const r = p.cap[d.row.index]; nota(pg(), d.cell.y, d.cell.y + d.cell.height); linia(d.cell.x, d.cell.y + d.cell.height, d.cell.x + d.cell.width, d.cell.y + d.cell.height, .2); if (r && r.link && !prova) { doc.link(d.cell.x, d.cell.y, d.cell.width, d.cell.height, { url: r.link }); if (r.lt) { doc.setFontSize(r.mida || 7.5); doc.setFont("helvetica", r.b ? "bold" : "normal"); const w = doc.getTextWidth(pt(r.t)), x0 = d.cell.x + d.cell.width / 2 - w / 2 + doc.getTextWidth(pt(r.pre || "")), wl = doc.getTextWidth(pt(r.lt)), y = d.cell.y + d.cell.height / 2 + (r.mida || 7.5) * .16; doc.setDrawColor(0, 64, 160); doc.setLineWidth(.25); doc.line(x0, y + .5, x0 + wl, y + .5) } } }
       });
       const blk = [], rows = [];
       p.files.forEach((f, i) => {
@@ -360,5 +364,5 @@ window.R = (() => {
   const hfmt = m => { const h = Math.floor(m / 60), r = Math.round(m % 60); return r ? `${h}h${String(r).padStart(2, "0")}` : String(h) };
   const horesFeina = (ini, fi, dinar) => { if (ini == null || fi == null) return ""; let t = fi - ini; if (t < 0) t += 1440; return dinar ? `${hfmt(t - dinar)}+${hfmt(dinar)}` : hfmt(t) };
 
-  return { mapa, compta, t, tv, loc, escX, selLang, lang, E, ESC, escNorm, escColor, ORDEN_ESC, BANDA, FILA, aMin, aHora, uid, subirImagen, imgUrl, pegar, pdf, excel, ajusta, colorsPanell, escStyle, txtSobre, plNorm, persDe, persTots, persPick, persTanca, full, fullBtn, nomArxiu, projTitol, pdfTaula, horesFeina, pdfLib: async () => ({ JS: await carregaPdf(), pt, rgb, netNom, imgDades }) };
+  return { mapa, compta, t, tv, loc, escX, selLang, lang, E, ESC, escNorm, escColor, ORDEN_ESC, BANDA, FILA, aMin, aHora, uid, subirImagen, imgUrl, pegar, pdf, excel, ajusta, colorsPanell, escStyle, txtSobre, enllac, enllacHTML, plNorm, persDe, persTots, persPick, persTanca, full, fullBtn, nomArxiu, projTitol, pdfTaula, horesFeina, pdfLib: async () => ({ JS: await carregaPdf(), pt, rgb, netNom, imgDades }) };
 })();
