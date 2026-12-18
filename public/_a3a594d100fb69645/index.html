@@ -4,7 +4,7 @@
   const o = document.getElementById("o"), ID = "pdr:mxqfupdc6vtf";
   try {
     const r = await fetch("/api/doc/" + encodeURIComponent(ID), { cache: "no-store" }); const doc = (await r.json()).data; doc.id = ID; const s = doc.dias[0];
-    const C = { h1k16zc: [20, 30], "8114hyt": [10, 20], ric0y0o: [15, 25], pjw17jq: [40, 10, "TORNADA DE DINAR (el taxista arriba a les 14:30 durant el dinar: producció el rep i li dona el vestuari)"] };
+    const C = { h1k16zc: [20, 30], ric0y0o: [15, 30], "8114hyt": [10, 15], pjw17jq: [40, 10, "TORNADA DE DINAR (el taxista arriba a les 14:30: producció el rep i li dona el vestuari)"] };
     const log = [];
     for (const [id, [abans, ara, txt]] of Object.entries(C)) {
       const f = s.filas.find(x => x.id === id); if (!f) throw new Error("No trobo la fila " + id);
@@ -12,10 +12,14 @@
       if (+f.dur !== abans) throw new Error("La fila " + id + " ha canviat (" + f.dur + "), no toco res");
       f.dur = ara; if (txt) f.texto = txt; log.push(id + ": " + abans + " → " + ara);
     }
+    // 4.2 (peus, sense taxista) després de dinar, al set CARRERS
+    const i42 = s.filas.findIndex(x => x.id === "8114hyt"), iSet = s.filas.findIndex(x => x.id === "h6s6qwj");
+    if (i42 < iSet) { const [f] = s.filas.splice(i42, 1); s.filas.splice(s.filas.findIndex(x => x.id === "h6s6qwj") + 1, 0, f); log.push("4.2 després de dinar") }
     const g = doc.general && doc.general.dias.find(x => x.ref === s.id);
     if (g) {
-      const H = { vodiom9: ["12:10 to 13:25"], qorwled: ["13:25 to 13:35"], kjfunxq: ["13:35 to 14:35"], tbuxr2s: ["14:35 to 14:45", "TORNADA DE DINAR."] };
-      for (const f of g.files) if (H[f.id]) { f.hora = H[f.id][0]; if (H[f.id][1]) f.text = H[f.id][1] }
+      const H = { vodiom9: ["12:10 to 13:10", null, "2 plans", "4 - 3"], qorwled: ["13:10 to 13:20"], kjfunxq: ["13:20 to 14:20"], tbuxr2s: ["14:20 to 14:30", "TORNADA DE DINAR."] };
+      for (const f of g.files) if (H[f.id]) { const [h, t, pl, n] = H[f.id]; f.hora = h; if (t) f.text = t; if (pl) { f.plans = pl; f.nums = n } }
+      if (!g.files.some(f => f.id === "g42dsp")) g.files.splice(g.files.findIndex(f => f.id === "tbuxr2s") + 1, 0, { id: "g42dsp", t: "e", hora: "14:30 to 14:45", cap: "E4 - CARRERS", plans: "1 pla", nums: "2", pers: "Martí" });
     }
     const p = await fetch("/api/doc/" + encodeURIComponent(ID), { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(doc) });
     if (!p.ok) throw new Error("PUT " + p.status);
