@@ -83,6 +83,7 @@
   }
   function pintar() {
     setTimeout(avis, 0); R.persTanca();
+    if (MQ.matches) return pintaM(); // iPhone: vista d'app (escenes i plans en llista), més avall
     const cs = vis(), sets = [...new Set(doc.escenas.map(e => e.lugar).concat(planos().map(p => p.set)).filter(Boolean))];
     H.col("proyecto").then(ps => { const s = el.querySelector("#gt-proy"); if (s) s.innerHTML = `<option value="">Sense projecte</option>` + ps.filter(p => H.meu(p) || p.id === doc.proyecto).map(p => `<option value="${p.id}" ${p.id === doc.proyecto ? "selected" : ""}>${E(p.titulo || "")}</option>`).join("") });
     const pl = planos();
@@ -204,7 +205,7 @@
     save(); H.cerrar(); pintar(); H.toast(fs.length + (fs.length === 1 ? " pla importat" : " plans importats"));
   });
   el.addEventListener("focusin", e => { const t = e.target; if (doc && t.dataset.f === "sujeto" && t.dataset.p != null) R.persPick(t, doc.proyecto, () => t.dispatchEvent(new Event("input", { bubbles: true }))) });
-  window.addEventListener("hub-colors", () => { if (doc && el.querySelector("table.gt")) pintar() });
+  window.addEventListener("hub-colors", () => { if (doc && el.querySelector("table.gt, .gtm")) pintar() });
   el.addEventListener("input", e => {
     const t = e.target; if (!doc) return;
     if (t.dataset.d) { doc[t.dataset.d] = t.value; return save() }
@@ -255,6 +256,331 @@
       sinCab: 1, filas: doc.escenas.flatMap(e => [{ banda: banda(e), color: e.color || BANDA.escena, blanco: 1 }, { cab: 1 }]
         .concat(e.planos.map(p => ({ celdas: cs.map(c => c.t === "img" ? "" : c.t === "loc" ? LOC.nom(p.loc || e.loc) : c.t === "escala" ? R.escX(p.escala) : p[c.k] || ""), color: FILA[p.color] || "", colores: ie >= 0 && p.escala && escColor(p.escala) ? { [ie]: escColor(p.escala) } : {}, img: ii >= 0 ? p.img : null, imgCol: ii }))))
     }]));
+  }
+
+  // ---------- iPhone (≤ 760 px): el guió tècnic com una app nativa ----------
+  // Com el pla de rodatge al mòbil (planes.js), però per escenes: capçaleres d'escena enganxoses (toc = fitxa de l'escena, ＋ = pla nou),
+  // files de pla (número, escala, descripció, subjecte, imatge, minuts), fitxa des de baix amb les columnes visibles del guió (en el seu ordre),
+  // lliscar (→ fet, ← duplicar/esborrar), mantenir premut per moure un pla (també a una altra escena). Les dades no canvien.
+  const MQ = matchMedia("(max-width:760px)");
+  MQ.addEventListener("change", () => { if (doc && document.body.contains(el) && !el.hidden) pintar() });
+  let GS = null, GG = null, gNo = 0;
+  const GACT = 150, CESC = ["#3b4a5a", "#7a1f2b", "#1f4e79", "#2e6b3a", "#6b3fa0", "#b35c00", "#555"];
+  const OPC = { angulo: ["Normal", "Picat", "Contrapicat", "Zenital", "Nadir", "Holandès"], posicion: ["Frontal", "3/4", "Perfil", "Dorsal", "POV"] };
+  const GICO = {
+    share: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>`,
+    chev: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>`,
+    check: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>`,
+    plus: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`
+  };
+  // un pla que canvia d'escena i hi troba el mateix número agafa el següent lliure
+  const numLliure = (e, p) => { if (!e.planos.some(q => q !== p && String(q.num ?? "").trim() === String(p.num ?? "").trim())) return; p.num = String(Math.max(0, ...e.planos.filter(q => q !== p).map(q => parseInt(q.num) || 0)) + 1) };
+  const numPl = (e, p) => [e.num, p.num].filter(x => String(x ?? "").trim()).join(".");
+  const capEsc = e => [e.intext, e.lugar, e.momento].map(x => String(x || "").trim()).filter(Boolean).join(" · ");
+  function cssG() {
+    if (document.getElementById("gm-css")) return;
+    const s = document.createElement("style"); s.id = "gm-css";
+    s.textContent = `
+.gtm{--gmh:calc(56px + env(safe-area-inset-top,0px));margin:-6px -16px 0;padding:0 0 calc(150px + env(safe-area-inset-bottom,0px));-webkit-tap-highlight-color:transparent}
+.gmnav{display:flex;align-items:center;justify-content:space-between;padding:4px 12px 0;min-height:40px}
+.gmbk{border:0;background:none;color:var(--tint,#007aff);font-size:17px;padding:8px 4px;cursor:pointer}
+.gmic{border:0;background:none;color:var(--tint,#007aff);width:40px;height:40px;display:grid;place-items:center;cursor:pointer;border-radius:20px}
+.gmt{font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.02em;margin:2px 16px 2px;overflow-wrap:anywhere}
+.gmsub{margin:0 16px;font-size:14px;color:var(--mut)}
+.gmsum{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:12px 16px 0;font-size:13px;color:var(--mut)}
+.gmsum b{color:var(--ink);font-weight:600}
+.gmbar{flex:1 0 60px;height:4px;border-radius:2px;background:var(--fill,#e5e5ea);overflow:hidden}.gmbar i{display:block;height:100%;background:#34c759;border-radius:2px}
+.gmfont{margin:8px 16px 0;font-size:13px;color:var(--mut)}.gmfont a{color:var(--tint,#007aff)}
+.gtm #gtav .gtav{margin:12px 16px 0;flex-wrap:wrap}
+.gml{margin-top:14px;background:var(--card)}
+.gmh{position:sticky;top:var(--gmh);z-index:3;display:flex;align-items:center;gap:10px;padding:8px 8px 7px 16px;background:var(--bg);cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+.gmh .gmhc{flex:none;width:4px;align-self:stretch;border-radius:2px;background:var(--c,#3b4a5a)}
+.gmh .gmhb{flex:1;min-width:0}
+.gmh .gmh1{display:flex;align-items:baseline;gap:6px;font-size:13px;font-weight:600;color:var(--ink2,var(--mut));text-transform:uppercase;letter-spacing:.02em}
+.gmh .gmh1 b{color:var(--ink);font-weight:700;flex:none}
+.gmh .gmh1 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.gmh .gmh2{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+.gmh .gmh2 .gmlc{color:var(--tint,#007aff)}
+.gmh .gmhn{flex:none;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.gmh .gmadd{flex:none;border:0;background:none;color:var(--tint,#007aff);width:36px;height:36px;display:grid;place-items:center;border-radius:18px;cursor:pointer}
+.gmh.fora .gmh1 span{text-decoration:line-through}
+.gmr{position:relative;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.gmr+.gmr .gmc::before{content:"";position:absolute;left:66px;right:0;top:0;border-top:.5px solid var(--sep,var(--bd))}
+.gmact{position:absolute;inset:0;display:flex;align-items:stretch}
+.gmok{flex:1;display:flex;align-items:center;gap:6px;padding-left:20px;background:#34c759;color:#fff;font-weight:600;font-size:15px}
+.gmr.fet .gmok{background:#8e8e93}.gmr.llest .gmok{background:#248a3d}.gmr.fet.llest .gmok{background:#636366}
+.gmact button{width:75px;height:auto;min-height:0;margin:0;border-radius:0;padding:0;border:0;color:#fff;font-size:14px;font-weight:500;cursor:pointer}
+.gmact .gad{background:#8e8e93}.gmact .gax{background:#ff3b30}
+.gmc{position:relative;display:flex;align-items:stretch;gap:10px;padding:10px 14px 10px 0;background:var(--card);touch-action:pan-y;transition:transform .32s cubic-bezier(.2,.9,.25,1);cursor:pointer;min-height:44px}
+.gmc .gnn{flex:none;width:56px;text-align:right;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);padding-top:1px}
+.gmc[style*="--fc"]{background:color-mix(in srgb,var(--fc) 55%,var(--card))}[data-tema="fosc"] .gmc[style*="--fc"]{background:color-mix(in srgb,var(--fc) 16%,var(--card))}
+.gmc .gbr{flex:none;width:4px;border-radius:2px;background:var(--fill,#ddd)}
+.gmc .gbd{flex:1;min-width:0}
+.gmc .gt1{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);min-width:0}
+.gmc .gt1 .gmv{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.gmc .gds{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;color:var(--ink);margin-top:2px;overflow-wrap:anywhere}
+.gmc .gds.buit{color:var(--mut)}
+.gmc .gps{font-size:13px;color:var(--mut);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gmc .gdu{flex:none;align-self:flex-start;font-size:12px;font-weight:500;color:var(--mut);background:var(--fill,#eee);border-radius:10px;padding:2px 8px;font-variant-numeric:tabular-nums}
+.gmc .gim{flex:none;width:52px;height:36px;border-radius:6px;object-fit:cover;align-self:flex-start;background:var(--fill)}
+.gmc .gokc{display:none;width:18px;height:18px;border-radius:9px;background:#34c759;color:#fff;place-items:center;flex:none}
+.gmr.fet .gmc .gokc{display:inline-grid}.gmr.fet .gmc .gbd,.gmr.fet .gmc .gnn,.gmr.fet .gmc .gim{opacity:.45}
+.gmes{font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;background:var(--e,#ececf0);color:var(--et,#1c1c1e);flex:none}
+.gmdrag{z-index:6;box-shadow:0 12px 30px rgba(0,0,0,.22);transition:none!important;position:relative}
+.gml.gmarr .gmr:not(.gmdrag),.gml.gmarr .gmh{transition:transform .22s cubic-bezier(.2,.9,.25,1)}
+.gml.gmarr .gmh{position:relative;top:auto}
+.gmbuit{padding:28px 16px;text-align:center;color:var(--mut);font-size:15px}
+.gmtb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:20;display:flex;gap:4px;padding:5px;border-radius:26px;background:var(--lgBg,var(--glass,rgba(255,255,255,.8)));backdrop-filter:blur(18px) saturate(180%);-webkit-backdrop-filter:blur(18px) saturate(180%);box-shadow:var(--lgSh,0 6px 22px rgba(0,0,0,.14)),0 6px 22px rgba(0,0,0,.12);border:.5px solid var(--sep,rgba(0,0,0,.08))}
+.gmtb button{border:0;background:none;color:var(--tint,#007aff);font-size:15px;font-weight:600;padding:9px 14px;border-radius:21px;cursor:pointer;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.gmtb button:active{background:var(--fill)}
+@media(min-width:761px){.gmtb{display:none}}
+#hshc:has(.gmsh) > .top > .t{display:none}
+.gmsh h2{margin:0;font-size:22px}
+.gmsh label{display:block;font-size:13px;color:var(--mut);margin:14px 0 6px;text-transform:none;letter-spacing:0}
+.gmsh input,.gmsh textarea{font-size:16px}
+.gmsh textarea{resize:none}
+.gmshh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 6px}
+.gmg2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gmgr{background:var(--fill2,rgba(118,118,128,.08));border-radius:12px;margin-top:16px;overflow:hidden}
+.gmli{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:4px 14px;font-size:16px;color:var(--ink)}
+.gmli+.gmli{border-top:.5px solid var(--sep,var(--bd))}
+.gmli > span:first-child{flex:none}
+.gmli .gmlv{color:var(--mut);font-size:15px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.gmli.gbtn{cursor:pointer;color:var(--tint,#007aff)}.gmli.gbtn.gmxr{color:#ff3b30}.gmli.gbtn svg{color:var(--mut);opacity:.6;flex:none}
+.gmli.gbtn.gnav{color:var(--ink)}
+.gmst{display:flex;align-items:center;background:var(--fill,#eee);border-radius:9px;overflow:hidden}
+.gmst button{border:0;background:none;width:46px;height:32px;font-size:20px;color:var(--ink);cursor:pointer}
+.gmst b{min-width:52px;text-align:center;font-size:15px;font-variant-numeric:tabular-nums;border-left:.5px solid var(--sep);border-right:.5px solid var(--sep);line-height:32px}
+.gmsw{width:51px;height:31px;border-radius:16px;border:0;background:var(--fill,#e9e9eb);position:relative;cursor:pointer;transition:background .2s;flex:none}
+.gmsw::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15);transition:transform .25s cubic-bezier(.3,1.3,.5,1)}
+.gmsw.on{background:#34c759}.gmsw.on::after{transform:translateX(20px)}
+.gmcols{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.gmcols button{width:26px;height:26px;border-radius:13px;border:.5px solid var(--sep,#ccc);cursor:pointer;padding:0}
+.gmcols button.on{outline:2px solid var(--tint,#007aff);outline-offset:2px}
+.gmxp{display:flex;flex-wrap:wrap;gap:6px}
+.gmxp button{border:0;border-radius:8px;padding:7px 11px;font-size:14px;font-weight:600;cursor:pointer;background:var(--fill,#eee);color:var(--ink)}
+.gmxp button.on{background:var(--tint,#007aff);color:#fff}
+.gmxp.esc button.on{background:var(--e);color:var(--et)}
+.gmxp + input{margin-top:8px}
+.gmsg{display:flex;gap:2px;padding:2px;background:var(--fill,rgba(118,118,128,.12));border-radius:9px}
+.gmsg button{flex:1;border:0;background:none;color:var(--ink);font-size:14px;font-weight:500;padding:7px 4px;border-radius:7px;cursor:pointer}
+.gmsg button.on{background:var(--card);box-shadow:0 3px 8px rgba(0,0,0,.12),0 0 1px rgba(0,0,0,.1);font-weight:600}
+[data-tema="fosc"] .gmsg button.on{background:#636366}
+.gmimg{margin-top:6px}.gmimg img{width:100%;max-height:220px;object-fit:contain;border-radius:10px;background:var(--fill)}
+.gmsh .em{margin:6px 0 0}
+`;
+    document.head.appendChild(s);
+  }
+  function filaG(e, p, ei, pi) {
+    const ec = p.escala ? escColor(p.escala) : "", fons = FILA[p.color] ? `--fc:${FILA[p.color]}` : "";
+    const ds = String(p.desc || p.accion || "").trim().split("\n")[0], meta = [p.mov, p.lente, p.angulo, p.posicion].map(x => String(x || "").trim()).filter(Boolean).join(" · ");
+    return `<div class="gmr${p.ok ? " fet" : ""}" data-e="${ei}" data-p="${pi}"><div class="gmact"><div class="gmok">${GICO.check}${p.ok ? "Pendent" : "Fet"}</div><button class="gad" data-g="dup" data-e="${ei}" data-p="${pi}">Duplicar</button><button class="gax" data-g="del" data-e="${ei}" data-p="${pi}">Esborrar</button></div>` +
+      `<div class="gmc" data-g="pla" data-e="${ei}" data-p="${pi}" style="${fons}"><div class="gnn">${E(numPl(e, p) || "—")}</div><i class="gbr" style="background:${ec || "var(--fill)"}"></i><div class="gbd"><div class="gt1"><span class="gokc">${GICO.check}</span>${p.escala ? `<span class="gmes" style="${R.escStyle(p.escala)}">${E(R.escX(p.escala) || p.escala)}</span>` : ""}${meta ? `<span class="gmv">${E(meta)}</span>` : ""}</div><div class="gds${ds ? "" : " buit"}">${ds ? E(ds) : "Sense descripció"}</div>${p.sujeto ? `<div class="gps">${E(p.sujeto)}</div>` : ""}</div>${p.img ? `<img class="gim" src="${R.imgUrl(p.img)}" alt="" loading="lazy">` : ""}${+p.dur ? `<span class="gdu">${+p.dur}′</span>` : ""}</div></div>`;
+  }
+  function capG(e, ei) {
+    const l = e.loc && LOC.get(e.loc), ok = e.planos.filter(p => p.ok).length, sin = String(e.sinopsis || "").trim().split("\n")[0];
+    const sub = [l ? `<span class="gmlc">📍 ${E(l.nom || "")}</span>` : "", sin ? E(sin) : e.planos.length ? "" : "Cap pla"].filter(Boolean).join(" · ");
+    return `<div class="gmh${e.fora ? " fora" : ""}" data-g="esc" data-e="${ei}" style="--c:${e.color || BANDA.escena}"><i class="gmhc"></i><div class="gmhb"><div class="gmh1"><b>Esc. ${E(e.num || "?")}</b><span>${E(capEsc(e) || "Sense lloc")}</span></div>${sub ? `<div class="gmh2">${sub}</div>` : ""}</div><span class="gmhn">${e.planos.length ? (ok ? ok + "/" : "") + e.planos.length : ""}${minTot(e.planos) ? " · " + minTot(e.planos) + "′" : ""}</span><button class="gmadd" data-g="addp" data-e="${ei}" aria-label="Afegir un pla a l'escena ${E(e.num || "")}">${GICO.plus}</button></div>`;
+  }
+  function pintaM() {
+    cssG(); R.persTanca();
+    const pl = planos(), ok = pl.filter(p => p.ok).length, mt = minTot(pl);
+    H.col("proyecto").then(ps => { const s = el.querySelector("#gmproj"); if (s) { const p = ps.find(x => x.id === doc.proyecto); s.textContent = [p && p.titulo, doc.version].filter(Boolean).join(" · ") } });
+    el.innerHTML = `<div class="gtm">
+      <div class="gmnav"><button class="gmbk" data-k="volver">${sol === doc.id && doc.proyecto === H.pj() ? "+ Un altre" : "‹ Guions"}</button><button class="gmic" data-g="mes" aria-label="Compartir i més opcions">${GICO.share}</button></div>
+      <h1 class="gmt" data-g="titol">${E(doc.titulo || "Guió tècnic")}</h1><div class="gmsub" id="gmproj">${E(doc.version || "")}</div>
+      <div class="gmsum"><span><b>${doc.escenas.length}</b> ${doc.escenas.length === 1 ? "escena" : "escenes"}</span><span><b>${pl.length}</b> ${pl.length === 1 ? "pla" : "plans"}</span>${mt ? `<span><b>${String(Math.round(mt / 6) / 10).replace(".", ",")} h</b> de rodatge</span>` : ""}<span><b>${ok}/${pl.length}</b> fets</span><span class="gmbar"><i style="width:${pl.length ? Math.round(ok / pl.length * 100) : 0}%"></i></span></div>
+      ${doc.font ? `<div class="gmfont">Importat de ${doc.font.id ? `<a href="#" data-k="fontv">«${E(doc.font.nombre || "arxiu")}»</a>` : doc.font.url ? `<a href="${E(doc.font.url)}" target="_blank" rel="noopener">Google Sheets ↗</a>` : "un arxiu"}</div>` : ""}
+      <div id="gtav"></div>
+      <div class="gml">${doc.escenas.length ? doc.escenas.map((e, ei) => capG(e, ei) + e.planos.map((p, pi) => filaG(e, p, ei, pi)).join("")).join("") : `<div class="gmbuit">Aquest guió tècnic encara no té escenes.</div>`}</div>
+      <div class="gmtb"><button data-g="nouP">＋ Pla</button><button data-g="nouE">＋ Escena</button></div>
+      <datalist id="dl-mom">${["DIA", "NIT", "MATINADA", "CAPVESPRE", "HORA MÀGICA"].map(x => `<option value="${x}">`).join("")}</datalist>
+    </div>`;
+  }
+  const refrescaM = () => { const y = window.scrollY; pintar(); window.scrollTo(0, y) };
+  // botó amagat: reutilitza les accions de l'escriptori (PDF, columnes, localització…)
+  function accioG(k, ds) { const b = document.createElement("button"); b.hidden = true; b.dataset.k = k; Object.entries(ds || {}).forEach(([a, v]) => b.dataset[a] = v); el.appendChild(b); b.click(); b.remove() }
+  // l'escena on s'afegeix un pla des de la barra de baix: la que es veu a la pantalla
+  function escVista() { const hs = [...el.querySelectorAll(".gml > .gmh")]; let r = hs.length - 1; for (let j = 0; j < hs.length; j++) if (hs[j].getBoundingClientRect().top > innerHeight * .45) { r = Math.max(0, j - 1); break } return r }
+  function afegeixPla(ei) { const e = doc.escenas[ei]; if (!e) return; const p = nuevoPlano(e); e.planos.push(p); save(); refrescaM(); fitxaPla(e, p) }
+
+  // ---------- fitxes (des de baix) ----------
+  const gli = (t, dins) => `<div class="gmli"><span>${t}</span>${dins}</div>`;
+  const gbtn = (t, g, x, extra = "", val = "") => `<div class="gmli gbtn${x ? " gmxr" : ""}${val ? " gnav" : ""}" data-g="${g}"${extra}><span>${t}</span>${val ? `<span class="gmlv">${val}</span>` : ""}${x ? "" : GICO.chev}</div>`;
+  const xips = (k, v, ops) => `<div class="gmxp" data-xk="${k}">${ops.map(o => `<button data-g="xip" data-v="${E(o)}" class="${String(v || "").toLowerCase() === o.toLowerCase() ? "on" : ""}">${E(o)}</button>`).join("")}</div>`;
+  function fitxaPla(e, p) {
+    GS = { e, p }; const ei = doc.escenas.indexOf(e); if (ei < 0 || e.planos.indexOf(p) < 0) return;
+    const cs = vis(), camp = c => {
+      if (["num", "escala", "img", "loc", "dur"].includes(c.k)) return "";
+      if (OPC[c.k]) return `<label>${E(c.l)}</label>${xips(c.k, p[c.k], OPC[c.k])}<input data-gf="${c.k}" value="${E(p[c.k] || "")}" placeholder="Una altra">`;
+      if (["lente", "fps", "soporte", "sonido", "set"].includes(c.k)) return `<label>${E(c.l)}</label><input data-gf="${c.k}" value="${E(p[c.k] || "")}"${c.k === "fps" ? ` inputmode="numeric"` : ""}>`;
+      return `<label>${E(c.l)}</label><textarea data-gf="${c.k}" rows="${["desc", "accion"].includes(c.k) ? 3 : 1}">${E(p[c.k] || "")}</textarea>`;
+    };
+    const vk = new Set(cs.map(c => c.k)), lnom = p.loc ? LOC.nom(p.loc) : e.loc ? LOC.nom(e.loc) + " (de l'escena)" : "";
+    const h = `<div class="gmshh"><h2>Pla ${E(numPl(e, p))}</h2><button class="b" data-k="cerrar">Fet</button></div>
+      <div class="gmg2"><div><label>Escena</label><input value="${E(e.num || "")}" disabled></div><div><label>Pla</label><input data-gf="num" value="${E(p.num || "")}" inputmode="decimal"></div></div>
+      ${vk.has("escala") ? `<label>Escala</label><div class="gmxp esc">${ESC.map(([n]) => `<button data-g="esca" data-v="${n}" class="${escNorm(p.escala) === n ? "on" : ""}" style="${R.escStyle(n)}">${n}</button>`).join("")}</div>` : ""}
+      ${cs.filter(c => ["desc", "sujeto"].includes(c.k)).map(camp).join("")}
+      <div class="gmgr">${gli("Fet", `<button class="gmsw${p.ok ? " on" : ""}" data-g="ok" aria-label="Fet"></button>`)}${vk.has("dur") ? gli("Min. rodatge", `<span class="gmst"><button data-g="dur" data-d="-5" aria-label="Menys 5 minuts">−</button><b id="gmdv">${+p.dur || 0}′</b><button data-g="dur" data-d="5" aria-label="Més 5 minuts">+</button></span>`) : ""}${gli("Color", `<span class="gmcols">${FILA.map((c, j) => `<button data-g="col" data-v="${j}" class="${(p.color || 0) === j ? "on" : ""}" style="background:${c || "var(--card)"}" aria-label="Color ${j}"></button>`).join("")}</span>`)}${vk.has("loc") ? gbtn("Localització", "ploc", 0, "", E(lnom || "Cap")) : ""}</div>
+      ${cs.filter(c => !["desc", "sujeto"].includes(c.k)).map(camp).join("")}
+      ${vk.has("img") ? `<label>Imatge</label>${p.img ? `<div class="gmimg"><img src="${R.imgUrl(p.img)}" alt=""></div><div class="gmgr">${gbtn("Treure la imatge", "qimg", 1)}</div>` : `<label class="b2" style="display:inline-flex;margin:0">Afegir una imatge<input type="file" accept="image/*" data-gimg hidden></label>`}` : ""}
+      <div class="gmgr">${gbtn("Duplicar", "dupf")}${doc.escenas.length > 1 ? `<div class="gmli" style="flex-wrap:wrap;padding:10px 14px"><span style="width:100%;font-size:13px;color:var(--mut)">Moure a una altra escena</span><div class="gmxp">${doc.escenas.map((x, j) => j === ei ? "" : `<button data-g="mou" data-v="${j}">Esc. ${E(x.num || j + 1)}</button>`).join("")}</div></div>` : ""}${gbtn("Eliminar el pla", "delf", 1)}</div>`;
+    H.sheet(`<div class="gmsh">${h}</div>`, () => { GS = null; R.persTanca(); if (doc && MQ.matches) refrescaM() });
+    setTimeout(() => document.querySelectorAll("#hshc .gmsh textarea").forEach(t => { t.style.height = "auto"; t.style.height = t.scrollHeight + "px" }), 30);
+  }
+  function fitxaEsc(e) {
+    GS = { esc: e }; const ei = doc.escenas.indexOf(e); if (ei < 0) return;
+    const l = e.loc && LOC.get(e.loc), sg = !e.loc && LOC.suggereix(e.lugar, doc.proyecto);
+    const h = `<div class="gmshh"><h2>Escena ${E(e.num || "")}</h2><button class="b" data-k="cerrar">Fet</button></div>
+      <div class="gmg2"><div><label>Número</label><input data-ge="num" value="${E(e.num || "")}" inputmode="decimal"></div><div><label>Pàgines</label><input data-ge="paginas" value="${E(e.paginas || "")}" inputmode="decimal"></div></div>
+      <label>Interior / exterior</label><div class="gmsg">${["INT", "EXT", "INT/EXT"].map(o => `<button data-g="intext" data-v="${o}" class="${(e.intext || "") === o ? "on" : ""}">${o}</button>`).join("")}</div>
+      <label>Lloc / set</label><input data-ge="lugar" value="${E(e.lugar || "")}" placeholder="HABITACIÓ">
+      <label>Moment</label>${xips("momento", e.momento, ["DIA", "NIT", "MATINADA", "CAPVESPRE", "HORA MÀGICA"])}<input data-ge="momento" value="${E(e.momento || "")}" placeholder="Un altre">
+      <label>Sinopsi</label><textarea data-ge="sinopsis" rows="2">${E(e.sinopsis || "")}</textarea>
+      <div class="gmgr">${gbtn("Localització", "eloc", 0, sg ? ` data-sug="${sg.id}"` : "", l ? "📍 " + E(l.nom || "") : sg ? "📍 " + E(sg.nom) + "?" : "Cap")}${gli("Color", `<span class="gmcols">${CESC.map(c => `<button data-g="ecol" data-v="${c}" class="${(e.color || CESC[0]) === c ? "on" : ""}" style="background:${c}" aria-label="Color"></button>`).join("")}</span>`)}</div>
+      <div class="gmgr">${gbtn("Afegir un pla", "addpf")}${ei ? gbtn("Moure amunt", "eup") : ""}${ei < doc.escenas.length - 1 ? gbtn("Moure avall", "edown") : ""}${gbtn("Eliminar l'escena", "dele", 1)}</div>`;
+    H.sheet(`<div class="gmsh">${h}</div>`, () => { GS = null; if (doc && MQ.matches) refrescaM() });
+  }
+  function fitxaMes() {
+    GS = { mes: 1 };
+    const g = (...x) => `<div class="gmgr">${x.join("")}</div>`, a = (t, k, x) => gbtn(t, "act", x, ` data-a="${k}"`);
+    H.sheet(`<div class="gmsh"><div class="gmshh"><h2>Guió tècnic</h2><button class="b" data-k="cerrar">Fet</button></div>
+      <label>Títol</label><input data-gd="titulo" value="${E(doc.titulo || "")}" placeholder="Títol del guió">
+      <label>Versió</label><input data-gd="version" value="${E(doc.version || "")}" placeholder="Versió">
+      ${g(a("Crear pla de rodatge", "plan"))}
+      ${g(a("Descarregar en PDF", "pdf"), a("Descarregar en Excel", "xls"), gli("Idioma", R.selLang()))}
+      ${g(a("Columnes", "cols"), a("Colors", "colors"), a("Renumerar escenes i plans", "renum"), a(doc.font ? "Actualitzar amb una versió nova" : "Importar una versió nova", "nova"))}
+      ${g(a("Eliminar el guió tècnic", "delgt", 1))}
+      <p class="em">Els PDF i Excel es descarreguen; a l'iPhone s'obren i es poden compartir des d'allà.</p></div>`, () => { GS = null; if (doc && MQ.matches) refrescaM() });
+  }
+
+  // ---------- tocs a la llista ----------
+  el.addEventListener("click", async e => {
+    if (!doc || !MQ.matches || !el.querySelector(".gtm")) return;
+    const b = e.target.closest("[data-g]"); if (!b || e.target.closest("a")) return;
+    const g = b.dataset.g, ei = +b.dataset.e, pi = +b.dataset.p;
+    if (g === "pla") {
+      if (Date.now() - gNo < 400) return;
+      const ob = el.querySelector(".gmr.obert"); if (ob) return tancaG(ob);
+      const es = doc.escenas[ei]; return es && fitxaPla(es, es.planos[pi]);
+    }
+    if (g === "esc") { if (Date.now() - gNo < 400) return; return fitxaEsc(doc.escenas[ei]) }
+    if (g === "addp") { e.stopPropagation(); return afegeixPla(ei) }
+    if (g === "nouP") { if (!doc.escenas.length) return H.toast("Afegeix una escena primer"); return afegeixPla(escVista()) }
+    if (g === "nouE") { const u = doc.escenas.at(-1), n = { id: uid(), num: String((+(u && u.num) || doc.escenas.length) + 1), intext: "INT", lugar: "", planos: [] }; doc.escenas.push(n); save(); refrescaM(); return fitxaEsc(n) }
+    if (g === "mes" || g === "titol") return fitxaMes();
+    if (g === "dup") { const es = doc.escenas[ei], p = es.planos[pi]; tancaG(b.closest(".gmr"), 1); es.planos.splice(pi + 1, 0, { ...p, id: uid(), ok: false }); save(); refrescaM(); return H.toast("Duplicat") }
+    if (g === "del") { const es = doc.escenas[ei]; if (!await H.confirma(`Esborrar el pla ${numPl(es, es.planos[pi])}?`, { ok: "Esborrar", perill: 1 })) return tancaG(b.closest(".gmr")); es.planos.splice(pi, 1); save(); return refrescaM() }
+  });
+  // dins les fitxes
+  const shG = document.getElementById("hsh");
+  shG.addEventListener("click", async e => {
+    if (!doc || !MQ.matches || !GS) return;
+    const b = e.target.closest("[data-g]"); if (!b) return; const g = b.dataset.g;
+    if (GS.mes) { if (g === "act") { const k = b.dataset.a; H.cerrar(); return setTimeout(() => accioG(k), 60) } return }
+    if (GS.esc) {
+      const es = GS.esc, ei = doc.escenas.indexOf(es); if (ei < 0) return;
+      if (g === "intext") { es.intext = es.intext === b.dataset.v ? "" : b.dataset.v; b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b && !!es.intext)); return save() }
+      if (g === "xip") { const v = b.dataset.v; es.momento = es.momento === v ? "" : v; b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b && !!es.momento)); const i = b.parentElement.nextElementSibling; if (i && i.tagName === "INPUT") i.value = es.momento; return save() }
+      if (g === "ecol") { es.color = b.dataset.v; b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return save() }
+      if (g === "eloc") { const sug = b.dataset.sug; H.cerrar(); return setTimeout(() => accioG("eloc", { e: ei, ...(sug ? { sug } : {}) }), 60) }
+      if (g === "addpf") { H.cerrar(); return setTimeout(() => afegeixPla(doc.escenas.indexOf(es)), 60) }
+      if (g === "eup" || g === "edown") { const j = g === "eup" ? ei - 1 : ei + 1;[doc.escenas[ei], doc.escenas[j]] = [doc.escenas[j], doc.escenas[ei]]; save(); return fitxaEsc(es) }
+      if (g === "dele") { if (!await H.confirma(`Esborrar l'escena ${es.num || ""} i els seus ${es.planos.length} plans?`, { ok: "Esborrar", perill: 1 })) return; doc.escenas.splice(ei, 1); save(); return H.cerrar() }
+      return;
+    }
+    const { e: es, p } = GS; if (!p) return; const ei = doc.escenas.indexOf(es), pi = es.planos.indexOf(p); if (ei < 0 || pi < 0) return;
+    if (g === "esca") { const v = b.dataset.v; p.escala = escNorm(p.escala) === v ? "" : v; b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b && !!p.escala)); return save() }
+    if (g === "xip") { const k = b.parentElement.dataset.xk, v = b.dataset.v; p[k] = p[k] === v ? "" : v; b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b && !!p[k])); const i = b.parentElement.nextElementSibling; if (i && i.tagName === "INPUT") i.value = p[k]; return save() }
+    if (g === "ok") { b.classList.toggle("on"); p.ok = b.classList.contains("on"); return save() }
+    if (g === "dur") { p.dur = String(Math.max(0, (+p.dur || 0) + +b.dataset.d)); document.getElementById("gmdv").textContent = p.dur + "′"; return save() }
+    if (g === "col") { const j = +b.dataset.v; if (j) p.color = j; else delete p.color; b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return save() }
+    if (g === "ploc") { H.cerrar(); return setTimeout(() => accioG("ploc", { e: ei, p: pi }), 60) }
+    if (g === "qimg") { if (!p.imgSb && !p.imgRecce && !p.imgTrt) H.api("DELETE", "archivo/" + p.img).catch(() => { }); delete p.img; delete p.imgSb; delete p.imgRecce; delete p.imgTrt; save(); return fitxaPla(es, p) }
+    if (g === "dupf") { const c = { ...p, id: uid(), ok: false }; es.planos.splice(pi + 1, 0, c); save(); H.toast("Duplicat"); return fitxaPla(es, c) }
+    if (g === "mou") { const d2 = doc.escenas[+b.dataset.v]; es.planos.splice(pi, 1); d2.planos.push(p); numLliure(d2, p); save(); H.cerrar(); return H.toast("Mogut a l'escena " + (d2.num || "")) }
+    if (g === "delf") { if (!await H.confirma(`Esborrar el pla ${numPl(es, p)}?`, { ok: "Esborrar", perill: 1 })) return; es.planos.splice(pi, 1); save(); return H.cerrar() }
+  });
+  shG.addEventListener("input", e => {
+    const t = e.target; if (!doc || !GS) return;
+    if (t.dataset.gd && GS.mes) { doc[t.dataset.gd] = t.value; return save() }
+    if (t.dataset.ge && GS.esc) { GS.esc[t.dataset.ge] = t.value; if (t.dataset.ge === "momento") t.previousElementSibling?.querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.v.toLowerCase() === t.value.trim().toLowerCase())); if (t.dataset.ge === "num") { const h2 = document.querySelector("#hshc .gmshh h2"); if (h2) h2.textContent = "Escena " + t.value } }
+    else if (t.dataset.gf && GS.p) { GS.p[t.dataset.gf] = t.value; if (OPC[t.dataset.gf]) t.previousElementSibling?.querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.v.toLowerCase() === t.value.trim().toLowerCase())); if (t.dataset.gf === "num") { const h2 = document.querySelector("#hshc .gmshh h2"); if (h2) h2.textContent = "Pla " + numPl(GS.e, GS.p) } }
+    else return;
+    save(); if (t.tagName === "TEXTAREA") { t.style.height = "auto"; t.style.height = t.scrollHeight + "px" }
+  });
+  shG.addEventListener("change", async e => {
+    const t = e.target; if (!doc || !GS || !GS.p || !t.matches("[data-gimg]") || !t.files[0]) return;
+    const { e: es, p } = GS, id = await R.subirImagen(t.files[0]); if (id) { p.img = id; delete p.imgSb; delete p.imgRecce; delete p.imgTrt; save(); fitxaPla(es, p) }
+  });
+  shG.addEventListener("focusin", e => { const t = e.target; if (doc && GS && GS.p && t.dataset.gf === "sujeto") R.persPick(t, doc.proyecto, () => t.dispatchEvent(new Event("input", { bubbles: true }))) });
+
+  // ---------- gestos: lliscar i mantenir premut per moure un pla ----------
+  const obreG = r => { r.classList.add("obert"); r.querySelector(".gmc").style.transform = `translateX(${-GACT}px)` };
+  function tancaG(r, ara) { if (!r) return; const c = r.querySelector(".gmc"); if (ara) c.style.transition = "none"; c.style.transform = ""; r.classList.remove("obert", "llest"); if (ara) requestAnimationFrame(() => c.style.transition = "") }
+  el.addEventListener("pointerdown", e => {
+    if (!doc || !MQ.matches || e.button || !el.querySelector(".gtm")) return;
+    const r = e.target.closest(".gml > .gmr"); if (!r || e.target.closest(".gmact button")) return;
+    const ob = el.querySelector(".gmr.obert"); if (ob && ob !== r) tancaG(ob);
+    GG = { r, c: r.querySelector(".gmc"), x: e.clientX, y: e.clientY, cy: e.clientY, dx: 0, mode: "", id: e.pointerId, base: r.classList.contains("obert") ? -GACT : 0 };
+    GG.lp = setTimeout(() => { if (GG && !GG.mode) iniDragG() }, 420);
+  });
+  el.addEventListener("pointermove", e => {
+    if (!GG || e.pointerId !== GG.id) return;
+    const dx = e.clientX - GG.x, dy = e.clientY - GG.y;
+    if (GG.mode === "drag") { GG.cy = e.clientY; return movDragG() }
+    if (!GG.mode) {
+      if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) { clearTimeout(GG.lp); GG = null; return }
+      if (Math.abs(dx) <= 10) return;
+      clearTimeout(GG.lp); GG.mode = "sw"; GG.c.style.transition = "none";
+    }
+    let x = GG.base + dx;
+    if (x < -GACT) x = -GACT + (x + GACT) / 3;
+    if (x > 110) x = 110 + (x - 110) / 3;
+    GG.dx = dx; GG.c.style.transform = `translateX(${x}px)`; GG.r.classList.toggle("llest", x > 90);
+  });
+  const fiG = e => {
+    if (!GG || (e && e.pointerId !== GG.id)) return; clearTimeout(GG.lp);
+    if (GG.mode === "drag") return fiDragG(e && e.type === "pointercancel");
+    if (GG.mode === "sw") {
+      const x = GG.base + GG.dx, r = GG.r; GG.c.style.transition = ""; gNo = Date.now();
+      if (x > 90) { tancaG(r); const es = doc.escenas[+r.dataset.e], p = es && es.planos[+r.dataset.p]; if (p) { p.ok = !p.ok; save(); if (navigator.vibrate) navigator.vibrate(8); setTimeout(refrescaM, 260) } }
+      else if (x < -GACT / 2) obreG(r); else tancaG(r);
+    }
+    GG = null;
+  };
+  el.addEventListener("pointerup", fiG); el.addEventListener("pointercancel", fiG);
+  el.addEventListener("touchmove", e => { if (GG && GG.mode) e.preventDefault() }, { passive: false });
+  el.addEventListener("contextmenu", e => { if (MQ.matches && e.target.closest(".gml")) e.preventDefault() });
+  // la llista plana (capçaleres i plans): un pla mogut va a l'escena de la capçalera que té a sobre
+  function iniDragG() {
+    const l = el.querySelector(".gml"), rs = [...l.querySelectorAll(":scope > .gmr, :scope > .gmh")];
+    GG.mode = "drag"; GG.rows = rs; GG.from = rs.indexOf(GG.r); GG.to = GG.from; GG.sy0 = window.scrollY;
+    GG.tops = rs.map(x => { const b = x.getBoundingClientRect(); return { t: b.top + window.scrollY, h: b.height } });
+    GG.h = GG.tops[GG.from].h; l.classList.add("gmarr"); GG.r.classList.add("gmdrag"); GG.r.style.transform = "scale(1.02)";
+    if (navigator.vibrate) navigator.vibrate(12);
+    const auto = () => { if (!GG || GG.mode !== "drag") return; const v = GG.cy < 140 ? -Math.ceil((140 - GG.cy) / 10) : GG.cy > innerHeight - 190 ? Math.ceil((GG.cy - innerHeight + 190) / 10) : 0; if (v) { window.scrollBy(0, v); movDragG() } GG.raf = requestAnimationFrame(auto) };
+    GG.raf = requestAnimationFrame(auto);
+  }
+  function movDragG() {
+    const dy = GG.cy + window.scrollY - (GG.y + GG.sy0), cen = GG.tops[GG.from].t + GG.h / 2 + dy;
+    GG.r.style.transform = `translateY(${dy}px) scale(1.02)`;
+    let to = 0; GG.tops.forEach((x, j) => { if (j !== GG.from && x.t + x.h / 2 < cen) to++ }); GG.to = Math.max(1, to); // mai per sobre de la primera escena
+    GG.rows.forEach((x, j) => { if (j === GG.from) return; const s = GG.from < GG.to ? (j > GG.from && j <= GG.to ? -GG.h : 0) : (j >= GG.to && j < GG.from ? GG.h : 0); x.style.transform = s ? `translateY(${s}px)` : "" });
+  }
+  function fiDragG(cancel) {
+    cancelAnimationFrame(GG.raf); gNo = Date.now();
+    const { from, to, rows } = GG; GG = null;
+    if (!cancel && from !== to) {
+      const it = rows.map(x => x.classList.contains("gmh") ? { e: doc.escenas[+x.dataset.e] } : { p: doc.escenas[+x.dataset.e].planos[+x.dataset.p] });
+      const [m] = it.splice(from, 1); it.splice(to, 0, m);
+      const abans = m.p && doc.escenas.find(s => s.planos.includes(m.p));
+      let cur = null; doc.escenas.forEach(s => s.planos = []);
+      it.forEach(x => { if (x.e) cur = x.e; else if (cur) cur.planos.push(x.p) });
+      const ara = m.p && doc.escenas.find(s => s.planos.includes(m.p)); if (ara && ara !== abans) numLliure(ara, m.p);
+      save();
+    }
+    refrescaM();
   }
 
   // en tornar a la secció, el guió obert es torna a pintar (pot haver canviat des d'una altra part del hub, p. ex. la cançó del videoclip)
