@@ -502,6 +502,55 @@ async function pontCal(request, db, j) {
   const ev = (await esdeveniments(db)).filter(e => (/^\d{4}-\d{2}-\d{2}$/.test(e.fi || "") && e.fi.replace(/-/g, "") > e.d ? e.fi.replace(/-/g, "") : e.d) >= lim(-62) && e.d <= lim(1827)).map(e => ({ ...e, esb: /^(tarea|reunion|event):/.test(e.uid) }));
   return j({ ev, vistos: st.vistos || [], fets, creats });
 }
+// «Referència al hub»: projectes que no estan acabats (els meus primer) i la referència nova (doc ref:).
+// Fotos i vídeos arriben tal qual (pot ser HEIC): es desen com a `pend` i el hub els processa en obrir Referències
+// (còpia lleugera JPEG, fotograma del vídeo i original al Drive, com si s'haguessin pujat des del hub).
+const REF_BIB = "Només a la biblioteca";
+async function projRefs(db) {
+  const { results } = await db.prepare("SELECT id,data FROM docs WHERE id LIKE 'proyecto:%'").all();
+  const meu = d => { const r = [].concat(d.rol || []); return !r.length || r.some(x => /direcci|gui/i.test(x)) };
+  return results.map(x => { try { const d = JSON.parse(x.data); return { id: x.id, t: String(d.titulo || "").trim(), d } } catch (e) { return null } })
+    .filter(p => p && p.t && p.d.estado !== "Acabat").sort((a, b) => (meu(b.d) - meu(a.d)) || ((a.d.ord ?? 1e9) - (b.d.ord ?? 1e9)) || a.t.localeCompare(b.t));
+}
+async function refDrecera(q, request, db, env, txt, u) {
+  let pn = String(q.get("p") || ""), pr = null, proyectos = [], on = "la biblioteca";
+  const triaP = async () => { pn = pn.trim().toLowerCase(); pr = pn && pn !== REF_BIB.toLowerCase() ? (await projRefs(db)).find(p => p.t.toLowerCase() === pn) || null : null; proyectos = pr ? [pr.id] : []; on = pr ? pr.t : "la biblioteca" };
+  await triaP(); const avui = diaMadrid();
+  const nou = async d => { await db.prepare("INSERT INTO docs(id,data,updated) VALUES(?1,?2,?3)").bind("ref:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), JSON.stringify({ data: avui, tags: [], proyectos, ...d }), Date.now()).run() };
+  let text = String(u || "");
+  if (request.method === "POST") {
+    const buf = await request.arrayBuffer(), cap = new Uint8Array(buf, 0, Math.min(16, buf.byteLength)), ascii = String.fromCharCode(...cap);
+    let tipo = (request.headers.get("content-type") || "").split(";")[0].trim();
+    if (!/^(video|image)\//.test(tipo)) tipo = /ftypqt/.test(ascii) ? "video/quicktime" : /ftyp(hei|mif|avif)/.test(ascii) ? "image/heic" : /ftyp/.test(ascii) ? "video/mp4" : cap[0] === 0xff && cap[1] === 0xd8 ? "image/jpeg" : cap[0] === 0x89 && cap[1] === 0x50 ? "image/png" : /^RIFF/.test(ascii) && /WEBP/.test(String.fromCharCode(...new Uint8Array(buf, 0, Math.min(16, buf.byteLength)))) ? "image/webp" : "";
+    if (tipo) {
+      const mx = env.FITXERS ? MAXR2 : MAXKV; if (buf.byteLength > mx) return txt("L'arxiu fa " + (buf.byteLength / 1048576).toFixed(0) + " MB i el màxim és " + Math.round(mx / 1048576) + ". A la drecera, «Codificar contenido multimedia» a 720p.", 413);
+      const video = /^video\//.test(tipo), ext = { "video/quicktime": "mov", "video/mp4": "mp4", "image/heic": "heic", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[tipo] || "bin";
+      const hora = new Date().toLocaleTimeString("ca-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit" }), dm = avuiFmt();
+      const nom = (video ? "video-" : "foto-") + dm.replace("/", "-") + "-" + hora.replace(":", "") + "." + ext, aid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      await desaArxiu(env, aid, buf, { nombre: nom, tipo, size: buf.byteLength });
+      await nou({ titulo: String(q.get("t") || "").trim().slice(0, 140) || (video ? "Vídeo" : "Foto") + " · " + dm, nom, tipus: video ? "Vídeo" : "Foto", pend: { id: aid, tipo, nom, size: buf.byteLength } });
+      return txt("✓ Afegida a " + on);
+    }
+    if (buf.byteLength && buf.byteLength < 20000) { const b = new TextDecoder().decode(buf); try { const o = JSON.parse(b); text = String(o.u || o.url || ""); if (o.p) { pn = String(o.p); await triaP() } } catch (e) { text = b } }
+  }
+  for (let i = 0; i < 2; i++) { try { const d = decodeURIComponent(text); if (d === text) break; text = d } catch (e) { break } }
+  const mu = text.match(/https?:\/\/[^\s<>"]+/); if (!mu) return txt("No ha arribat cap enllaç, foto ni vídeo." + (text ? " He rebut: " + text.slice(0, 160) : ""), 400);
+  const url = mu[0].replace(/[).,;»”']+$/, ""), nota = text.replace(mu[0], "").trim().slice(0, 500);
+  // ja hi és (mateix enllaç sense paràmetres de seguiment): només s'afegeix al projecte
+  const clau = x => String(x || "").replace(/#.*$/, "").replace(/[?&](utm_\w+|usp|igsh|igshid|si|fbclid|img_index)=[^&]*/g, "").replace(/\/+$/, "").replace(/^https?:\/\/(www\.|m\.)?/i, "").toLowerCase();
+  const { results } = await db.prepare("SELECT id,data FROM docs WHERE id LIKE 'ref:%'").all();
+  for (const x of results) { let d; try { d = JSON.parse(x.data) } catch (e) { continue } if (clau(d.url || d.font) !== clau(url)) continue;
+    if (pr && !(d.proyectos || []).includes(pr.id)) { d.proyectos = (d.proyectos || []).concat(pr.id); await db.prepare("UPDATE docs SET data=?1,updated=?2 WHERE id=?3").bind(JSON.stringify(d), Date.now(), x.id).run(); return txt("Ja era a la biblioteca: afegida a " + on) }
+    return txt("Aquesta referència ja hi és.") }
+  const h = new URL(url).hostname.replace(/^(www|m)\./, ""), yt = (url.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/) || [])[1], vm = (url.match(/vimeo\.com\/(?:video\/)?(\d+)/) || [])[1];
+  const plat = yt ? "YouTube" : vm ? "Vimeo" : /instagram\.com$/.test(h) ? "Instagram" : /tiktok\.com$/.test(h) ? "TikTok" : /pinterest\.|pin\.it$/.test(h) ? "Pinterest" : /^(drive|docs)\.google\.com$/.test(h) ? "Drive" : "Web";
+  let meta = {}; try { meta = await paginaMeta(new URL(url), o => o) } catch (e) { }
+  const th = meta.thumb || (yt ? `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : ""); let img = "";
+  if (th) try { const r = await fetch(th, { headers: { "user-agent": "facebookexternalhit/1.1" } }); const ct = r.headers.get("content-type") || ""; if (r.ok && /^image\//.test(ct)) { const b = await r.arrayBuffer(); if (b.byteLength && b.byteLength < 15 * 1048576) { img = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); await desaArxiu(env, img, b, { nombre: "miniatura.jpg", tipo: ct.split(";")[0], size: b.byteLength }) } } } catch (e) { img = "" }
+  const titulo = String(meta.titol || "").slice(0, 140) || (plat !== "Web" ? plat : h);
+  await nou({ titulo, url, plat, tipus: yt || vm ? "Vídeo" : "Enllaç", ...(img ? { img } : {}), ...(nota ? { nota } : {}) });
+  return txt("✓ Afegida a " + on + ": " + titulo);
+}
 // Drecera de l'iPhone: des d'un perfil d'Instagram, Compartir → «Contactat al hub». Enllaç secret a secret:drecera.
 async function dreceraCfg(m, request, db, j) {
   const r = await db.prepare("SELECT data FROM docs WHERE id='secret:drecera'").first();
@@ -538,6 +587,9 @@ async function drecera(t, request, db, env) {
     await db.prepare("INSERT INTO docs(id,data,updated) VALUES(?1,?2,?3)").bind("idea:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), JSON.stringify(d), Date.now()).run();
     return txt("✓ Al Brainstorm: " + titol);
   }
+  // «Referència al hub» (Instagram, Fotos, Safari…: Compartir): ?rl=1 → projectes (un per línia); ?rf=1&p=<projecte> + enllaç (?u= o el cos) o l'arxiu al cos
+  if (q.get("rl") !== null) return txt((await projRefs(db)).map(p => p.t).concat(REF_BIB).join("\n"));
+  if (q.get("rf") !== null) return refDrecera(q, request, db, env, txt, u);
   if (request.method === "POST") { const b = await request.text(); try { const o = JSON.parse(b); u = o.u || o.url || u } catch (e) { u = b || u } }
   const avuiM = diaMadrid();
   // «Apunta al hub» (Siri): ?x=text → tasca per avui; si comença per «idea», va a Idees
