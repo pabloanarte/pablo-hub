@@ -425,7 +425,7 @@ html:has(#s-planes:not([hidden]) .pm),body:has(#s-planes:not([hidden]) .pm){over
 .pmc{position:relative;display:flex;align-items:stretch;gap:8px;padding:8px 12px 8px 0;min-width:0;background:var(--card);touch-action:pan-y;transition:transform .32s cubic-bezier(.2,.9,.25,1);cursor:pointer;min-height:44px}
 .pmc .phh{flex:none;width:46px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;color:var(--ink);padding-top:1px}
 .pmc .phh i{display:block;font-style:normal;font-size:10px;color:var(--tint,#007aff);text-transform:uppercase;letter-spacing:.03em}
-.pmc[style*="--fc"]{background:color-mix(in srgb,var(--fc) 55%,var(--card))}[data-tema="fosc"] .pmc[style*="--fc"]{background:color-mix(in srgb,var(--fc) 16%,var(--card))}
+.pmc.col{background:var(--fc);color:var(--ft)}.pmr .pmc.col,.pmr .pmc.col .phh,.pmr .pmc.col .pds,.pmr .pmc.col .pt1,.pmr .pmc.col .pbd,.pmr .pmc.col .pbd b{color:var(--ft)}.pmc.col .pps,.pmc.col .phh small{color:var(--ft);opacity:.7}.pmc.col .pdu{background:rgba(0,0,0,.08);color:var(--ft)}.pmset.col{background:var(--fc);color:var(--ft)}.pmset.col .plc{color:var(--ft);opacity:.75}
 .pmc .pbr{flex:none;width:3px;border-radius:2px;background:var(--fill,#ddd)}
 .pmc .pbd{flex:1;min-width:0}
 .pmc .pt1{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;min-width:0}
@@ -501,16 +501,16 @@ html:has(#s-planes:not([hidden]) .pm),body:has(#s-planes:not([hidden]) .pm){over
     const fija = f.fija && aMin(f.fija) != null ? `<i>fixa</i>` : "";
     if (f.tipo === "set") {
       const l = LOC.get(lset(f, d));
-      return `<div class="pmset" data-m="fila" data-i="${i}"><span class="pnm">${E(f.texto || "Set sense nom")}</span>${l ? `<span class="plc">· ${E(l.nom || "")}</span>` : ""}</div>`;
+      return `<div class="pmset${BANDA.set ? " col" : ""}" data-m="fila" data-i="${i}" style="${BANDA.set ? `--fc:${BANDA.set};--ft:${R.txtSobre(BANDA.set)}` : ""}"><span class="pnm">${E(f.texto || "Set sense nom")}</span>${l ? `<span class="plc">· ${E(l.nom || "")}</span>` : ""}</div>`;
     }
     const acc = `<div class="pmact">${f.tipo === "plano" ? `<div class="pmok">${ICO.check}${f.rodado ? "Pendent" : "Rodat"}</div>` : `<span class="pmsp"></span>`}<button class="pad" data-m="dup" data-i="${i}">Duplicar</button><button class="pax" data-m="delr" data-i="${i}">Esborrar</button></div>`;
     if (f.tipo !== "plano") {
       const dur = ["proceso", "comida"].includes(f.tipo);
-      return `<div class="pmr pmx${f.tipo === "wrap" ? " pmw" : ""}" data-i="${i}">${acc}<div class="pmc" data-m="fila" data-i="${i}"><div class="phh">${aHora(h.ini)}${dur ? `<small>${aHora(h.fin)}</small>` : ""}${fija}</div><i class="pbr" style="background:${BANDA[f.tipo] || "#ddd"}"></i><div class="pbd"><b>${E(f.texto || ETQ[f.tipo] || "")}</b></div>${dur ? `<span class="pdu">${+f.dur || 0}′</span>` : ""}</div></div>`;
+      return `<div class="pmr pmx${f.tipo === "wrap" ? " pmw" : ""}" data-i="${i}">${acc}<div class="pmc${BANDA[f.tipo] ? " col" : ""}" data-m="fila" data-i="${i}" style="${BANDA[f.tipo] ? `--fc:${BANDA[f.tipo]};--ft:${R.txtSobre(BANDA[f.tipo])}` : ""}"><div class="phh">${aHora(h.ini)}${dur ? `<small>${aHora(h.fin)}</small>` : ""}${fija}</div><i class="pbr" style="background:${BANDA[f.tipo] || "#ddd"}"></i><div class="pbd"><b>${E(f.texto || ETQ[f.tipo] || "")}</b></div>${dur ? `<span class="pdu">${+f.dur || 0}′</span>` : ""}</div></div>`;
     }
-    const ec = f.escala ? escColor(f.escala) : "", fons = FILA[f.color] ? `--fc:${FILA[f.color]}` : "";
+    const ec = f.escala ? escColor(f.escala) : "", fons = FILA[f.color] ? `--fc:${FILA[f.color]};--ft:${R.txtSobre(FILA[f.color])}` : "";
     const ds = String(f.desc || "").trim().split("\n")[0];
-    return `<div class="pmr${f.rodado ? " fet" : ""}" data-i="${i}">${acc}<div class="pmc" data-m="fila" data-i="${i}" style="${fons}"><div class="phh">${aHora(h.ini)}${fija}</div><i class="pbr" style="background:${ec || "var(--fill)"}"></i><div class="pbd"><div class="pt1"><span class="pokc">${ICO.check}</span>${E(numDe(f) || "Pla")}${f.escala ? `<span class="pmes" style="${R.escStyle(f.escala)}">${E(R.escX(f.escala) || f.escala)}</span>` : ""}</div>${ds ? `<div class="pds">${E(ds)}</div>` : ""}${f.personajes ? `<div class="pps">${E(f.personajes)}</div>` : ""}</div>${f.img ? `<img class="pim" src="${R.imgUrl(f.img)}" alt="" loading="lazy">` : ""}<span class="pdu">${+f.dur || 0}′</span></div></div>`;
+    return `<div class="pmr${f.rodado ? " fet" : ""}" data-i="${i}">${acc}<div class="pmc${fons ? " col" : ""}" data-m="fila" data-i="${i}" style="${fons}"><div class="phh">${aHora(h.ini)}${fija}</div><i class="pbr" style="background:${ec || "var(--fill)"}"></i><div class="pbd"><div class="pt1"><span class="pokc">${ICO.check}</span>${E(numDe(f) || "Pla")}${f.escala ? `<span class="pmes" style="${R.escStyle(f.escala)}">${E(R.escX(f.escala) || f.escala)}</span>` : ""}</div>${ds ? `<div class="pds">${E(ds)}</div>` : ""}${f.personajes ? `<div class="pps">${E(f.personajes)}</div>` : ""}</div>${f.img ? `<img class="pim" src="${R.imgUrl(f.img)}" alt="" loading="lazy">` : ""}<span class="pdu">${+f.dur || 0}′</span></div></div>`;
   }
   function citM(d) {
     const ls = (d.calls || "").split("\n").map((l, n) => ({ n, ...linia(l) })).filter(x => (x.h + x.t).trim());
