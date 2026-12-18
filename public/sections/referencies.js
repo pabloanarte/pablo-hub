@@ -19,15 +19,8 @@
     if (tag && !tg.includes(tag)) tag = "";
     const ls = base.filter(r => (!tag || tags(r).includes(tag)) && (!q || H.valors(r).toLowerCase().includes(q) || (r.proyectos || []).some(id => pn(id).toLowerCase().includes(q)))).sort((a, b) => (b.data || "").localeCompare(a.data || "") || (b.ord || 0) - (a.ord || 0));
     processa(ls0);
-    if (MQ.matches) return pintaM({ ls, tg, base, pid, meus });
     const carp = dr.connectat && (pid ? dr.carpetes && dr.carpetes[pid] && dr.carpetes[pid].refs : dr.biblioteca);
-    el.innerHTML = `<div class="bar"><input class="hq" id="rfq" placeholder="Cerca…" value="${E(q)}" style="max-width:320px">${pid ? "" : `<select id="rffp" style="width:auto"><option value="">Tots els projectes</option><option value="cap" ${fp === "cap" ? "selected" : ""}>Sense projecte</option>${meus.map(p => `<option value="${p.id}" ${fp === p.id ? "selected" : ""}>${E(p.titulo || "")}</option>`).join("")}</select>`}<span style="flex:1"></span>
-        ${pid ? `<button class="b2" data-fk="bib">Afegir de la biblioteca</button>` : ""}<button class="b2" data-fk="pdf" title="Treure les fotos d'un PDF">+ D'un PDF</button><button class="b2" data-fk="enllac">+ Enllaç</button><label class="b">+ Pujar<input type="file" multiple accept="image/*,video/*" id="rfup" hidden></label></div>
-      ${tg.length ? `<div class="seg"><button class="t ${tag ? "" : "on"}" data-fk="tag" data-v="">Totes</button>${tg.map(t => `<button class="t ${tag === t ? "on" : ""}" data-fk="tag" data-v="${E(t)}">${E(t)}</button>`).join("")}</div>` : ""}
-      <div class="mddr">${dr.connectat ? `<span><b>Drive connectat.</b> Els originals es desen ${carp ? `a <a href="${E(carp)}" target="_blank" rel="noopener">${pid ? "la carpeta Referències del projecte" : "la carpeta de la biblioteca"}</a>` : "al Drive"}; el que hi pugis directament arriba aquí sol.</span>` : `<span>Es desen aquí en versió lleugera. Per guardar els originals al Drive del segon compte, connecta'l a <a href="#" data-fk="cfg">Configuració</a>.</span>`}</div>
-      ${ls.length ? `<div class="mdmas" id="rfdrop">${ls.map(r => `<div class="mdref" data-fk="veure" data-id="${r.id}">${r.img ? `<img src="${MED.url(r.img)}" alt="" loading="lazy">` : r.url && (H.video(r.url) || {}).thumb ? `<img src="${E(H.video(r.url).thumb)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=mdlnk><b>'+this.dataset.t+'</b>YouTube</span>'" data-t="${E(E(r.titulo || ""))}">` : r.url ? `<span class="mdnoimg mdlnk"><b>${E(r.titulo || "")}</b>${E((() => { try { return new URL(r.url).hostname.replace(/^www\./, "") } catch (e) { return "" } })())}</span>` : `<span class="mdnoimg">${E(r.titulo || r.nom || "")}</span>`}${r.url ? `<i class="mdv">${r.plat === "YouTube" || r.plat === "Vimeo" ? "▶ " : "↗ "}${E(r.plat || "Enllaç")}</i>` : r.tipus === "Vídeo" ? `<i class="mdv">▶</i>` : ""}${!pid && (r.proyectos || []).length ? `<small>${E((r.proyectos || []).map(pn).filter(Boolean).join(" · "))}</small>` : ""}</div>`).join("")}</div>`
-        : `<div class="card" id="rfdrop"><p class="em" style="margin:6px 0">${base.length ? "Res amb aquest filtre." : pid ? "Encara no hi ha referències d'aquest projecte. Puja imatges, arrossega-les aquí, enganxa un enllaç (Drive, YouTube, Vimeo, una web…) o afegeix-ne de la biblioteca." : "La biblioteca és buida. Puja imatges o vídeos de referència, arrossega'ls aquí o enganxa'n l'enllaç."}</p></div>`}`;
-    const i = el.querySelector("#rfq"); if (i && q) { i.focus(); i.setSelectionRange(q.length, q.length) }
+    pintaM({ ls, tg, base, pid, meus, dr, carp, pnom: pid ? pn(pid) : "" });
   }
 
   async function puja(files) {
@@ -116,13 +109,20 @@
     if (k === "pdf") { const pid = H.pj() === "-" ? "" : H.pj(); return PDFIMG.tria({ desti: { t: "ref", proj: pid || (fp && fp !== "cap" ? fp : "") }, fet: pintar }) }
     if (k === "bib") return deBib();
   });
-  document.addEventListener("paste", e => { if (el.hidden || !document.getElementById("hsh").hidden || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "") || (document.activeElement || {}).isContentEditable) return; const t = (e.clipboardData && e.clipboardData.getData("text") || "").trim(); if (/^https?:\/\/\S+$/i.test(t)) { e.preventDefault(); desDEnllac(t) } });
+  document.addEventListener("paste", e => { if (el.hidden || !document.getElementById("hsh").hidden || VW || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "") || (document.activeElement || {}).isContentEditable) return; const fs = [...((e.clipboardData && e.clipboardData.files) || [])].filter(f => /^(image|video)\//.test(f.type)); if (fs.length) { e.preventDefault(); return safata(fs) } const t = (e.clipboardData && e.clipboardData.getData("text") || "").trim(); if (/^https?:\/\/\S+$/i.test(t)) { e.preventDefault(); desDEnllac(t) } });
   el.addEventListener("input", e => { if (e.target.id === "rfq") { q = e.target.value.toLowerCase(); pintar() } });
   window.addEventListener("hub-sec", e => { if (e.detail !== "referencies") { SEL = null; tancaV() } });
   el.addEventListener("change", e => { const t = e.target; if (t.id === "rfup" && t.files.length) { const fs = [...t.files]; t.value = ""; puja(fs) } if (t.id === "rffp") { fp = t.value; pintar() } });
-  el.addEventListener("dragover", e => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); el.classList.add("drop") } });
+  const deFora = dt => !dt.types.includes(RMID) && (dt.types.includes("Files") || dt.types.includes("text/uri-list"));
+  el.addEventListener("dragover", e => { if (deFora(e.dataTransfer)) { e.preventDefault(); el.classList.add("drop") } });
   el.addEventListener("dragleave", e => { if (!el.contains(e.relatedTarget)) el.classList.remove("drop") });
-  el.addEventListener("drop", e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); el.classList.remove("drop"); puja(e.dataTransfer.files) });
+  el.addEventListener("drop", e => {
+    el.classList.remove("drop"); const dt = e.dataTransfer; if (dt.types.includes(RMID)) return;
+    const fs = [...dt.files].filter(f => /^(image|video)\//.test(f.type) || /\.(heic|mov|mp4|m4v|jpe?g|png|webp)$/i.test(f.name));
+    if (fs.length) { e.preventDefault(); return safata(fs) }
+    const u = (dt.getData("text/uri-list") || dt.getData("text/plain") || "").split("\n").find(l => /^https?:\/\//i.test(l.trim()));
+    if (u) { e.preventDefault(); desDEnllac(u.trim()) }
+  });
   // ---------- iPhone (≤ 760 px): veure i afegir referències com en una app ----------
   // Graella de dues columnes, filtres (tipus, projecte, etiquetes), botó + (Galeria, Càmera, Enganxar, Biblioteca/PDF, drecera),
   // safata de pujada amb etiquetes d'un toc, visor a pantalla completa (lliscar, pessigar, baixar per tancar) i seleccionar.
@@ -130,7 +130,9 @@
   // còpia lleugera, el fotograma i l'original al Drive amb MED.puja, com si s'haguessin pujat des d'aquí.
   const MQ = matchMedia("(max-width:760px)");
   MQ.addEventListener("change", () => { if (!el.hidden) pintar() });
-  let tipF = "", cerca = false, SEL = null, LV = [], LP = null, supClic = 0, VW = null, PROC = false;
+  let tipF = "", cerca = false, SEL = null, LV = [], LP = null, supClic = 0, VW = null, PROC = false, ULTS = null;
+  const RMID = "application/x-hub-ref", fi = matchMedia("(hover:hover) and (pointer:fine)");
+  let MIDA = 230; try { MIDA = +localStorage.getItem("rm-mida") || 230 } catch (e) { }
   const esVid = r => r.tipus === "Vídeo", esLnk = r => !!r.url && !esVid(r), esImg = r => !r.url && !esVid(r);
   const host = u => { try { return new URL(u).hostname.replace(/^www\./, "") } catch (e) { return "" } };
   const thumbDe = r => r.img ? MED.url(r.img) : r.url && (H.video(r.url) || {}).thumb ? H.video(r.url).thumb : r.pend && /^image\//.test(r.pend.tipo) ? MED.url(r.pend.id) : "";
@@ -177,7 +179,7 @@ html:has(#s-referencies:not([hidden]) .rm),body:has(#s-referencies:not([hidden])
 .rmbuit{padding:40px 24px;text-align:center;color:var(--mut);font-size:15px}
 .rmfab{position:fixed;right:18px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:20;width:58px;height:58px;border-radius:29px;border:0;background:var(--tint,#007aff);color:#fff;font-size:32px;font-weight:300;line-height:1;box-shadow:0 8px 24px rgba(0,0,0,.22);cursor:pointer;display:grid;place-items:center}
 .rmfab:active{transform:scale(.94)}
-@media(min-width:761px){.rmfab,.rmsb{display:none!important}}
+@media(min-width:761px){.rmfab{display:none!important}}
 .rmsb{position:fixed;left:12px;right:12px;box-sizing:border-box;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:20;display:flex;align-items:center;gap:6px;padding:8px 8px 8px 16px;border-radius:24px;background:var(--lgBg,var(--card));-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);box-shadow:0 6px 22px rgba(0,0,0,.16);border:.5px solid var(--sep,rgba(0,0,0,.08));font-size:14px}
 .rmsb span{flex:1;min-width:0;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rmsb button{flex:none;border:0;background:var(--fill);color:var(--tint,#007aff);font-size:14px;font-weight:600;padding:8px 12px;border-radius:18px;cursor:pointer}
@@ -219,6 +221,55 @@ html:has(#s-referencies:not([hidden]) .rm),body:has(#s-referencies:not([hidden])
 .rmvb{display:flex;gap:8px;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px)}
 .rmvb button{flex:1;border:0;border-radius:14px;padding:12px 0;background:rgba(255,255,255,.14);color:#fff;font-size:15px;font-weight:500;cursor:pointer}
 .rmvb button.x{color:#ff6961}
+
+.rmov,.rmqd,.rmmida,.rmadd,.rmdr,.rmdica,.rmva,.rmvd{display:none}
+.rmck{display:none}.rmck.vis{display:grid}
+.rmvw{flex:1;display:flex;min-height:0;position:relative;overflow:hidden}
+.rmvm{flex:1;min-width:0;display:flex;position:relative;overflow:hidden}.rmvm .rmvk{flex:1;min-width:0}
+@media(min-width:761px){
+  .rm{margin:0;contain:none;padding-bottom:90px}
+  .rmh{padding:0;gap:10px;min-height:52px}.rmh h1{font-size:30px}
+  .rmmob{display:none!important}
+  .rmqd{display:block;width:240px;margin:0;border-radius:10px;background:var(--fill,rgba(118,118,128,.12));border:0;padding:8px 12px;font-size:14px}
+  .rmmida{display:flex;align-items:center;gap:6px;color:var(--mut);margin:0;text-transform:none;letter-spacing:0}.rmmida input{width:110px;margin:0}
+  .rmadd{display:inline-flex;margin:0}
+  .rmch{padding:8px 0 2px;flex-wrap:wrap}
+  .rmdica{display:inline-block;align-self:center;font-size:12px;color:var(--mut);margin-left:6px}
+  .rmdr{display:block;font-size:12px;color:var(--mut);margin:18px 0 0}
+  .rmg{columns:var(--rmw,230px) auto;column-gap:12px;padding:14px 0 0}
+  .rmt{margin-bottom:12px;border-radius:14px}
+  .rmt:active{transform:none}
+  .rmov{display:block;position:absolute;left:0;right:0;bottom:0;padding:28px 12px 10px;background:linear-gradient(transparent,rgba(0,0,0,.62));color:#fff;opacity:0;transition:opacity .18s;pointer-events:none}
+  .rmov b{display:block;font-size:13px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rmov small{display:block;font-size:11px;opacity:.85;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rmt:hover .rmov{opacity:1}
+  .rmt .rmck{display:grid;opacity:0;transition:opacity .15s;cursor:pointer}
+  .rmt:hover .rmck,.rmt.on .rmck,.rmck.vis{opacity:1}
+  .rmt:hover{box-shadow:0 6px 20px rgba(0,0,0,.12)}
+  .rmarr .rmt{transition:none}
+  .rmtg button.rmsobre{background:var(--tint,#007aff);color:#fff;transform:scale(1.08)}
+  .rmarr .rmtg button{outline:1.5px dashed var(--tint,#007aff);outline-offset:1px}
+  .rmsb{left:50%;right:auto;transform:translateX(-50%);bottom:28px;width:auto;min-width:440px}
+  .rmfab{display:none}
+  #s-referencies.drop .rm::before{content:"";position:fixed;inset:16px;border:3px dashed var(--tint,#007aff);border-radius:24px;background:color-mix(in srgb,var(--tint,#007aff) 8%,transparent);z-index:30;pointer-events:none}
+  #s-referencies.drop .rm::after{content:attr(data-drop);position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;font-weight:600;color:var(--tint,#007aff);background:var(--card);padding:14px 22px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.15);z-index:31;pointer-events:none}
+  .rmbig .rmcam{display:none}
+  .rmv{background:#0c0c0e}
+  .rmvc,.rmvb{display:none}
+  .rmva{display:grid;place-items:center;position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:23px;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:28px;cursor:pointer;z-index:2}
+  .rmva:hover{background:rgba(255,255,255,.26)}.rmva.e{left:16px}.rmva.d{right:16px}
+  .rmvs{padding:12px 76px}
+  .rmvd{display:flex;flex-direction:column;gap:6px;width:340px;flex:none;background:var(--card);color:var(--ink);padding:18px;overflow-y:auto;border-radius:16px 0 0 0}
+  .rmvd label{font-size:12px;color:var(--mut);margin:10px 0 0;text-transform:none;letter-spacing:0}
+  .rmvd .rmvt1{font-size:18px;font-weight:600;border:0;background:transparent;padding:4px 0;margin:0}
+  .rmvd textarea,.rmvd input{margin:0}
+  .rmvh{color:var(--tint,#007aff);font-size:14px;text-decoration:none}
+  .rmvtg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .rmvtg span{display:inline-flex;align-items:center;gap:2px;background:var(--fill);border-radius:14px;padding:4px 4px 4px 10px;font-size:13px}
+  .rmvtg span button{border:0;background:none;color:var(--mut);font-size:15px;cursor:pointer;padding:0 4px}
+  .rmvtg input{flex:1;min-width:90px;border:0;background:transparent;font-size:13px;padding:4px}
+  .rmvdb{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.rmvdb .del{margin:0 0 0 auto}
+  .rmvk1{margin-top:auto;font-size:11px;color:var(--mut)}
+}
 `;
     document.head.appendChild(st);
   }
@@ -227,24 +278,30 @@ html:has(#s-referencies:not([hidden]) .rm),body:has(#s-referencies:not([hidden])
     const med = t ? `<img src="${E(t)}" alt="" loading="lazy" onerror="this.closest('.rmt').classList.add('sense')">` : pv ? `<video src="${MED.url(r.pend.id)}#t=0.1" muted playsinline preload="metadata"></video>` : "";
     const durT = r.dur ? " " + Math.floor(r.dur / 60) + ":" + String(Math.round(r.dur % 60)).padStart(2, "0") : "";
     const bdg = esVid(r) ? "▶" + (durT || (r.plat ? " " + E(r.plat) : "")) : esLnk(r) ? "↗ " + E(r.plat && r.plat !== "Web" ? r.plat : host(r.url)) : "";
-    return `<div class="rmt${med ? "" : " sense"}${on ? " on" : ""}" data-fk="mveu" data-id="${r.id}">${med}${bdg ? `<i class="rmb">${bdg}</i>` : ""}<div class="rmtx"><b>${E(r.titulo || r.nom || "")}</b>${r.url ? `<small>${E(host(r.url))}</small>` : ""}</div>${r.pend ? `<i class="rmpd">Preparant…</i>` : ""}${SEL ? `<span class="rmck">${on ? "✓" : ""}</span>` : ""}</div>`;
+    const tt = tags(r);
+    return `<div class="rmt${med ? "" : " sense"}${on ? " on" : ""}" data-fk="mveu" data-id="${r.id}" draggable="${fi.matches ? "true" : "false"}">${med}${bdg ? `<i class="rmb">${bdg}</i>` : ""}<div class="rmtx"><b>${E(r.titulo || r.nom || "")}</b>${r.url ? `<small>${E(host(r.url))}</small>` : ""}</div>${med ? `<div class="rmov"><b>${E(r.titulo || r.nom || "")}</b>${tt.length ? `<small>${tt.map(t => "# " + E(t)).join("  ")}</small>` : ""}</div>` : ""}${r.pend ? `<i class="rmpd">Preparant…</i>` : ""}<span class="rmck${SEL ? " vis" : ""}" data-fk="msel1" data-id="${r.id}" title="Seleccionar">${on ? "✓" : ""}</span></div>`;
   };
   function pintaM(o) {
     cssR();
-    const ls = o.ls.filter(r => !tipF || (tipF === "img" ? esImg(r) : tipF === "vid" ? esVid(r) : esLnk(r))); if (!VW) LV = ls;
+    const ls = o.ls.filter(r => !tipF || (tipF === "img" ? esImg(r) : tipF === "vid" ? esVid(r) : esLnk(r))); if (!VW) LV = ls; ULTS = ls;
     const graella = ls.length ? `<div class="rmg">${ls.map(tileM).join("")}</div>` : `<div class="rmbuit">${o.base.length ? "Res amb aquest filtre." : "Encara no hi ha referències.<br>Toca <b>+</b> per afegir-ne de la galeria, la càmera o un enllaç."}</div>`;
     // escrivint a la cerca: només es refà la graella (si no, el teclat es tancaria)
     const gw = el.querySelector("#rmgw"); if (gw && document.activeElement && document.activeElement.id === "rfq") { gw.innerHTML = graella; return }
     const fil = [["", "Totes"], ["img", "Imatges"], ["vid", "Vídeos"], ["lnk", "Enllaços"]], pnom = fp === "cap" ? "Sense projecte" : fp ? ((o.meus.find(p => p.id === fp) || {}).titulo || "Projecte") : "Projecte";
-    el.innerHTML = `<div class="rm">
-      <div class="rmh"><h1>Referències</h1><span style="flex:1"></span>${SEL ? `<button class="rmlk" data-fk="mfisel" style="font-weight:600">Fet</button>` : `<button class="rmic" data-fk="mcerca" aria-label="Cercar">${IC.cerca}</button>${o.ls.length ? `<button class="rmlk" data-fk="msel">Seleccionar</button>` : ""}`}</div>
-      ${cerca || q ? `<input class="rmq" id="rfq" type="search" placeholder="Cerca" value="${E(q)}" enterkeyhint="search">` : ""}
+    el.innerHTML = `<div class="rm" style="--rmw:${MIDA}px" data-drop="${E(o.pnom ? "Deixa-ho anar per afegir-ho a " + o.pnom : "Deixa-ho anar per afegir-ho a la biblioteca")}">
+      <div class="rmh"><h1>Referències</h1><span style="flex:1"></span>
+        <input class="rmqd" id="rfq" type="search" placeholder="Cerca" value="${E(q)}">
+        <label class="rmmida" title="Mida de les miniatures">${SVG('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>', 16)}<input type="range" id="rmmida" min="140" max="420" step="10" value="${MIDA}"></label>
+        ${SEL ? `<button class="rmlk" data-fk="mfisel" style="font-weight:600">Fet</button>` : `<button class="rmic rmmob" data-fk="mcerca" aria-label="Cercar">${IC.cerca}</button>${o.ls.length ? `<button class="rmlk" data-fk="msel">Seleccionar</button>` : ""}`}
+        <button class="b rmadd" data-fk="mnou">+ Afegir</button></div>
+      ${cerca || q ? `<input class="rmq rmmob" id="rfq" type="search" placeholder="Cerca" value="${E(q)}" enterkeyhint="search">` : ""}
       <div class="rmch">${fil.map(([v, l]) => `<button class="${tipF === v ? "on" : ""}" data-fk="mtip" data-v="${v}">${l}</button>`).join("")}${o.pid ? "" : `<button class="${fp ? "on" : ""}" data-fk="mproj">${E(pnom)} ▾</button>`}</div>
-      ${o.tg.length ? `<div class="rmch rmtg">${o.tg.map(t => `<button class="${tag === t ? "on" : ""}" data-fk="tag" data-v="${tag === t ? "" : E(t)}"># ${E(t)}</button>`).join("")}</div>` : ""}
+      ${o.tg.length ? `<div class="rmch rmtg">${o.tg.map(t => `<button class="${tag === t ? "on" : ""}" data-fk="tag" data-v="${tag === t ? "" : E(t)}" data-tg="${E(t)}"># ${E(t)}</button>`).join("")}<span class="rmdica">Arrossega-hi referències per etiquetar-les</span></div>` : ""}
       <div id="rmgw">${graella}</div>
-      ${SEL ? `<div class="rmsb"><span>${SEL.size ? SEL.size + (SEL.size === 1 ? " seleccionada" : " seleccionades") : "Toca per seleccionar"}</span><button data-fk="msetq" ${SEL.size ? "" : "disabled"}>Etiquetar</button><button class="x" data-fk="msdel" ${SEL.size ? "" : "disabled"}>Eliminar</button></div>` : `<button class="rmfab" data-fk="mnou" aria-label="Afegir referències">+</button>`}
+      ${o.dr ? `<p class="rmdr">${o.dr.connectat ? `Originals al Drive${o.carp ? ` · <a href="${E(o.carp)}" target="_blank" rel="noopener">obrir la carpeta</a>` : ""}` : `Es desen en versió lleugera · <a href="#" data-fk="cfg">connectar el Drive</a> per guardar-ne els originals`} · arrossega fitxers o enllaços aquí, o enganxa'ls amb ⌘V</p>` : ""}
+      ${SEL ? `<div class="rmsb"><span>${SEL.size ? SEL.size + (SEL.size === 1 ? " seleccionada" : " seleccionades") : "Toca per seleccionar"}</span><button data-fk="msetq" ${SEL.size ? "" : "disabled"}>Etiquetar</button><button data-fk="msproj" ${SEL.size ? "" : "disabled"}>A un projecte</button><button class="x" data-fk="msdel" ${SEL.size ? "" : "disabled"}>${o.pid ? "Treure" : "Eliminar"}</button></div>` : `<button class="rmfab" data-fk="mnou" aria-label="Afegir referències">+</button>`}
     </div>`;
-    if (cerca && !q) { const i = el.querySelector("#rfq"); if (i) i.focus() }
+    if (cerca && !q && !fi.matches) { const i = el.querySelector(".rmq#rfq"); if (i) i.focus() }
   }
 
   // ---------- afegir ----------
@@ -253,7 +310,7 @@ html:has(#s-referencies:not([hidden]) .rm),body:has(#s-referencies:not([hidden])
     H.sheet(`<div class="rms"><div class="rmsh"><h2>Afegir referències</h2><button class="b2" data-k="cerrar">Cancel·lar</button></div>
       <div class="rmbig">
         <label><i>${IC.gal}</i>Galeria<input type="file" accept="image/*,video/*" multiple id="rmgal" hidden></label>
-        <label><i>${IC.cam}</i>Càmera<input type="file" accept="image/*,video/*" capture="environment" id="rmcam" hidden></label>
+        <label class="rmcam"><i>${IC.cam}</i>Càmera<input type="file" accept="image/*,video/*" capture="environment" id="rmcam" hidden></label>
         <button data-rm="paste"><i>${IC.clip}</i>Enganxar enllaç</button>
         ${pid ? `<button data-rm="bib"><i>${IC.bib}</i>De la biblioteca</button>` : `<button data-rm="pdf"><i>${IC.pdf}</i>Fotos d'un PDF</button>`}
       </div>
@@ -336,11 +393,24 @@ html:has(#s-referencies:not([hidden]) .rm),body:has(#s-referencies:not([hidden])
   function pintaV() {
     const { o, i } = VW, r = LV[i];
     o.innerHTML = `<div class="rmvt"><button data-v="x" aria-label="Tancar">✕</button><span>${i + 1} de ${LV.length}</span><span style="width:40px"></span></div>
-      <div class="rmvk">${slideV(LV[i - 1])}${slideV(r)}${slideV(LV[i + 1])}</div>
+      <div class="rmvw"><div class="rmvm"><div class="rmvk">${slideV(LV[i - 1])}${slideV(r)}${slideV(LV[i + 1])}</div>
+        ${i > 0 ? `<button class="rmva e" data-v="prev" aria-label="Anterior">‹</button>` : ""}${i < LV.length - 1 ? `<button class="rmva d" data-v="next" aria-label="Següent">›</button>` : ""}</div>
+        ${panellV(r)}</div>
       <div class="rmvc"><b>${E(r.titulo || "")}</b>${tags(r).length ? `<small>${tags(r).map(t => "# " + E(t)).join("   ")}</small>` : ""}${r.nota ? `<small>${E(r.nota)}</small>` : ""}</div>
       <div class="rmvb"><button data-v="info">Detalls</button><button data-v="share">Compartir</button><button class="x" data-v="del">Eliminar</button></div>`;
     VW.k = o.querySelector(".rmvk"); VW.sc = 1; VW.tx = 0; VW.ty = 0; posaV(0);
   }
+  // escriptori: panell de la dreta per retocar-la sense sortir del visor
+  const panellV = r => {
+    const fitx = r.video || r.img || (r.pend && r.pend.id);
+    return `<aside class="rmvd"><input class="rmvt1" data-vf="titulo" value="${E(r.titulo || "")}" placeholder="Títol">
+      ${r.url ? `<a class="rmvh" href="${E(r.url)}" target="_blank" rel="noopener">${E(r.plat && r.plat !== "Web" ? r.plat : host(r.url))} ↗</a>` : ""}
+      <label>Etiquetes</label><div class="rmvtg">${tags(r).map(t => `<span># ${E(t)}<button data-v="tagx" data-t="${E(t)}" aria-label="Treure">×</button></span>`).join("")}<input data-vtag placeholder="+ etiqueta" list="rmvtl"></div>
+      <label>Nota</label><textarea data-vf="nota" rows="4" placeholder="Per què t'agrada, on la faries servir…">${E(r.nota || "")}</textarea>
+      ${!r.url ? `<label>D'on surt</label><input data-vf="font" value="${E(r.font || "")}" placeholder="Pel·lícula, enllaç…">` : ""}
+      <div class="rmvdb">${fitx && !r.url ? `<a class="b2" href="${MED.url(fitx)}" download="${E((r.titulo || "referencia").replace(/[\\/:*?"<>|]/g, ""))}">Descarregar</a>` : ""}${r.drive && r.drive.url ? `<a class="b2" href="${E(r.drive.url)}" target="_blank" rel="noopener">Original al Drive</a>` : ""}<button class="b2" data-v="info">Projectes i més</button><button class="del" data-v="del">Eliminar</button></div>
+      <p class="rmvk1">← → per passar · Esc per tancar</p><datalist id="rmvtl">${[...new Set(LV.flatMap(tags))].map(t => `<option value="${E(t)}">`).join("")}</datalist></aside>`;
+  };
   const posaV = (dx, anim) => { VW.k.style.transition = anim ? "transform .3s cubic-bezier(.2,.9,.25,1)" : "none"; VW.k.style.transform = `translateX(calc(-100% + ${dx}px))` };
   const imgV = () => VW && VW.k.children[1] && VW.k.children[1].querySelector(".rmvi");
   const zoomV = () => { const im = imgV(); if (im) im.style.transform = VW.sc > 1 ? `translate(${VW.tx}px,${VW.ty}px) scale(${VW.sc})` : "" };
@@ -349,15 +419,15 @@ html:has(#s-referencies:not([hidden]) .rm),body:has(#s-referencies:not([hidden])
     posaV(-d * VW.k.clientWidth, true); const v = VW; setTimeout(() => { if (VW !== v) return; v.i = n; pintaV() }, 300);
   }
   document.addEventListener("pointerdown", e => {
-    if (!VW || !VW.o.contains(e.target)) return; const p = VW.p; p.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!VW || !e.target.closest(".rmv .rmvk") || (e.pointerType === "mouse" && e.target.closest("video"))) return; const p = VW.p; p.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (p.size === 2) { const [a, b] = [...p.values()]; VW.g = { m: "pinch", d0: Math.hypot(a.x - b.x, a.y - b.y), s0: VW.sc }; return }
-    if (p.size === 1) VW.g = { m: "", x: e.clientX, y: e.clientY, tx: VW.tx, ty: VW.ty, t: Date.now() };
+    if (p.size === 1) { VW.g = { m: "", x: e.clientX, y: e.clientY, tx: VW.tx, ty: VW.ty, t: Date.now() }; VW.mog = 0 }
   });
   document.addEventListener("pointermove", e => {
     if (!VW || !VW.g || !VW.p.has(e.pointerId)) return; VW.p.set(e.pointerId, { x: e.clientX, y: e.clientY }); const g = VW.g;
     if (g.m === "pinch") { if (VW.p.size < 2) return; const [a, b] = [...VW.p.values()]; VW.sc = Math.min(5, Math.max(1, g.s0 * Math.hypot(a.x - b.x, a.y - b.y) / (g.d0 || 1))); if (VW.sc === 1) { VW.tx = VW.ty = 0 } return zoomV() }
     const dx = e.clientX - g.x, dy = e.clientY - g.y;
-    if (!g.m) { if (Math.hypot(dx, dy) < 10) return; g.m = VW.sc > 1 ? "pan" : Math.abs(dx) > Math.abs(dy) ? "sw" : dy > 0 ? "baixa" : "x" }
+    if (!g.m) { if (Math.hypot(dx, dy) < 10) return; VW.mog = 1; g.m = VW.sc > 1 ? "pan" : Math.abs(dx) > Math.abs(dy) ? "sw" : dy > 0 ? "baixa" : "x" }
     if (g.m === "pan") { VW.tx = g.tx + dx; VW.ty = g.ty + dy; zoomV() }
     if (g.m === "sw") posaV((VW.i === 0 && dx > 0) || (VW.i === LV.length - 1 && dx < 0) ? dx / 3 : dx);
     if (g.m === "baixa") { const f = Math.max(0, dy); VW.k.style.transition = "none"; VW.k.style.transform = `translateX(-100%) translateY(${f}px) scale(${1 - Math.min(f, 400) / 1600})`; VW.o.style.backgroundColor = `rgba(0,0,0,${1 - Math.min(f, 300) / 400})` }
@@ -372,11 +442,23 @@ html:has(#s-referencies:not([hidden]) .rm),body:has(#s-referencies:not([hidden])
       if (VW.dt && Date.now() - VW.dt < 300) { VW.dt = 0; VW.sc = VW.sc > 1 ? 1 : 2.5; VW.tx = VW.ty = 0; const im = imgV(); im.style.transition = "transform .25s"; zoomV(); setTimeout(() => { if (im) im.style.transition = "" }, 260) } else VW.dt = Date.now();
     }
   };
+  document.addEventListener("input", e => { if (!VW || !VW.o.contains(e.target)) return; const f = e.target.dataset.vf, r = LV[VW.i]; if (!f || !r) return; r[f] = e.target.value; H.put(r); if (f === "titulo") { const c = VW.o.querySelector(".rmvc b"); if (c) c.textContent = r.titulo } });
+  document.addEventListener("keydown", async e => {
+    if (!VW || !e.target.matches || !e.target.matches("[data-vtag]") || e.key !== "Enter") return; e.preventDefault();
+    const t = e.target.value.trim().replace(/^#\s*/, ""), r = LV[VW.i]; if (!t || !r) return; if (!tags(r).includes(t)) { r.tags = tags(r).concat(t); await H.put(r, 1) }
+    e.target.value = ""; e.target.insertAdjacentHTML("beforebegin", `<span># ${E(t)}<button data-v="tagx" data-t="${E(t)}" aria-label="Treure">×</button></span>`);
+  });
+  document.addEventListener("wheel", e => { if (!VW || !e.ctrlKey || !imgV()) return; e.preventDefault(); VW.sc = Math.min(5, Math.max(1, VW.sc * (1 - e.deltaY * .01))); if (VW.sc === 1) VW.tx = VW.ty = 0; zoomV() }, { passive: false });
   document.addEventListener("pointerup", fiV); document.addEventListener("pointercancel", fiV);
-  document.addEventListener("keydown", e => { if (!VW) return; if (e.key === "Escape") tancaV(); if (e.key === "ArrowRight") passaV(1); if (e.key === "ArrowLeft") passaV(-1) });
+  document.addEventListener("keydown", e => { if (!VW || document.querySelector(".hdlg")) return; if (/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || "")) { if (e.key === "Escape") document.activeElement.blur(); return } if (e.key === "Escape") tancaV(); if (e.key === "ArrowRight") passaV(1); if (e.key === "ArrowLeft") passaV(-1) });
   document.addEventListener("click", async e => {
-    if (!VW || !VW.o.contains(e.target)) return; const b = e.target.closest("[data-v]"); if (!b) return; const r = LV[VW.i], k = b.dataset.v;
+    if (!VW || !VW.o.contains(e.target)) return;
+    if (fi.matches && e.target.classList.contains("rmvs") && !VW.mog) return tancaV(); // clic al fons
+    const b = e.target.closest("[data-v]"); if (!b) return; const r = LV[VW.i], k = b.dataset.v;
     if (k === "x") return tancaV();
+    if (k === "prev") return passaV(-1);
+    if (k === "next") return passaV(1);
+    if (k === "tagx") { r.tags = tags(r).filter(t => t !== b.dataset.t); await H.put(r, 1); return b.parentElement.remove() }
     if (k === "play") { b.removeAttribute("data-v"); b.innerHTML = `<iframe src="${E(b.dataset.e)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`; return }
     if (k === "info") { tancaV(1); return veure(r.id) }
     if (k === "share") {
@@ -399,9 +481,10 @@ html:has(#s-referencies:not([hidden]) .rm),body:has(#s-referencies:not([hidden])
 
   // ---------- tocs a la graella ----------
   el.addEventListener("click", async e => {
-    if (!MQ.matches || !el.querySelector(".rm")) return;
+    if (!el.querySelector(".rm")) return;
     const b = e.target.closest("[data-fk]"); if (!b) return; const k = b.dataset.fk;
-    if (k === "mveu") { if (Date.now() - supClic < 600) return; const id = b.dataset.id; if (SEL) { SEL.has(id) ? SEL.delete(id) : SEL.add(id); return pintar() } return obreVisor(id) }
+    if (k === "msel1") { e.stopPropagation(); return togSel(b.dataset.id, e) }
+    if (k === "mveu") { if (Date.now() - supClic < 600) return; const id = b.dataset.id; if (SEL || e.metaKey || e.ctrlKey || e.shiftKey) return togSel(id, e); return obreVisor(id) }
     if (k === "mtip") { tipF = b.dataset.v; return pintar() }
     if (k === "mcerca") { cerca = !cerca; if (!cerca) q = ""; return pintar() }
     if (k === "msel") { SEL = new Set(); return pintar() }
@@ -413,6 +496,7 @@ html:has(#s-referencies:not([hidden]) .rm),body:has(#s-referencies:not([hidden])
       for (const r of (await H.col("ref")).filter(x => SEL.has(x.id))) if (!tags(r).includes(t)) { r.tags = tags(r).concat(t); await H.put(r, 1) }
       H.toast("Etiquetades «" + t + "»"); SEL = null; return pintar();
     }
+    if (k === "msproj" && SEL && SEL.size) { const ps = (await H.col("proyecto")).filter(H.meu); return H.sheet(`<div class="rms"><div class="rmsh"><h2>Afegir a un projecte</h2><button class="b2" data-k="cerrar">Cancel·lar</button></div>${ps.map(p => `<div class="rmrow" data-rm="aproj" data-v="${E(p.id)}"><span>${E(p.titulo || "Sense títol")}</span><em>›</em></div>`).join("")}</div>`) }
     if (k === "msdel" && SEL && SEL.size) {
       const pid = pidAra(), ls = (await H.col("ref")).filter(x => SEL.has(x.id));
       if (!await H.confirma(`${pid ? "Treure" : "Eliminar"} ${ls.length === 1 ? "aquesta referència" : "aquestes " + ls.length + " referències"}?`, { ok: pid ? "Treure" : "Eliminar", perill: 1 })) return;
@@ -420,14 +504,44 @@ html:has(#s-referencies:not([hidden]) .rm),body:has(#s-referencies:not([hidden])
       SEL = null; return pintar();
     }
   });
-  // mantenir premut una miniatura: entra a seleccionar (com a Fotos)
+  // seleccionar: cercle, ⌘/Ctrl+clic (una), Maj+clic (un tram), ⌘A (totes), Esc (cap), Supr (treure/eliminar)
+  let ULTSEL = null;
+  function togSel(id, e) {
+    SEL = SEL || new Set();
+    if (e && e.shiftKey && ULTSEL && ULTS) { const a = ULTS.findIndex(x => x.id === ULTSEL), b = ULTS.findIndex(x => x.id === id); if (a >= 0 && b >= 0) ULTS.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => SEL.add(x.id)) }
+    else SEL.has(id) ? SEL.delete(id) : SEL.add(id);
+    ULTSEL = id; if (!SEL.size && fi.matches) SEL = null; pintar();
+  }
+  document.addEventListener("keydown", e => {
+    if (el.hidden || VW || !document.getElementById("hsh").hidden || document.querySelector(".hdlg") || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "") || (document.activeElement || {}).isContentEditable) return;
+    if (e.key === "Escape" && SEL) { SEL = null; return pintar() }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a" && ULTS && ULTS.length) { e.preventDefault(); SEL = new Set(ULTS.map(x => x.id)); return pintar() }
+    if ((e.key === "Backspace" || e.key === "Delete") && SEL && SEL.size) { e.preventDefault(); const b = el.querySelector("[data-fk=msdel]"); if (b) b.click() }
+  });
+  el.addEventListener("input", e => { if (e.target.id === "rmmida") { MIDA = +e.target.value; const m = el.querySelector(".rm"); if (m) m.style.setProperty("--rmw", MIDA + "px"); try { localStorage.setItem("rm-mida", MIDA) } catch (er) { } } });
+  // arrossegar referències a una etiqueta (amb les seleccionades, si n'és una)
+  el.addEventListener("dragstart", e => {
+    const t = e.target.closest && e.target.closest(".rmt"); if (!t) return;
+    const ids = SEL && SEL.has(t.dataset.id) ? [...SEL] : [t.dataset.id];
+    e.dataTransfer.setData(RMID, JSON.stringify(ids)); e.dataTransfer.effectAllowed = "copy"; el.classList.add("rmarr");
+  });
+  el.addEventListener("dragend", () => { el.classList.remove("rmarr"); el.querySelectorAll(".rmsobre").forEach(x => x.classList.remove("rmsobre")) });
+  el.addEventListener("dragover", e => { const c = e.target.closest && e.target.closest("[data-tg]"); if (!c || !e.dataTransfer.types.includes(RMID)) return; e.preventDefault(); el.querySelectorAll(".rmsobre").forEach(x => x !== c && x.classList.remove("rmsobre")); c.classList.add("rmsobre") });
+  el.addEventListener("drop", async e => {
+    const c = e.target.closest && e.target.closest("[data-tg]"); if (!c || !e.dataTransfer.types.includes(RMID)) return; e.preventDefault();
+    let ids = []; try { ids = JSON.parse(e.dataTransfer.getData(RMID)) } catch (er) { return } const t = c.dataset.tg; let n = 0;
+    for (const x of (await H.col("ref")).filter(x => ids.includes(x.id))) if (!tags(x).includes(t)) { x.tags = tags(x).concat(t); await H.put(x, 1); n++ }
+    H.toast(n ? `${n === 1 ? "Etiquetada" : n + " etiquetades"} «${t}»` : "Ja la tenien"); el.classList.remove("rmarr"); pintar();
+  });
+
+  // mantenir premut una miniatura (amb el dit): entra a seleccionar (com a Fotos)
   el.addEventListener("pointerdown", e => {
-    if (!MQ.matches) return; const t = e.target.closest(".rmt"); if (!t) return;
+    if (e.pointerType === "mouse") return; const t = e.target.closest(".rmt"); if (!t) return;
     LP = { x: e.clientX, y: e.clientY, h: setTimeout(() => { LP = null; supClic = Date.now(); SEL = SEL || new Set(); SEL.add(t.dataset.id); if (navigator.vibrate) navigator.vibrate(10); pintar() }, 480) };
   });
   el.addEventListener("pointermove", e => { if (LP && Math.hypot(e.clientX - LP.x, e.clientY - LP.y) > 8) { clearTimeout(LP.h); LP = null } });
   ["pointerup", "pointercancel"].forEach(t => el.addEventListener(t, () => { if (LP) { clearTimeout(LP.h); LP = null } }));
-  el.addEventListener("contextmenu", e => { if (MQ.matches && e.target.closest(".rmt")) e.preventDefault() });
+  el.addEventListener("contextmenu", e => { if (!fi.matches && e.target.closest(".rmt")) e.preventDefault() });
   // fulls (afegir, safata, projecte, drecera)
   const hsh = document.getElementById("hsh");
   hsh.addEventListener("click", async e => {
@@ -438,6 +552,7 @@ html:has(#s-referencies:not([hidden]) .rm),body:has(#s-referencies:not([hidden])
     if (k === "drec") return fullDrecera();
     if (k === "cp") { try { await navigator.clipboard.writeText(b.dataset.v); H.toast("Copiat") } catch (er) { H.toast("No s'ha pogut copiar") } return }
     if (k === "fp") { fp = b.dataset.v; tag = ""; H.cerrar(); return pintar() }
+    if (k === "aproj" && SEL) { const v = b.dataset.v; let n = 0; for (const x of (await H.col("ref")).filter(x => SEL.has(x.id))) if (!(x.proyectos || []).includes(v)) { x.proyectos = (x.proyectos || []).concat(v); await H.put(x, 1); n++ } H.cerrar(); H.toast(n ? `${n === 1 ? "Afegida" : n + " afegides"} al projecte` : "Ja hi eren"); SEL = null; return pintar() }
     if (k === "stag" && SAF) { const t = b.dataset.v; SAF.T.has(t) ? SAF.T.delete(t) : SAF.T.add(t); SAF.posaTags(); return SAF.pinta() }
     if (k === "snou" && SAF) { const s0 = SAF, t = ((await H.pregunta("Etiqueta nova", "")) || "").trim(); if (!t) return; s0.T.add(t); s0.posaTags(); return s0.pinta() }
   });
