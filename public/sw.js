@@ -255,3 +255,28 @@ self.addEventListener("message", e => {
     for (const u of m.dades || []) { try { await dades(new Request(u, { credentials: "same-origin" }), new URL(u, location.origin), x => x) } catch (err) { } }
   })());
 });
+
+// ---------- Notificacions (Web Push): el servidor envia {titol, cos, url, tag} ----------
+self.addEventListener("push", e => {
+  let m = {}; try { m = e.data ? e.data.json() : {} } catch (er) { m = { cos: e.data ? e.data.text() : "" } }
+  e.waitUntil(self.registration.showNotification(m.titol || "PABLO hub", { body: m.cos || "", tag: m.tag || undefined, icon: "/icona-192.png?v=4", badge: "/icona-192.png?v=4", data: { url: m.url || "/" } }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "/", location.origin).href;
+  e.waitUntil((async () => {
+    for (const c of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) if (new URL(c.url).origin === location.origin) { try { await c.focus(); if (c.url !== url) await c.navigate(url) } catch (er) { } return }
+    return self.clients.openWindow(url);
+  })());
+});
+// si el navegador canvia la subscripció pel seu compte, es torna a donar d'alta (el hub l'actualitza pel mateix aparell)
+self.addEventListener("pushsubscriptionchange", e => {
+  e.waitUntil((async () => {
+    try {
+      const { clau } = await (await fetch("/api/push/clau", { credentials: "same-origin" })).json();
+      const k = Uint8Array.from(atob(clau.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((clau.length + 3) % 4)), c => c.charCodeAt(0));
+      const s = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k });
+      await fetch("/api/push/aparells", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ sub: s.toJSON(), fi: e.oldSubscription && e.oldSubscription.endpoint }) });
+    } catch (er) { }
+  })());
+});

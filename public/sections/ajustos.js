@@ -6,9 +6,13 @@
     const [a, cal, cor, gc, dr] = await Promise.all([H.col("ajust").then(l => l.find(x => x.id === "ajust:copia") || {}), H.api("GET", "calendari").catch(() => ({})), H.api("GET", "correu/config").catch(() => ({})), H.col("ajust").then(l => l.find(x => x.id === "ajust:gcal") || {}), H.api("GET", "drecera").catch(() => ({}))]);
     RES = { "Còpia de seguretat": "Última: " + fa(a.ultima), "Dreceres de l'iPhone": dr.url ? "Instagram, Ha respost, Siri i visionats" : "Encara no has creat l'enllaç", "Google Calendar (editable)": cor.connectat ? (gc.ultima ? "Sincronitzat el " + new Date(gc.ultima).toLocaleString("ca-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Encara no s'ha sincronitzat") : "Cal connectar el correu", "Calendari al mòbil (només lectura)": "Ja no cal amb Google Calendar", "El hub com a app": "Instal·lar-lo a l'iPhone, Android o Mac", "Pont de Google": cor.connectat ? "Connectat" : "No connectat", "Resum d'avui per correu": cor.connectat ? "Cada dia a les 8:30" : "Cal connectar el correu" };
     const drv = await H.api("GET", "drive/estat").catch(() => ({}));
+    const ntf = await H.api("GET", "push/aparells").catch(() => ({})), nap = (ntf.aparells || []).length;
+    RES["Notificacions"] = nap ? `Activades en ${nap} ${nap === 1 ? "aparell" : "aparells"}` : "Encara no activades";
+    if (cor.connectat) RES["Resum d'avui per correu"] = "Cada dia a les 8:30 · " + (nap ? "per notificació" : "per correu");
     RES["Drive (Recce i Referències)"] = drv.connectat ? "Connectat" + (drv.compte ? " · " + drv.compte : "") + (drv.ultim ? " · revisat " + new Date(drv.ultim).toLocaleString("ca-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "") : "No connectat";
     Object.defineProperty(RES, "Color d'accent", { get: () => window.APPLE ? APPLE.nom() : "", enumerable: true, configurable: true });
     el.innerHTML = `<div class="cfg">${driveCard(drv)}
+      <div class="card"><h3>Notificacions</h3><div id="ntf"></div></div>
       <div class="card"><h3>Color d'accent</h3>${window.APPLE ? APPLE.panell() : ""}</div>
       <div class="card"><h3>Còpia de seguretat</h3>
         <p>Última còpia: <b>${fa(a.ultima)}</b>${a.on === "drive" ? " (al Drive)" : a.on ? " (descarregada)" : ""}.</p>
@@ -99,10 +103,22 @@
         <p>${cor.connectat ? "Connectat a <b>pablo.anarte.film@gmail.com</b>." : "Encara no està connectat. Ves a la secció Correu."}</p>
         ${cor.connectat ? `<p class="em">Si et dic que he canviat el codi del pont: copia'l de nou, enganxa'l a script.google.com substituint-ho tot, desa, executa <b>configurar</b> (accepta els permisos nous) i a «Implementar → Gestionar implementaciones» edita la implementació i tria «Nueva versión». L'URL no canvia.</p><div class="ls"><button class="b2" data-k="codi">Copiar el codi del pont</button><button class="del" style="margin:0" data-k="desconnecta">Desconnectar</button></div>` : ""}
       </div></div>`;
-    plega(); extra(cor);
+    plega(); extra(cor); pintaNtf(ntf.aparells || []);
   }
   el.addEventListener("click", async e => {
     const b = e.target.closest("[data-k]"); if (!b) return; const k = b.dataset.k;
+    if (k === "ntfon") { // subscribe() ha de sortir directament del toc (Safari)
+      b.disabled = true;
+      return NOTIF.activa().then(() => { H.toast("Notificacions activades"); return H.api("POST", "push/prova", { id: localStorage.getItem("push-id") || "" }) }).catch(er => H.toast(Notification.permission === "denied" ? "Les has bloquejat: torna-les a permetre als ajustos" : "No s'han pogut activar" + (er && er.error ? " (" + er.error + ")" : er && er.message ? " (" + er.message + ")" : ""))).finally(() => pintar());
+    }
+    if (k === "ntfoff") { b.disabled = true; await NOTIF.desactiva(); H.toast("Desactivades en aquest aparell"); return pintar() }
+    if (k === "ntftreu") { if (!await H.confirma("Treure aquest aparell? Ja no hi arribaran notificacions fins que les tornis a activar des d'ell.")) return; await H.api("POST", "push/treu", { id: b.dataset.id }); return pintar() }
+    if (k === "ntfprova" || k === "ntfdiari") {
+      const st = document.getElementById("ntfs"); st.textContent = "Un moment…"; b.disabled = true;
+      try { const r = await H.api("POST", k === "ntfprova" ? "push/prova" : "push/diari", {}); st.textContent = r.buit ? "Avui no hi ha res al resum." : r.n ? `Enviada a ${r.n} ${r.n === 1 ? "aparell" : "aparells"}.` + (r.n < r.total ? ` A ${r.total - r.n} no ha arribat.` : "") : "No ha arribat a cap aparell." + (r.errors && r.errors.length ? " " + r.errors[0] : "") }
+      catch (er) { st.textContent = "No s'ha pogut: " + ((er && er.error) || "error") }
+      b.disabled = false; setTimeout(pintar, 1500); return;
+    }
     if (k === "forca") { if (window.OFF && OFF.actualitza) return OFF.actualitza(true); return location.reload() }
     if (k === "baixa") setTimeout(() => { H.col("ajust", true).then(pintar) }, 1500);
     if (k === "drcp") { try { await navigator.clipboard.writeText(document.getElementById("dru").value); H.toast("Copiat") } catch (er) { document.getElementById("dru").select() } }
@@ -174,19 +190,19 @@
   try { SEL = VOL = localStorage.getItem("cfg-sel") || "" } catch (e) { }
   const GR = [
     ["Connexions", ["Pont de Google", "Google Calendar (editable)", "Drive (Recce i Referències)", "Instagram (missatges)"]],
-    ["Cada dia i cada setmana", ["Resum d'avui per correu", "Objectius", "Vigilant de convocatòries"]],
+    ["Cada dia i cada setmana", ["Notificacions", "Resum d'avui per correu", "Objectius", "Vigilant de convocatòries"]],
     ["Diners", ["Dades per a les factures"]],
     ["iPhone i Mac", ["Dreceres de l'iPhone", "El hub com a app", "Calendari al mòbil (només lectura)"]],
     ["Aspecte", ["Color d'accent", "Menú"]],
     ["Les teves dades", ["Còpia de seguretat"]]
   ];
-  const NOM = { "Pont de Google": "Correu (pont de Google)", "Google Calendar (editable)": "Google Calendar", "Drive (Recce i Referències)": "Drive de fotos i vídeos", "Instagram (missatges)": "Instagram", "Resum d'avui per correu": "Resum diari per correu", "Calendari al mòbil (només lectura)": "Calendari al mòbil (antic)" };
-  const ICF = { "Menú": "M4 6h16 M4 12h16 M4 18h10", "Color d'accent": "M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.4-1-2.5 0-.9.7-1.6 1.7-1.6H17a4 4 0 0 0 4-4c0-4.6-4-8.2-9-8.2z M7.5 11h.01 M9.5 7.5h.01 M14.5 7.5h.01 M16.5 11h.01", "Pont de Google": "M3 6h18v12H3z M3 7l9 6 9-6", "Google Calendar (editable)": "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5", "Drive (Recce i Referències)": "M3 7h7l2 2h9v10H3z", "Instagram (missatges)": "M4 4h16v16H4z M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M16.5 7h.01", "Resum d'avui per correu": "M12 7v5l3 2 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "Objectius": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z M12 11h.01", "Vigilant de convocatòries": "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", "Dades per a les factures": "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6", "Dreceres de l'iPhone": "M7 2h10v20H7z M11 18h2", "El hub com a app": "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z", "Calendari al mòbil (només lectura)": "M4 6h16v14H4z M4 10h16", "Còpia de seguretat": "M12 3v12 M7 10l5 5 5-5 M4 17v3h16v-3" };
+  const NOM = { "Pont de Google": "Correu (pont de Google)", "Google Calendar (editable)": "Google Calendar", "Drive (Recce i Referències)": "Drive de fotos i vídeos", "Instagram (missatges)": "Instagram", "Resum d'avui per correu": "Resum diari", "Calendari al mòbil (només lectura)": "Calendari al mòbil (antic)" };
+  const ICF = { "Notificacions": "M6 9a6 6 0 0 1 12 0c0 6 2.5 8 2.5 8h-17S6 15 6 9z M10.3 20.5a2 2 0 0 0 3.4 0", "Menú": "M4 6h16 M4 12h16 M4 18h10", "Color d'accent": "M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.4-1-2.5 0-.9.7-1.6 1.7-1.6H17a4 4 0 0 0 4-4c0-4.6-4-8.2-9-8.2z M7.5 11h.01 M9.5 7.5h.01 M14.5 7.5h.01 M16.5 11h.01", "Pont de Google": "M3 6h18v12H3z M3 7l9 6 9-6", "Google Calendar (editable)": "M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5", "Drive (Recce i Referències)": "M3 7h7l2 2h9v10H3z", "Instagram (missatges)": "M4 4h16v16H4z M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M16.5 7h.01", "Resum d'avui per correu": "M12 7v5l3 2 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "Objectius": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z M12 11h.01", "Vigilant de convocatòries": "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", "Dades per a les factures": "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6", "Dreceres de l'iPhone": "M7 2h10v20H7z M11 18h2", "El hub com a app": "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z", "Calendari al mòbil (només lectura)": "M4 6h16v14H4z M4 10h16", "Còpia de seguretat": "M12 3v12 M7 10l5 5 5-5 M4 17v3h16v-3" };
   // Color de la rajola de cada apartat (com les icones dels Ajustos de l'iPhone i del Mac)
-  const ICC = { "Menú": "#8e8e93", "Color d'accent": "conic-gradient(from 200deg,#ff3b30,#ff9500,#ffcc00,#34c759,#00c7be,#007aff,#af52de,#ff2d55,#ff3b30)", "Pont de Google": "#007aff", "Google Calendar (editable)": "#ff3b30", "Drive (Recce i Referències)": "#34c759", "Instagram (missatges)": "linear-gradient(45deg,#f9a400,#ee2a7b 55%,#6228d7)", "Resum d'avui per correu": "#ff9500", "Objectius": "#ff2d55", "Vigilant de convocatòries": "#5856d6", "Dades per a les factures": "#30b0c7", "Dreceres de l'iPhone": "#af52de", "El hub com a app": "#007aff", "Calendari al mòbil (només lectura)": "#8e8e93", "Còpia de seguretat": "#5ac8fa" };
+  const ICC = { "Notificacions": "#ff3b30", "Menú": "#8e8e93", "Color d'accent": "conic-gradient(from 200deg,#ff3b30,#ff9500,#ffcc00,#34c759,#00c7be,#007aff,#af52de,#ff2d55,#ff3b30)", "Pont de Google": "#007aff", "Google Calendar (editable)": "#ff3b30", "Drive (Recce i Referències)": "#34c759", "Instagram (missatges)": "linear-gradient(45deg,#f9a400,#ee2a7b 55%,#6228d7)", "Resum d'avui per correu": "#ff9500", "Objectius": "#ff2d55", "Vigilant de convocatòries": "#5856d6", "Dades per a les factures": "#30b0c7", "Dreceres de l'iPhone": "#af52de", "El hub com a app": "#007aff", "Calendari al mòbil (només lectura)": "#8e8e93", "Còpia de seguretat": "#5ac8fa" };
   const rajola = (t, gran) => `<span class="cfgic${gran ? " gran" : ""}" style="--c:${ICC[t] || "#8e8e93"}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${ICF[t] || "M4 4h16v16H4z"}"/></svg></span>`;
   const CHEV = `<svg class="cfgch" viewBox="0 0 8 14" aria-hidden="true"><path d="M1.5 1.5 6.5 7l-5 5.5"/></svg>`;
-  const estat = t => { const r = RES[t] || ""; if (/No connectat|Cal connectar/.test(r)) return "off"; if (/avís|amb canvis|Encara no|Última: mai|Última: fa \d{2,} dies/.test(r)) return "av"; return /^Connectat|^Sincronitzat|^Última: (avui|ahir|fa [1-9] dies)|^Cada dia|^Instagram, /.test(r) ? "ok" : "" };
+  const estat = t => { const r = RES[t] || ""; if (/No connectat|Cal connectar/.test(r)) return "off"; if (/avís|amb canvis|Encara no|Última: mai|Última: fa \d{2,} dies/.test(r)) return "av"; return /^Connectat|^Activades|^Sincronitzat|^Última: (avui|ahir|fa [1-9] dies)|^Cada dia|^Instagram, /.test(r) ? "ok" : "" };
   const norm = x => String(x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   // Historial per a les fletxes ‹ › de la barra (escriptori, com els Ajustos del Mac)
   let HI = [], HP = -1;
@@ -247,6 +263,24 @@
       <h2 style="margin-top:22px">Pestanyes dels projectes</h2>${PTABS.filter(t => t[0] !== "resum").map(t => sw("p:" + t[0], t[0] === "pla" ? "Pla de rodatge (projectes com a equip)" : t[1], 1)).join("")}
     </div>`;
   }
+  // Notificacions: estat d'aquest aparell, llista d'aparells i proves (public/notif.js, API /api/push/…)
+  async function pintaNtf(l) {
+    const box = document.getElementById("ntf"); if (!box || !window.NOTIF) return;
+    let st = await NOTIF.estat(); if (st === "off" && !await NOTIF.prepara()) st = "no";
+    const meu = (() => { try { return localStorage.getItem("push-id") || "" } catch (e) { return "" } })();
+    const hora = t => t ? new Date(t).toLocaleString("ca-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+    const aqui = {
+      on: `<p style="margin-bottom:6px"><b>Aquest aparell:</b> activades.</p><div class="ls"><button class="b2" data-k="ntfoff">Desactivar-les aquí</button></div>`,
+      off: `<p class="em" style="margin-bottom:8px">Activa-les a cada aparell on les vulguis rebre (l'iPhone i el Mac, cadascun des d'ell mateix).</p><div class="ls"><button class="b" data-k="ntfon">Activar-les en aquest aparell</button></div>`,
+      ios: `<p class="em">A l'iPhone només funcionen amb el hub com a app: a Safari, botó de compartir → «Añadir a pantalla de inicio». Després obre el hub des d'aquesta icona i torna aquí.</p>`,
+      bloc: `<p class="em">Les tens bloquejades per al hub en aquest aparell. ${/iPhone|iPad/.test(navigator.userAgent) ? "Torna-les a permetre a Ajustes → Notificaciones → PABLO." : "Torna-les a permetre a la configuració del navegador (Safari → Ajustes → Sitios web → Notificaciones, o el cadenat de Chrome al costat de l'adreça)."}</p>`,
+      no: `<p class="em">Aquest navegador no pot rebre notificacions. Al Mac, fes servir Safari (millor amb Archivo → «Añadir al Dock») o Chrome.</p>`
+    }[st];
+    box.innerHTML = `<p class="em" style="margin-top:0">El hub t'avisa directament a l'iPhone i al Mac, sense passar pel correu. De moment t'envia el <b>resum del dia</b> cap a les 8:30. Mentre hi hagi algun aparell amb les notificacions activades, el resum ja no arriba per correu.</p>
+      ${aqui}
+      ${l.length ? `<h2 style="margin-top:22px">Aparells</h2>${l.map(x => `<div class="r"><i class="dot" style="background:${x.error ? "#ff3b30" : "#30b27a"}"></i><span class="g"><b>${E(x.nom || "Aparell")}${x.id === meu ? " (aquest)" : ""}</b><small>${E(x.error ? "No li ha arribat l'última: " + x.error : x.ultim ? "Última notificació: " + hora(x.ultim) : "Activat el " + hora(x.creat))}</small></span><button class="x" data-k="ntftreu" data-id="${E(x.id)}" title="Treure">×</button></div>`).join("")}
+        <div class="ls" style="margin-top:12px"><button class="b2" data-k="ntfprova">Enviar-ne una de prova</button><button class="b2" data-k="ntfdiari">Enviar-me el resum d'avui</button><span id="ntfs" class="em"></span></div>` : ""}`;
+  }
   async function extra(cor) {
     const box = document.getElementById("ajx"); if (!box) return;
     let [ob, vg, fc, ig] = await Promise.all([aj("ajust:objectius"), aj("ajust:vigila"), aj("ajust:factura"), H.api("GET", "instagram/estat").catch(() => ({}))]);
@@ -275,6 +309,7 @@
       </div>
       <div class="card"><h3>Resum d'avui per correu</h3>
         <p class="em" style="margin-top:0">Cada dia cap a les <b>8:30</b> t'arriba un correu amb només el que és d'avui: classes (amb el material), reunions, rodatges, tasques, terminis que acaben avui o d'aquí a 2 i 7 dies, seguiments que toquen, factures per reclamar, novetats de convocatòries i avisos de festivals. Si un dia no hi ha res, no s'envia.</p>
+        <p class="em">Si tens les <b>Notificacions</b> activades en algun aparell, t'arriba com a notificació i ja no per correu.</p>
         ${cor.connectat ? `<div class="ls"><button class="b2" data-k="diari">Enviar-me'l ara</button><span id="diaris" class="em"></span></div>` : `<p class="em">Va pel pont de Google: primer connecta el correu.</p>`}
       </div>
       <div class="card"><h3>Objectius</h3>
@@ -318,7 +353,8 @@
     if (k === "drcpx" || k === "drcpv" || k === "drcpu" || k === "drcpb") { const u = (document.getElementById("dru") || {}).value || ""; return cp(0, k === "drcpu" ? u : u.replace(/\?u=$/, k === "drcpx" ? "?x=" : k === "drcpb" ? "?b=" : "?v=")) }
     if (k === "diari" || k === "vigila") {
       const st = document.getElementById(k === "diari" ? "diaris" : "vgs"); st.textContent = "Un moment…"; b.disabled = true;
-      try { const r = await H.api("POST", "correu/" + k, {}); st.textContent = k === "diari" ? (r.buit ? "Avui no hi ha res, no s'ha enviat." : "Enviat. Mira el correu.") : `Fet: ${r.revisades || 0} pàgines revisades.`; if (k === "vigila") setTimeout(pintar, 800) }
+      const ap = k === "diari" && /^Activades/.test(RES["Notificacions"] || ""); // amb notificacions, el resum va per notificació
+      try { const r = await H.api("POST", ap ? "push/diari" : "correu/" + k, {}); st.textContent = k === "diari" ? (r.buit ? "Avui no hi ha res, no s'ha enviat." : ap ? (r.n ? "Enviat com a notificació." : "No ha arribat a cap aparell.") : "Enviat. Mira el correu.") : `Fet: ${r.revisades || 0} pàgines revisades.`; if (k === "vigila") setTimeout(pintar, 800) }
       catch (er) { st.textContent = er && er.error === "accio" ? "Cal actualitzar el pont de Google (mira «Pont de Google»)." : "No s'ha pogut: " + ((er && er.error) || "error") }
       b.disabled = false; return;
     }

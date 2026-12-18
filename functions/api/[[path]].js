@@ -46,6 +46,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
     if (p.startsWith("public/arxiu/")) { const [, , id, sig] = p.split("/"); if (id && sig && sig === await signa(db, id)) return archivo("archivo/" + id, "GET", request, env, j) } // si no és un enllaç signat, pot ser una imatge d'un dossier compartit (publica)
     if (p === "arxius-publics" && m === "POST") { const b = await request.json().catch(() => ({})), o = {}, base = new URL(request.url).origin; for (const id of (b.ids || []).slice(0, 100)) if (/^[a-z0-9]{6,40}$/.test(id)) o[id] = base + "/api/public/arxiu/" + id + "/" + await signa(db, id); return j(o) }
     if (p === "pont/diari" && m === "POST") return pontDiari(request, db, j);
+    if (p.startsWith("push/")) return push(p.slice(5), m, request, db, j);
     if (p === "pont/vigila") return pontVigila(m, request, db, j);
     if (p.startsWith("public/art/")) return artista(p, m, request, env, db, j);
     if (p.startsWith("public/trt/")) return treatment(p, m, request, env, db, j);
@@ -680,16 +681,26 @@ const diaMadrid = (d = new Date()) => d.toLocaleDateString("sv-SE", { timeZone: 
 const sumaDies = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) };
 
 // ---------- resum diari (el pont l'envia per correu cap a les 8:30): només el que és d'avui ----------
+// El pont de Google el crida cada dia a les 8:30. Si hi ha algun aparell amb les notificacions activades, el resum hi va com a
+// notificació i es contesta buit (així el pont no envia el correu); si no n'hi ha cap o no n'arriba cap, surt per correu com abans.
 async function pontDiari(request, db, j) {
   if (!await clauPont(request, db)) return j({ error: "no" }, 403);
   const b = await request.json().catch(() => ({})) || {};
-  const avui = diaMadrid(), base = new URL(request.url).origin;
+  const r = await resumAvui(db, new URL(request.url).origin, b.festivals);
+  if (!r.buit && !b.correu) { const n = await enviaResum(db, r).catch(() => 0); if (n) return j({ buit: true, push: n }) }
+  return j({ buit: r.buit, assumpte: r.assumpte, html: r.html });
+}
+// Resum d'avui: html (correu) i text curt (notificació)
+async function resumAvui(db, base, festivals) {
+  const b = { festivals };
+  const avui = diaMadrid();
   const { results } = await db.prepare("SELECT id,data FROM docs WHERE id LIKE 'tarea:%' OR id LIKE 'reunion:%' OR id LIKE 'curs:%' OR id LIKE 'pdr:%' OR id LIKE 'feina:%' OR id LIKE 'convocatoria:%' OR id LIKE 'proyecto:%' OR id LIKE 'visionat:%' OR id LIKE 'event:%' OR id = 'ajust:vigila' OR id = 'ajust:objectius' OR id = 'fin:subs' OR substr(id,1,2)='c_'").all();
   const D = {}; for (const r of results) { try { const o = JSON.parse(r.data); o.id = r.id; const t = r.id.startsWith("c_") ? "c" : r.id.split(":")[0]; (D[t] = D[t] || []).push(o) } catch (e) { } }
   const L = t => D[t] || [], esc = s => String(s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const pn = id => (L("proyecto").find(x => x.id === id) || {}).titulo || "";
-  const secs = [];
-  const sec = (t, files) => { if (files.length) secs.push(`<h3 style="font-size:15px;margin:22px 0 8px">${esc(t)}</h3>` + files.map(f => `<div style="padding:6px 0;border-bottom:1px solid #eee">${f}</div>`).join("")) };
+  const secs = [], txt = [];
+  const net = h => String(h).replace(/<br\s*\/?>/gi, " · ").replace(/<\/span>/gi, " ").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+  const sec = (t, files) => { if (files.length) txt.push([t, files.map(net)]); if (files.length) secs.push(`<h3 style="font-size:15px;margin:22px 0 8px">${esc(t)}</h3>` + files.map(f => `<div style="padding:6px 0;border-bottom:1px solid #eee">${f}</div>`).join("")) };
   // agenda d'avui, per hores
   const ag = [];
   L("reunion").filter(x => x.fecha === avui).forEach(x => ag.push([x.hora || "", `<b>Reunió: ${esc(x.titulo)}</b>${x.lugar ? " · " + esc(x.lugar) : ""}${x.proyecto ? " · " + esc(pn(x.proyecto)) : ""}`]));
@@ -747,7 +758,84 @@ async function pontDiari(request, db, j) {
   if (b.festivals > 0) sec("Festivals", [`${b.festivals} ${b.festivals === 1 ? "avís nou" : "avisos nous"} de FilmFreeway o Festhome. Obre Avui al hub per confirmar-los.`]);
   const nom = new Date().toLocaleDateString("ca-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Madrid" });
   const html = `<div style="font-family:Helvetica,Arial,sans-serif;color:#000;max-width:600px;font-size:15px;line-height:1.5"><h2 style="font-size:22px;margin:0 0 4px">${esc(nom[0].toUpperCase() + nom.slice(1))}</h2>${secs.join("")}<p style="margin-top:26px"><a href="${base}" style="color:#000">Obrir el hub</a></p></div>`;
-  return j({ buit: !secs.length, assumpte: "Avui · " + nom, html });
+  const titol = nom[0].toUpperCase() + nom.slice(1);
+  const cos = txt.map(([t, l]) => t === "Agenda" ? l.join("\n") : ({ "Tasques per avui": "Tasques" }[t] || t) + ": " + l.join(" · ")).join("\n");
+  return { buit: !secs.length, assumpte: "Avui · " + nom, html, titol, cos, avui, base };
+}
+const enviaResum = async (db, r) => (await enviaPush(db, { titol: r.titol, cos: r.cos, url: r.base + "/", tag: "diari-" + r.avui })).n;
+
+// ---------- Notificacions (Web Push) ----------
+// Cada aparell (iPhone amb el hub com a app, Mac, ordinador) es dona d'alta des de Configuració → Notificacions.
+// Claus VAPID: es creen soles la primera vegada (secret:vapid). Aparells: secret:push {l:[{id, endpoint, keys, nom, creat, ultim, error}]}.
+// Per enviar qualsevol avís des del servidor: enviaPush(db, {titol, cos, url, tag}). Res passa per serveis de fora: s'envia directament
+// al servei de notificacions d'Apple o Google, xifrat (RFC 8291) i signat (RFC 8292) amb WebCrypto.
+async function push(acc, m, request, db, j) {
+  const base = new URL(request.url).origin;
+  if (acc === "clau" && m === "GET") return j({ clau: (await vapid(db)).pub });
+  if (acc === "aparells" && m === "GET") return j({ aparells: (await pushLlegeix(db)).l.map(x => ({ id: x.id, nom: x.nom, creat: x.creat, ultim: x.ultim, error: x.error, fi: x.endpoint.slice(-12) })) });
+  if (m !== "POST") return j({ error: "no" }, 405);
+  const b = await request.json().catch(() => ({})) || {};
+  if (acc === "aparells") { // alta o posada al dia (el mateix endpoint no es duplica)
+    const s = b.sub || {}; if (!/^https:\/\//.test(s.endpoint || "") || !s.keys || !s.keys.p256dh || !s.keys.auth) return j({ error: "dades" }, 400);
+    const d = await pushLlegeix(db); let x = d.l.find(y => y.endpoint === s.endpoint || (b.id && y.id === b.id) || (b.fi && y.endpoint === b.fi));
+    if (!x) { x = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), creat: new Date().toISOString() }; d.l.push(x) }
+    Object.assign(x, { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, nom: String(b.nom || x.nom || "Aparell").slice(0, 60) }); delete x.error;
+    await pushDesa(db, d); return j({ ok: 1, id: x.id });
+  }
+  if (acc === "treu") { const d = await pushLlegeix(db); d.l = d.l.filter(y => y.id !== b.id && y.endpoint !== b.endpoint); await pushDesa(db, d); return j({ ok: 1 }) }
+  if (acc === "prova") { const r = await enviaPush(db, { titol: "PABLO hub", cos: "Les notificacions funcionen. Cada matí t'arribarà aquí el resum del dia.", url: base + "/", tag: "prova" }, b.id); return j(r) }
+  if (acc === "diari") { const r = await resumAvui(db, base, 0); if (r.buit) return j({ buit: true }); const p = await enviaPush(db, { titol: r.titol, cos: r.cos, url: base + "/", tag: "diari-" + r.avui }); return j(p) }
+  return j({ error: "no" }, 404);
+}
+async function pushLlegeix(db) { const r = await db.prepare("SELECT data FROM docs WHERE id='secret:push'").first(); const d = r ? JSON.parse(r.data) : {}; d.l = Array.isArray(d.l) ? d.l : []; return d }
+const pushDesa = (db, d) => db.prepare("INSERT INTO docs(id,data,updated) VALUES('secret:push',?1,?2) ON CONFLICT(id) DO UPDATE SET data=?1,updated=?2").bind(JSON.stringify(d), Date.now()).run();
+const b64u = a => { let t = ""; for (const c of new Uint8Array(a)) t += String.fromCharCode(c); return btoa(t).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") };
+const deb64u = s => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(s).length + 3) % 4)), c => c.charCodeAt(0));
+const uneix = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length } return o };
+async function vapid(db) {
+  const r = await db.prepare("SELECT data FROM docs WHERE id='secret:vapid'").first(); if (r) return JSON.parse(r.data);
+  const k = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const v = { pub: b64u(await crypto.subtle.exportKey("raw", k.publicKey)), jwk: await crypto.subtle.exportKey("jwk", k.privateKey) };
+  await db.prepare("INSERT INTO docs(id,data,updated) VALUES('secret:vapid',?1,?2) ON CONFLICT(id) DO NOTHING").bind(JSON.stringify(v), Date.now()).run();
+  return JSON.parse((await db.prepare("SELECT data FROM docs WHERE id='secret:vapid'").first()).data); // si dues peticions les creen alhora, val la primera
+}
+async function vapidJwt(v, aud) {
+  const te = new TextEncoder(), key = await crypto.subtle.importKey("jwk", v.jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const cap = b64u(te.encode(JSON.stringify({ typ: "JWT", alg: "ES256" }))), cl = b64u(te.encode(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 6 * 3600, sub: "mailto:pablo.anarte.film@gmail.com" })));
+  return cap + "." + cl + "." + b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, te.encode(cap + "." + cl)));
+}
+async function xifraPush(keys, text) { // aes128gcm (RFC 8188 + 8291), un sol registre
+  const te = new TextEncoder(), ua = deb64u(keys.p256dh), auth = deb64u(keys.auth);
+  const ef = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey("raw", ef.publicKey));
+  const comu = await crypto.subtle.deriveBits({ name: "ECDH", public: await crypto.subtle.importKey("raw", ua, { name: "ECDH", namedCurve: "P-256" }, false, []) }, ef.privateKey, 256);
+  const hkdf = async (salt, ikm, info, n) => new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]), n * 8));
+  const ikm = await hkdf(auth, new Uint8Array(comu), uneix(te.encode("WebPush: info\0"), ua, asPub), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(salt, ikm, te.encode("Content-Encoding: aes128gcm\0"), 16), nonce = await hkdf(salt, ikm, te.encode("Content-Encoding: nonce\0"), 12);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]), uneix(te.encode(text), new Uint8Array([2]))));
+  const cap = new Uint8Array(21); cap.set(salt); new DataView(cap.buffer).setUint32(16, 4096); cap[20] = 65;
+  return uneix(cap, asPub, ct);
+}
+// Envia un avís a tots els aparells (o només a «nomes», un id). Treu sols els que el servei diu que ja no existeixen.
+async function enviaPush(db, msg, nomes) {
+  const d = await pushLlegeix(db), l = d.l.filter(x => !nomes || x.id === nomes); if (!l.length) return { n: 0, total: 0 };
+  const v = await vapid(db), te = new TextEncoder();
+  let cos = String(msg.cos || ""), dades = "";
+  for (;;) { dades = JSON.stringify({ titol: msg.titol || "PABLO hub", cos, url: msg.url || "/", tag: msg.tag || "" }); if (te.encode(dades).length <= 3000 || cos.length < 20) break; cos = cos.slice(0, Math.floor(cos.length * 0.85)).replace(/\s+\S*$/, "") + "…" } // màxim ~4 KB per notificació
+  let n = 0; const morts = [], ara = new Date().toISOString();
+  await Promise.all(l.map(async x => {
+    try {
+      const r = await fetch(x.endpoint, { method: "POST", body: await xifraPush(x.keys, dades), headers: { authorization: `vapid t=${await vapidJwt(v, new URL(x.endpoint).origin)}, k=${v.pub}`, "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: String(msg.ttl || 86400), urgency: msg.urgencia || "normal" } });
+      if (r.status === 404 || r.status === 410) morts.push(x.id);
+      else if (r.ok) { n++; x.ultim = ara; delete x.error }
+      else x.error = (r.status + " " + (await r.text().catch(() => ""))).slice(0, 120);
+    } catch (e) { x.error = String(e && e.message || e).slice(0, 120) }
+  }));
+  const d2 = await pushLlegeix(db); // es torna a llegir per no perdre un aparell donat d'alta mentrestant
+  d2.l = d2.l.filter(y => !morts.includes(y.id)).map(y => { const x = l.find(z => z.id === y.id); return x ? { ...y, ultim: x.ultim, error: x.error } : y });
+  await pushDesa(db, d2);
+  return { n, total: l.length, treure: morts.length, errors: l.filter(x => x.error).map(x => x.nom + ": " + x.error) };
 }
 
 // ---------- vigilant de convocatòries: el pont revisa les pàgines un cop per setmana ----------
