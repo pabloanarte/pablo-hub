@@ -1260,11 +1260,12 @@ async function widget(p, db, j) {
   const { results } = await db.prepare("SELECT id,data,updated FROM docs WHERE id LIKE 'gt:%' OR id LIKE 'pdr:%' OR id LIKE 'proyecto:%'").all();
   const proj = {}, docs = [];
   for (const r of results) { let d; try { d = JSON.parse(r.data) } catch { continue } if (r.id.startsWith("proyecto:")) proj[r.id] = d.titulo || ""; else docs.push({ id: r.id, d, up: r.updated || 0 }) }
-  const out = [];
+  const out = [], suport = {}; // suport de cada pla del GT, per als plans del PDR (que el porten només dins de les notes)
+  for (const { id, d } of docs) if (id.startsWith("gt:")) for (const e of d.escenas || []) for (const x of e.planos || []) if (x.id && x.soporte) suport[x.id] = x.soporte;
   for (const { id, d, up } of docs.sort((a, b) => b.up - a.up)) {
     const pt = proj[d.proyecto] || "", base = { id, k: id.startsWith("gt:") ? "gt" : "pdr", t: tx(d.titulo || pt || "Sense títol", 40), p: tx(pt, 40), up };
     if (base.k === "gt") {
-      const esc = (d.escenas || []).slice(0, 80).map(e => ({ n: tx(e.num, 6), c: tx([e.intext, e.lugar, e.momento].filter(Boolean).join(" · "), 60), pl: (e.planos || []).slice(0, 60).map(x => ({ n: tx(x.num, 8), e: tx(x.escala, 8), t: tx(x.desc || x.accion || x.mov), m: tx(x.mov, 30), ok: x.ok ? 1 : 0, dur: +x.dur || 0 })) }));
+      const esc = (d.escenas || []).slice(0, 80).map(e => ({ n: tx(e.num, 6), c: tx([e.intext, e.lugar, e.momento].filter(Boolean).join(" · "), 60), pl: (e.planos || []).slice(0, 60).map(x => ({ n: tx(x.num, 8), e: tx(x.escala, 8), t: tx(x.desc || x.accion || x.mov), m: tx(x.mov, 30), u: tx(x.soporte, 40), ok: x.ok ? 1 : 0, dur: +x.dur || 0 })) }));
       out.push({ ...base, esc });
     } else {
       const dias = (d.dias || []).slice(0, 20).map(di => {
@@ -1272,8 +1273,8 @@ async function widget(p, db, j) {
         const f = (di.filas || []).slice(0, 120).map(x => {
           if (x.fija && aMin(x.fija) != null) t = aMin(x.fija);
           const usa = ["plano", "proceso", "comida"].includes(x.tipo), ini = t, fin = usa ? t + (+x.dur || 0) : t; t = fin;
-          return x.tipo === "plano" ? { k: "pl", a: hh(ini), b: hh(fin), am: ini, bm: fin, n: tx(String(x.num ?? "").includes(".") ? x.num : [x.esc, x.num].filter(Boolean).join("."), 10), e: tx(x.escala, 8), t: tx(x.desc || x.mov), ok: x.rodado ? 1 : 0 }
-            : { k: x.tipo || "set", a: hh(ini), b: hh(fin), am: ini, bm: fin, t: tx(x.texto || ({ set: "SET", comida: "DINAR", wrap: "WRAP", proceso: "PROCÉS" })[x.tipo] || "", 60) };
+          return x.tipo === "plano" ? { k: "pl", a: hh(ini), b: hh(fin), am: ini, bm: fin, n: tx(String(x.num ?? "").includes(".") ? x.num : [x.esc, x.num].filter(Boolean).join("."), 10), e: tx(x.escala, 8), t: tx(x.desc || x.mov), u: tx(x.soporte || suport[x.ref], 40), ok: x.rodado ? 1 : 0 }
+            : { k: x.tipo || "set", a: hh(ini), b: hh(fin), am: ini, bm: fin, t: tx(x.texto || ({ set: "SET", comida: "DINAR", wrap: "WRAP", proceso: "PROCÉS" })[x.tipo] || "", 90) };
         });
         return { d: di.fecha || "", r: di.ready || "", l: tx(di.lugar, 50), f };
       });
