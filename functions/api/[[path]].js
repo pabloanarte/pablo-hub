@@ -50,6 +50,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
     if (p === "pont/vigila") return pontVigila(m, request, db, j);
     if (p.startsWith("public/art/")) return artista(p, m, request, env, db, j);
     if (p.startsWith("public/trt/")) return treatment(p, m, request, env, db, j);
+    if (p.startsWith("public/widget/") && m === "GET") return widget(p, db, j);
     if (p.startsWith("public/")) return publica(p, request, env, db, j);
     if (p === "copia") return copia(m, request, db, j);
     if (p === "pont/copia" && m === "POST") return pontCopia(request, db, j);
@@ -1248,3 +1249,36 @@ async function album(p, m, request, db, j) {
 }
 
 function avuiFmt() { const d = diaMadrid().split("-"); return d[2] + "/" + d[1] }
+
+// Widget de l'iPhone (19 des. 2026): GT i plans de rodatge en JSON compacte, només lectura. Enllaç fix amb WIDGET_TOKEN (el widget no pot portar contrasenya).
+const WIDGET_TOKEN = "ec3b12a4a8d5aae8cccefe55";
+async function widget(p, db, j) {
+  if (p.split("/")[2] !== WIDGET_TOKEN) return j({ error: "no" }, 404);
+  const tx = (s, n = 90) => { s = String(s ?? "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s };
+  const aMin = t => { const x = String(t || "").match(/(\d{1,2})[:.h](\d{2})/); return x ? +x[1] * 60 + +x[2] : null };
+  const hh = m => m == null ? "" : String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+  const { results } = await db.prepare("SELECT id,data,updated FROM docs WHERE id LIKE 'gt:%' OR id LIKE 'pdr:%' OR id LIKE 'proyecto:%'").all();
+  const proj = {}, docs = [];
+  for (const r of results) { let d; try { d = JSON.parse(r.data) } catch { continue } if (r.id.startsWith("proyecto:")) proj[r.id] = d.titulo || ""; else docs.push({ id: r.id, d, up: r.updated || 0 }) }
+  const out = [];
+  for (const { id, d, up } of docs.sort((a, b) => b.up - a.up)) {
+    const pt = proj[d.proyecto] || "", base = { id, k: id.startsWith("gt:") ? "gt" : "pdr", t: tx(d.titulo || pt || "Sense títol", 40), p: tx(pt, 40), up };
+    if (base.k === "gt") {
+      const esc = (d.escenas || []).slice(0, 80).map(e => ({ n: tx(e.num, 6), c: tx([e.intext, e.lugar, e.momento].filter(Boolean).join(" · "), 60), pl: (e.planos || []).slice(0, 60).map(x => ({ n: tx(x.num, 8), e: tx(x.escala, 8), t: tx(x.desc || x.accion || x.mov), m: tx(x.mov, 30), ok: x.ok ? 1 : 0, dur: +x.dur || 0 })) }));
+      out.push({ ...base, esc });
+    } else {
+      const dias = (d.dias || []).slice(0, 20).map(di => {
+        let t = aMin(di.ready) ?? 540;
+        const f = (di.filas || []).slice(0, 120).map(x => {
+          if (x.fija && aMin(x.fija) != null) t = aMin(x.fija);
+          const usa = ["plano", "proceso", "comida"].includes(x.tipo), ini = t, fin = usa ? t + (+x.dur || 0) : t; t = fin;
+          return x.tipo === "plano" ? { k: "pl", a: hh(ini), b: hh(fin), am: ini, bm: fin, n: tx(String(x.num ?? "").includes(".") ? x.num : [x.esc, x.num].filter(Boolean).join("."), 10), e: tx(x.escala, 8), t: tx(x.desc || x.mov), ok: x.rodado ? 1 : 0 }
+            : { k: x.tipo || "set", a: hh(ini), b: hh(fin), am: ini, bm: fin, t: tx(x.texto || ({ set: "SET", comida: "DINAR", wrap: "WRAP", proceso: "PROCÉS" })[x.tipo] || "", 60) };
+        });
+        return { d: di.fecha || "", r: di.ready || "", l: tx(di.lugar, 50), f };
+      });
+      out.push({ ...base, dias });
+    }
+  }
+  return new Response(JSON.stringify({ v: 1, ara: Date.now(), docs: out.slice(0, 24) }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+}
