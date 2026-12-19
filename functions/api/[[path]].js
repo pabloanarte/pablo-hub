@@ -1260,8 +1260,14 @@ async function widget(p, db, j) {
   const { results } = await db.prepare("SELECT id,data,updated FROM docs WHERE id LIKE 'gt:%' OR id LIKE 'pdr:%' OR id LIKE 'proyecto:%'").all();
   const proj = {}, docs = [];
   for (const r of results) { let d; try { d = JSON.parse(r.data) } catch { continue } if (r.id.startsWith("proyecto:")) proj[r.id] = d.titulo || ""; else docs.push({ id: r.id, d, up: r.updated || 0 }) }
-  const out = [], suport = {}; // suport de cada pla del GT, per als plans del PDR (que el porten només dins de les notes)
-  for (const { id, d } of docs) if (id.startsWith("gt:")) for (const e of d.escenas || []) for (const x of e.planos || []) if (x.id && x.soporte) suport[x.id] = x.soporte;
+  // Suport de cada pla del GT, per als plans del PDR (que el porten només dins de les notes): per `ref`, i si no (PDR importat), pel número «esc.pla» al GT del mateix projecte (o al que diu `gt`)
+  const out = [], suport = {}, perNum = {}, numGT = (e, x) => String(x.num ?? "").includes(".") ? String(x.num) : [e.num, x.num].filter(v => v != null && v !== "").join(".");
+  for (const { id, d } of docs.slice().sort((a, b) => a.up - b.up)) if (id.startsWith("gt:")) for (const e of d.escenas || []) for (const x of e.planos || []) if (x.soporte) {
+    if (x.id) suport[x.id] = x.soporte;
+    for (const k of [id, d.proyecto]) if (k) (perNum[k] = perNum[k] || {})[numGT(e, x)] = x.soporte;
+  }
+  const SUP_RX = /(?<![\p{L}\p{N}])(?:CAM(?:ERA)?\s+M[AÀ](?:\s+LLIURE)?|(?:CAM(?:ERA)?\s+)?(?:MÀ(?:\s+LLIURE)?|C[AÁ]MARA\s+EN\s+MANO|TR[IÍ]PODE?|SLIDER|STEADY(?:CAM)?|GIMBAL|DRON|DRONE|GRUA|GR[UÚ]A|DOLLY|TRAVELLING|HANDHELD|TRIPOD|STICKS))(?![\p{L}\p{N}])/iu;
+  const supDe = (x, d) => { if (x.soporte) return x.soporte; if (x.ref && suport[x.ref]) return suport[x.ref]; const n = String(x.num ?? "").includes(".") ? String(x.num) : [x.esc, x.num].filter(v => v != null && v !== "").join("."); for (const k of [d.gt, d.proyecto]) if (k && perNum[k] && perNum[k][n]) return perNum[k][n]; const m = String(x.notas || "").match(SUP_RX); return m ? m[0] : "" };
   for (const { id, d, up } of docs.sort((a, b) => b.up - a.up)) {
     const pt = proj[d.proyecto] || "", base = { id, k: id.startsWith("gt:") ? "gt" : "pdr", t: tx(d.titulo || pt || "Sense títol", 40), p: tx(pt, 40), up };
     if (base.k === "gt") {
@@ -1273,7 +1279,7 @@ async function widget(p, db, j) {
         const f = (di.filas || []).slice(0, 120).map(x => {
           if (x.fija && aMin(x.fija) != null) t = aMin(x.fija);
           const usa = ["plano", "proceso", "comida"].includes(x.tipo), ini = t, fin = usa ? t + (+x.dur || 0) : t; t = fin;
-          return x.tipo === "plano" ? { k: "pl", a: hh(ini), b: hh(fin), am: ini, bm: fin, n: tx(String(x.num ?? "").includes(".") ? x.num : [x.esc, x.num].filter(Boolean).join("."), 10), e: tx(x.escala, 8), t: tx(x.desc || x.mov), u: tx(x.soporte || suport[x.ref], 40), ok: x.rodado ? 1 : 0 }
+          return x.tipo === "plano" ? { k: "pl", a: hh(ini), b: hh(fin), am: ini, bm: fin, n: tx(String(x.num ?? "").includes(".") ? x.num : [x.esc, x.num].filter(Boolean).join("."), 10), e: tx(x.escala, 8), t: tx(x.desc || x.mov), u: tx(supDe(x, d), 40), ok: x.rodado ? 1 : 0 }
             : { k: x.tipo || "set", a: hh(ini), b: hh(fin), am: ini, bm: fin, t: tx(x.texto || ({ set: "SET", comida: "DINAR", wrap: "WRAP", proceso: "PROCÉS" })[x.tipo] || "", 90) };
         });
         return { d: di.fecha || "", r: di.ready || "", l: tx(di.lugar, 50), f };
