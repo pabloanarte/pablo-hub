@@ -100,5 +100,5 @@ window.MED = (() => {
       pinta();
     })().catch(e => { console.error(e); H.toast("No s'han pogut carregar les imatges"); ok([]) }));
   }
-  return { url, drive, puja, esborra, mini, gran, tria, redueix };
+  return { url, drive, puja, esborra, mini, gran, tria, redueix, fotograma };
 })();

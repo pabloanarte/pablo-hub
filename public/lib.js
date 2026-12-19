@@ -265,6 +265,7 @@ window.H = (() => {
     const en2 = (d, v) => !v || (cfg.tabs2.fn ? cfg.tabs2.fn(d, v) : d[cfg.tabs2.f] === v);
     const opt = d => ({ acciones: cfg.acciones, extra: cfg.extra, cap: cfg.cap, alCerrar: () => { if (!d.titulo && !d.texto && !d.apuntes) del(d); pintar() } });
     async function pintar() {
+      if (cfg.pinta) return cfg.pinta(); // la secció es pinta ella mateixa (Brainstorm); coleccion només hi posa la fitxa, nou i la cerca global
       const pj = cfg.perProj && window.HUBP ? window.HUBP() : "";
       const l = (await col(cfg.tipo)).filter(d => !pj || (pj === "-" ? !d.proyecto : d.proyecto === pj));
       const vis = l.filter(d => (!tab || d[cfg.tabs.f] === tab) && (!cfg.tabs2 || en2(d, tab2)) && (!q || valors(d).toLowerCase().includes(q))).sort(cfg.ordenable ? ((a, b) => (a.ord ?? -1) - (b.ord ?? -1) || (cfg.orden ? cfg.orden(a, b) : 0)) : cfg.orden || ((a, b) => (a.titulo || "").localeCompare(b.titulo || "")));
@@ -291,7 +292,7 @@ window.H = (() => {
     reg[cfg.tipo] = { abre: d => (cfg.desvia && cfg.desvia(d)) || editar(cfg.campos, d, opt(d)), nou };
     onChange(() => { if (!el.hidden) pintar() });
     pintar().catch(() => el.querySelector(".hl").innerHTML = `<p class="em">No s'ha pogut carregar.</p>`);
-    return { pintar };
+    return { pintar, nou, edita: d => editar(cfg.campos, d, opt(d)) };
   }
 
   // Lista breve de documentos de otras secciones relacionados con un proyecto (para el "extra" del editor)
