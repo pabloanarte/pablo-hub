@@ -165,6 +165,25 @@ window.R = (() => {
   // enllaços dins d'un text lliure (citacions): «[Parc de la Ciutadella](https://…)» → text net + l'enllaç
   const MDL = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/;
   const enllac = l => { const m = String(l || "").match(MDL); if (!m) return { t: String(l || ""), link: "", lt: "" }; return { t: String(l).replace(MDL, "$1").replace(new RegExp(MDL.source, "g"), "$1"), link: m[2], lt: m[1], pre: String(l).slice(0, m.index).replace(new RegExp(MDL.source, "g"), "$1") } };
+  // Adreça fins al municipi: treu el país, el codi postal, la comunitat, la província i la comarca
+  // («Carrer X, Can Cullàs, Montcada i Reixac, Vallès Occidental, Barcelona, Catalunya, 08110, España» → «Carrer X, Can Cullàs, Montcada i Reixac»)
+  const nrm = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’']/g, "'").trim();
+  const PAIS = /^(espana|espanya|spain|france|francia|franca|portugal|andorra|italia|italy)$/;
+  const CCAA = /^(catalunya|cataluna|catalonia|comunitat valenciana|comunidad valenciana|valencian community|comunidad de madrid|community of madrid|andalucia|andalusia|aragon|asturias|principado de asturias|illes balears|islas baleares|balearic islands|canarias|canary islands|cantabria|castilla y leon|castilla-la mancha|extremadura|galicia|la rioja|region de murcia|comunidad foral de navarra|navarra|nafarroa|pais vasco|euskadi|basque country|ceuta|melilla)$/;
+  const PROV = /^(provincia de |provincia d'|province of )?(a coruna|la coruna|alava|araba|albacete|alicante|alacant|almeria|asturias|avila|badajoz|barcelona|bizkaia|vizcaya|burgos|caceres|cadiz|cantabria|castellon|castello|ciudad real|cordoba|cuenca|gipuzkoa|guipuzcoa|girona|gerona|granada|guadalajara|huelva|huesca|illes balears|islas baleares|jaen|leon|lleida|lerida|lugo|madrid|malaga|murcia|navarra|ourense|orense|palencia|las palmas|pontevedra|la rioja|salamanca|santa cruz de tenerife|segovia|sevilla|soria|tarragona|teruel|toledo|valencia|valladolid|zamora|zaragoza)$/;
+  const COMARCA = /^(alt camp|alt emporda|alt penedes|alt urgell|alta ribagorca|anoia|aran|val d'aran|bages|baix camp|baix ebre|baix emporda|baix llobregat|baix penedes|barcelones|bergueda|cerdanya|conca de barbera|garraf|garrigues|les garrigues|garrotxa|la garrotxa|girones|llucanes|maresme|el maresme|moianes|montsia|noguera|la noguera|osona|pallars jussa|pallars sobira|pla d'urgell|pla de l'estany|priorat|el priorat|ribera d'ebre|ripolles|segarra|la segarra|segria|selva|la selva|solsones|tarragones|terra alta|urgell|valles occidental|valles oriental|.*(comarca|area metropolitana|area metropolitana|mancomunitat).*)$/;
+  function adrCurta(a) {
+    const ps = String(a || "").split(",").map(x => x.trim()).filter(Boolean); if (ps.length < 2) return ps.join(", ");
+    let prov = false;
+    while (ps.length > 1) {
+      const u = nrm(ps.at(-1));
+      if (PAIS.test(u) || /^\d{4,5}$/.test(u) || CCAA.test(u)) { ps.pop(); continue }
+      if (!prov && ps.length > 2 && PROV.test(u) && COMARCA.test(nrm(ps.at(-2)))) { ps.pop(); prov = true; continue } // província només si darrere hi ha la comarca (si no, és la ciutat)
+      if (ps.length > 2 && COMARCA.test(u)) { ps.pop(); continue }
+      break;
+    }
+    return ps.join(", ");
+  }
   const enllacHTML = l => E(String(l || "")).replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, t, u) => `<a href="${u.replace(/"/g, "&quot;")}" target="_blank" rel="noopener" class="rlink">${t}</a>`);
   // estil de la pastilla d'escala (pantalla); sense color = pastilla grisa amb text fosc
   const escStyle = v => { if (!v) return ""; const c = escColor(v); return c ? `--e:${c};--et:${txtSobre(c)}` : "--e:#ececf0;--et:#1c1c1e" };
@@ -364,5 +383,5 @@ window.R = (() => {
   const hfmt = m => { const h = Math.floor(m / 60), r = Math.round(m % 60); return r ? `${h}h${String(r).padStart(2, "0")}` : String(h) };
   const horesFeina = (ini, fi, dinar) => { if (ini == null || fi == null) return ""; let t = fi - ini; if (t < 0) t += 1440; return dinar ? `${hfmt(t - dinar)}+${hfmt(dinar)}` : hfmt(t) };
 
-  return { mapa, compta, t, tv, loc, escX, selLang, lang, E, ESC, escNorm, escColor, ORDEN_ESC, BANDA, FILA, aMin, aHora, uid, subirImagen, imgUrl, pegar, pdf, excel, ajusta, colorsPanell, escStyle, txtSobre, enllac, enllacHTML, plNorm, persDe, persTots, persPick, persTanca, full, fullBtn, nomArxiu, projTitol, pdfTaula, horesFeina, pdfLib: async () => ({ JS: await carregaPdf(), pt, rgb, netNom, imgDades }) };
+  return { mapa, compta, t, tv, loc, escX, selLang, lang, E, ESC, escNorm, escColor, ORDEN_ESC, BANDA, FILA, aMin, aHora, uid, subirImagen, imgUrl, pegar, pdf, excel, ajusta, colorsPanell, escStyle, txtSobre, enllac, enllacHTML, adrCurta, plNorm, persDe, persTots, persPick, persTanca, full, fullBtn, nomArxiu, projTitol, pdfTaula, horesFeina, pdfLib: async () => ({ JS: await carregaPdf(), pt, rgb, netNom, imgDades }) };
 })();
