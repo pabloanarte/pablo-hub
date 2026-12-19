@@ -783,7 +783,7 @@ async function push(acc, m, request, db, j) {
     await pushDesa(db, d); return j({ ok: 1, id: x.id });
   }
   if (acc === "treu") { const d = await pushLlegeix(db); d.l = d.l.filter(y => y.id !== b.id && y.endpoint !== b.endpoint); await pushDesa(db, d); return j({ ok: 1 }) }
-  if (acc === "prova") { const r = await enviaPush(db, { titol: "PABLO hub", cos: "Les notificacions funcionen. Cada matí t'arribarà aquí el resum del dia.", url: base + "/", tag: "prova" }, b.id); return j(r) }
+  if (acc === "prova") { const r = await enviaPush(db, { titol: "PABLO", cos: "Les notificacions funcionen. Cada matí t'arribarà aquí el resum del dia.", url: base + "/", tag: "prova" }, b.id); return j(r) }
   if (acc === "diari") { const r = await resumAvui(db, base, 0); if (r.buit) return j({ buit: true }); const p = await enviaPush(db, { titol: r.titol, cos: r.cos, url: base + "/", tag: "diari-" + r.avui }); return j(p) }
   return j({ error: "no" }, 404);
 }
@@ -822,7 +822,7 @@ async function enviaPush(db, msg, nomes) {
   const d = await pushLlegeix(db), l = d.l.filter(x => !nomes || x.id === nomes); if (!l.length) return { n: 0, total: 0 };
   const v = await vapid(db), te = new TextEncoder();
   let cos = String(msg.cos || ""), dades = "";
-  for (;;) { dades = JSON.stringify({ titol: msg.titol || "PABLO hub", cos, url: msg.url || "/", tag: msg.tag || "" }); if (te.encode(dades).length <= 3000 || cos.length < 20) break; cos = cos.slice(0, Math.floor(cos.length * 0.85)).replace(/\s+\S*$/, "") + "…" } // màxim ~4 KB per notificació
+  for (;;) { dades = JSON.stringify({ titol: msg.titol || "PABLO", cos, url: msg.url || "/", tag: msg.tag || "" }); if (te.encode(dades).length <= 3000 || cos.length < 20) break; cos = cos.slice(0, Math.floor(cos.length * 0.85)).replace(/\s+\S*$/, "") + "…" } // màxim ~4 KB per notificació
   let n = 0; const morts = [], ara = new Date().toISOString();
   await Promise.all(l.map(async x => {
     try {

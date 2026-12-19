@@ -259,7 +259,7 @@ self.addEventListener("message", e => {
 // ---------- Notificacions (Web Push): el servidor envia {titol, cos, url, tag} ----------
 self.addEventListener("push", e => {
   let m = {}; try { m = e.data ? e.data.json() : {} } catch (er) { m = { cos: e.data ? e.data.text() : "" } }
-  e.waitUntil(self.registration.showNotification(m.titol || "PABLO hub", { body: m.cos || "", tag: m.tag || undefined, icon: "/icona-192.png?v=4", badge: "/icona-192.png?v=4", data: { url: m.url || "/" } }));
+  e.waitUntil(self.registration.showNotification(m.titol || "PABLO", { body: m.cos || "", tag: m.tag || undefined, icon: "/icona-192.png?v=4", badge: "/icona-192.png?v=4", data: { url: m.url || "/" } }));
 });
 self.addEventListener("notificationclick", e => {
   e.notification.close();
